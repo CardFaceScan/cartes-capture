@@ -134,6 +134,24 @@ function empreinte(c, q) { // petite image redressée, pour reconnaître le reto
 }
 const ecart = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
 
+/* ---------- Cadre cible : la taille idéale de la carte à l'écran ---------- */
+function cadreCible(r) {
+  const ratio = TYPES[type].ratio, h = Math.min(r.height * 0.68, r.width * 0.72 / ratio), w = h * ratio; // carte ≈ 72 % de la largeur : environ 18–22 cm, au-dessus de la distance minimale de mise au point
+  return { cx: r.width / 2, cy: r.height / 2, w, h };
+}
+function projection() {
+  const cv = $('#overlay'), v = $('#video'), r = cv.getBoundingClientRect();
+  const s = Math.max(r.width / v.videoWidth, r.height / v.videoHeight), ox = (r.width - v.videoWidth * s) / 2, oy = (r.height - v.videoHeight * s) / 2, kk = petit.width / v.videoWidth;
+  return { r, P: ([px, py]) => [ox + px / kk * s, oy + py / kk * s] };
+}
+/* Taille et position de la carte par rapport au cadre blanc (1 = parfait). */
+function placement(q) {
+  const { r, P } = projection(), g = cadreCible(r), pts = q.map(P), L = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const haut = (L(pts[0], pts[3]) + L(pts[1], pts[2])) / 2, larg = (L(pts[0], pts[1]) + L(pts[3], pts[2])) / 2;
+  const cx = pts.reduce((a, p) => a + p[0], 0) / 4, cy = pts.reduce((a, p) => a + p[1], 0) / 4;
+  return { taille: Math.max(haut, larg) / g.h, decal: Math.hypot(cx - g.cx, cy - g.cy) / g.h };
+}
+
 /* ---------- Boucle d'analyse ---------- */
 function analyser() {
   if (enCours || !S) return; enCours = true;
@@ -151,15 +169,17 @@ function analyser() {
       E.detail = S.echecs > 25 ? 'Posez-la sur un tissu uni et contrasté, sans objet autour.' : 'Toute la carte visible, avec un peu de fond autour.';
     } else {
       S.echecs = 0; E.q = det.quad;
-      const ar = (det.ww * det.hh) / (petit.width * petit.height);
       S.hist.push(det.quad); if (S.hist.length > 3) S.hist.shift();
       const diag = Math.hypot(petit.width, petit.height), prev = S.hist[S.hist.length - 2];
       const bouge = prev ? Math.max(...det.quad.map((p, i) => Math.hypot(p[0] - prev[i][0], p[1] - prev[i][1]))) / diag : 1;
       const net = nettete(petit, det.quad), refl = reflets(petit, det.quad), dir = direction(det.quad);
       Object.assign(E, { dir, refl });
       const cercle = S.phase === 'cercle' || S.phase === 'lampe';
-      if (det.touche || ar > R.remplMax) { E.msg = 'Reculez un peu'; E.detail = 'Il faut voir un peu de fond autour des quatre bords.'; S.plats = 0; }
-      else if (ar < R.remplMin) { E.msg = 'Rapprochez-vous'; E.detail = 'La carte doit remplir une bonne partie du cadre.'; S.plats = 0; }
+      const pl = placement(det.quad), souple = S.phase === 'cercle' || S.phase === 'lampe';
+      E.place = pl;
+      if (det.touche || pl.taille > (souple ? 1.2 : 1.12)) { E.msg = 'Reculez un peu'; E.detail = 'La carte doit tenir dans le cadre blanc.'; S.plats = 0; }
+      else if (pl.taille < (souple ? 0.75 : 0.82)) { E.msg = 'Rapprochez-vous'; E.detail = 'Faites remplir le cadre blanc par la carte.'; S.plats = 0; }
+      else if (pl.decal > (souple ? 0.22 : 0.12)) { E.msg = 'Centrez la carte dans le cadre'; E.detail = 'Déplacez le téléphone sans l\'incliner.'; S.plats = 0; }
       else if (bouge > (cercle ? R.stabCercle : R.stab)) { E.msg = cercle ? 'Plus lentement' : 'Ne bougez plus'; E.detail = cercle ? 'Le cercle se fait doucement, en 5 à 10 secondes.' : 'Tenez le téléphone immobile un instant.'; S.plats = 0; }
       else if (net < R.netMin) { E.msg = 'Mise au point…'; E.detail = 'Si l\'image reste floue, éloignez un peu le téléphone.'; }
       else if (S.phase === 'cadre') {
@@ -228,39 +248,41 @@ function dessiner(E) {
   const cv = $('#overlay'), v = $('#video'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, r.width, r.height);
-  if (!v.videoWidth) return;
-  const s = Math.max(r.width / v.videoWidth, r.height / v.videoHeight), ox = (r.width - v.videoWidth * s) / 2, oy = (r.height - v.videoHeight * s) / 2, kk = petit.width / v.videoWidth;
-  const P = ([px, py]) => [ox + px / kk * s, oy + py / kk * s];
-  const cx = r.width / 2, cy = r.height * 0.47, ray = Math.min(r.width, r.height) * 0.46;
+  if (!v.videoWidth || !S || S.phase === 'retourner') return;
+  const { P } = projection(), g = cadreCible(r), gx = g.cx - g.w / 2, gy = g.cy - g.h / 2;
+  // voile autour du cadre, puis cadre blanc en équerres (la taille idéale de la carte)
+  x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.rect(0, 0, r.width, r.height); x.rect(gx, gy, g.w, g.h); x.fill('evenodd');
+  const c = Math.min(g.w, g.h) * 0.14; x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 4; x.lineCap = 'round';
+  for (const [px, py, sx, sy] of [[gx, gy, 1, 1], [gx + g.w, gy, -1, 1], [gx + g.w, gy + g.h, -1, -1], [gx, gy + g.h, 1, -1]]) { x.beginPath(); x.moveTo(px, py + sy * c); x.lineTo(px, py); x.lineTo(px + sx * c, py); x.stroke(); }
+  if (S.phase === 'cadre' && S.plats) { // jauge « tenez à plat » le long du cadre
+    const per = 2 * (g.w + g.h), lon = per * Math.min(1, S.plats / R.platRequis);
+    x.strokeStyle = '#22d36b'; x.lineWidth = 6; x.setLineDash([lon, per]); x.beginPath(); x.moveTo(g.cx, gy); x.lineTo(gx + g.w, gy); x.lineTo(gx + g.w, gy + g.h); x.lineTo(gx, gy + g.h); x.lineTo(gx, gy); x.lineTo(g.cx, gy); x.stroke(); x.setLineDash([]);
+  }
   if (E.q) {
-    const pts = E.q.map(P), col = E.ok ? '#22d36b' : '#ffb020';
-    x.fillStyle = 'rgba(0,0,0,.4)'; x.beginPath(); x.rect(0, 0, r.width, r.height); x.moveTo(...pts[0]); [pts[3], pts[2], pts[1]].forEach(p => x.lineTo(...p)); x.closePath(); x.fill('evenodd');
-    x.strokeStyle = col; x.lineWidth = E.ok ? 5 : 3; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.stroke();
-  } else if (S && S.phase !== 'retourner') {
-    const hh = r.height * 0.52, ww = hh * TYPES[type].ratio;
-    x.setLineDash([10, 8]); x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 2; x.strokeRect(cx - ww / 2, cy - hh / 2, ww, hh); x.setLineDash([]);
+    const pts = E.q.map(P);
+    x.strokeStyle = E.ok ? '#22d36b' : '#ffb020'; x.lineWidth = E.ok ? 4 : 3; x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.stroke();
   }
-  if (!S || S.phase === 'retourner') return;
-  // anneau de segments
+  // anneau de segments sur une ellipse autour du cadre
+  const rx = Math.min(g.w / 2 + 30, r.width / 2 - 12), ry = Math.min(g.h / 2 + 30, r.height / 2 - 12);
+  const pos = (a, d = 0) => [g.cx + Math.cos(a) * (rx + d), g.cy + Math.sin(a) * (ry + d)];
   const ticks = S.phase === 'lampe' ? S.lampeTicks : S.ticks, actif = S.phase === 'cercle' || S.phase === 'lampe';
-  for (let i = 0; i < R.ticks; i++) {
-    const a = i / R.ticks * 2 * Math.PI, c = Math.cos(a), sn = Math.sin(a), lit = ticks.has(i);
-    x.strokeStyle = lit ? (S.phase === 'lampe' ? '#ffb020' : '#22d36b') : 'rgba(255,255,255,' + (actif ? .35 : .15) + ')';
-    x.lineWidth = lit ? 7 : 5; x.lineCap = 'round'; x.beginPath(); x.moveTo(cx + c * (ray - 10), cy + sn * (ray - 10)); x.lineTo(cx + c * (ray + 8), cy + sn * (ray + 8)); x.stroke();
-  }
-  if (S.phase === 'cadre') { // jauge « tenez à plat »
-    x.strokeStyle = '#22d36b'; x.lineWidth = 6; x.beginPath(); x.arc(cx, cy, ray + 22, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, S.plats / R.platRequis)); x.stroke();
-  }
-  if (actif && E.dir) { // flèche vers le prochain segment manquant + point de position actuelle
-    const libres = [...Array(R.ticks).keys()].filter(i => !ticks.has(i));
-    if (libres.length) {
-      const cur = ((E.dir.a / (2 * Math.PI)) * R.ticks + R.ticks) % R.ticks;
-      const cible = libres.sort((a, b) => Math.min(Math.abs(a - cur), R.ticks - Math.abs(a - cur)) - Math.min(Math.abs(b - cur), R.ticks - Math.abs(b - cur)))[0];
-      const a = cible / R.ticks * 2 * Math.PI, ax = cx + Math.cos(a) * (ray - 34), ay = cy + Math.sin(a) * (ray - 34);
-      x.fillStyle = '#ffffff'; x.save(); x.translate(ax, ay); x.rotate(a); x.beginPath(); x.moveTo(14, 0); x.lineTo(-8, -10); x.lineTo(-8, 10); x.closePath(); x.fill(); x.restore();
+  if (actif) {
+    for (let i = 0; i < R.ticks; i++) {
+      const a = i / R.ticks * 2 * Math.PI, lit = ticks.has(i), [x0, y0] = pos(a, -7), [x1, y1] = pos(a, 7);
+      x.strokeStyle = lit ? (S.phase === 'lampe' ? '#ffb020' : '#22d36b') : 'rgba(255,255,255,.4)'; x.lineWidth = lit ? 7 : 5; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke();
     }
-    const m = Math.min(1, E.dir.m / R.tickMax), px = cx + Math.cos(E.dir.a) * m * (ray - 10), py = cy + Math.sin(E.dir.a) * m * (ray - 10);
-    x.fillStyle = E.dir.m >= R.tickMin && E.dir.m <= R.tickMax ? '#22d36b' : '#ffb020'; x.beginPath(); x.arc(px, py, 9, 0, 7); x.fill();
+    if (E.dir) {
+      const libres = [...Array(R.ticks).keys()].filter(i => !ticks.has(i));
+      if (libres.length) { // flèche vers le prochain segment manquant
+        const cur = ((E.dir.a / (2 * Math.PI)) * R.ticks + R.ticks) % R.ticks;
+        const cible = libres.sort((a, b) => Math.min(Math.abs(a - cur), R.ticks - Math.abs(a - cur)) - Math.min(Math.abs(b - cur), R.ticks - Math.abs(b - cur)))[0];
+        const a = cible / R.ticks * 2 * Math.PI, [ax, ay] = pos(a, -30);
+        x.fillStyle = '#ffffff'; x.save(); x.translate(ax, ay); x.rotate(a); x.beginPath(); x.moveTo(16, 0); x.lineTo(-9, -11); x.lineTo(-9, 11); x.closePath(); x.fill(); x.restore();
+      }
+      const m = Math.min(1, E.dir.m / R.tickMax), px = g.cx + Math.cos(E.dir.a) * m * rx, py = g.cy + Math.sin(E.dir.a) * m * ry;
+      x.fillStyle = E.dir.m >= R.tickMin && E.dir.m <= R.tickMax ? '#22d36b' : '#ffb020'; x.beginPath(); x.arc(px, py, 10, 0, 7); x.fill();
+    }
   }
   $('#consigne').textContent = E.msg; $('#consigne').style.color = E.ok ? 'var(--ok)' : 'var(--ink)'; $('#detail').textContent = E.detail;
 }
