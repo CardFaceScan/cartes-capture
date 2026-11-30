@@ -7,7 +7,7 @@ const TYPES = {
   carte: { nom: 'Carte', ratio: 0.714, faces: ['recto', 'verso'], sortie: [1400, 1960] },
   boitier: { nom: 'Boîtier PSA', ratio: 0.617, faces: ['face', 'dos'], sortie: [1400, 2270] }
 };
-const R = { taille: 560, periode: 110, remplMin: 0.2, remplMax: 0.82, stab: 0.012, stabCercle: 0.03, netMin: 22, plat: 0.018, tickMin: 0.022, tickMax: 0.13, ticks: 24, secteurs: 8, finTicks: 20, platRequis: 4 };
+const R = { taille: 720, periode: 120, remplMin: 0.08, remplMax: 0.82, stab: 0.012, stabCercle: 0.03, netMin: 22, plat: 0.018, tickMin: 0.022, tickMax: 0.13, ticks: 24, secteurs: 8, finTicks: 20, platRequis: 4 };
 let type = 'carte', flux = null, piste = null, boucle = null, enCours = false, lampeDispo = false, lampe = false;
 let S = null; // scan en cours
 
@@ -142,7 +142,7 @@ function analyser() {
     const k = Math.min(1, R.taille / Math.max(v.videoWidth, v.videoHeight));
     petit.width = Math.round(v.videoWidth * k); petit.height = Math.round(v.videoHeight * k);
     petit.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, petit.width, petit.height);
-    const det = Etat.detecter(petit, { ratio: TYPES[type].ratio, tolerance: 0.045, taille: R.taille });
+    const det = Etat.detecter(petit, { ratio: TYPES[type].ratio, tolerance: 0.035, taille: R.taille });
     const E = { q: null, ok: false, msg: '', detail: '' };
     if (S.phase === 'retourner') { retournement(det); dessiner(E); return; }
     if (!det.formatOk || det.confiance < 0.5) {

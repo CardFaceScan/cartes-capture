@@ -4,19 +4,23 @@
 (function () {
   const CARD_W = 700, CARD_H = 980;
 
-  function grisFlou(img, maxSide) {
-    const c = Analyse.canvasFrom(img, maxSide), w = c.width, h = c.height;
-    const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
-    let g = new Float32Array(w * h);
-    for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    for (let pass = 0; pass < 2; pass++) { // flou boîte 5x5, deux passes
+  function flou(g, w, h) {
+    for (let pass = 0; pass < 3; pass++) { // flou boîte 5x5, trois passes
       const t = new Float32Array(w * h);
       for (let y = 0; y < h; y++) { let s = 0; for (let x = -2; x < w + 2; x++) { s += g[y * w + Math.min(w - 1, Math.max(0, x + 2))] - g[y * w + Math.min(w - 1, Math.max(0, x - 3))]; if (x >= 0 && x < w) t[y * w + x] = s / 5; } }
       const u = new Float32Array(w * h);
       for (let x = 0; x < w; x++) { let s = 0; for (let y = -2; y < h + 2; y++) { s += t[Math.min(h - 1, Math.max(0, y + 2)) * w + x] - t[Math.min(h - 1, Math.max(0, y - 3)) * w + x]; if (y >= 0 && y < h) u[y * w + x] = s / 5; } }
       g = u;
     }
-    return { g, w, h, k: c.width / (img.naturalWidth || img.width) };
+    return g;
+  }
+  /* Luminance et deux axes de couleur, lissés : un bord vert sur fond gris se voit par la couleur même à luminance égale. */
+  function grisFlou(img, maxSide) {
+    const c = Analyse.canvasFrom(img, maxSide), w = c.width, h = c.height;
+    const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+    const g = new Float32Array(w * h), c1 = new Float32Array(w * h), c2 = new Float32Array(w * h);
+    for (let i = 0, j = 0; j < g.length; i += 4, j++) { const r = d[i], v = d[i + 1], bl = d[i + 2]; g[j] = 0.299 * r + 0.587 * v + 0.114 * bl; c1[j] = 0.8 * (r - v); c2[j] = 0.8 * (bl - (r + v) / 2); }
+    return { g: flou(g, w, h), c1: flou(c1, w, h), c2: flou(c2, w, h), w, h, k: c.width / (img.naturalWidth || img.width) };
   }
 
   function ajuste(pts, sel) {
@@ -28,9 +32,9 @@
   function ransac(pts, nT) {
     if (pts.length < 12) return null;
     let best = null, bn = 0;
-    for (let it = 0; it < 600; it++) {
+    for (let it = 0; it < 700; it++) {
       const i = Math.floor(Math.random() * pts.length), j = Math.floor(Math.random() * pts.length);
-      if (Math.abs(pts[i][0] - pts[j][0]) < 20) continue;
+      if (Math.abs(pts[i][0] - pts[j][0]) < 15) continue;
       const a = (pts[j][1] - pts[i][1]) / (pts[j][0] - pts[i][0]); if (Math.abs(a) > 0.25) continue;
       const b = pts[i][1] - a * pts[i][0];
       const ts = new Set(); for (const p of pts) if (Math.abs(p[1] - (a * p[0] + b)) < 2.5) ts.add(p[0]);
@@ -38,36 +42,46 @@
     }
     if (!best) return null;
     const sel = pts.filter(p => Math.abs(p[1] - (best[0] * p[0] + best[1])) < 2.5);
-    return { ...ajuste(pts, sel), part: bn / nT };
+    const ts = [...new Set(sel.map(p => p[0]))].sort((x, y) => x - y);
+    // densité : part des lignes de balayage soutenues entre le début et la fin du segment (la carte ne couvre pas toute la photo)
+    const etendue = (ts[ts.length - 1] - ts[0]) / 3 + 1, densite = ts.length / etendue;
+    const force = sel.reduce((a, p) => a + (p[2] || 0), 0) / sel.length;
+    return { ...ajuste(pts, sel), part: bn / nT, n: bn, densite: Math.min(1, densite), force, t0: ts[0], t1: ts[ts.length - 1] };
   }
 
-  /* Pour chaque ligne de balayage, plusieurs contrastes candidats ; on garde les droites bien soutenues,
+  /* Pour chaque ligne de balayage, plusieurs contrastes candidats ; on garde les droites longues et régulières,
      puis la plus extérieure (le bord de la carte, pas le cadre imprimé ni la texture du fond). */
   function bord(G, side) {
-    const { g, w, h } = G, vertical = side === 'l' || side === 'r', dir = (side === 'l' || side === 't') ? 1 : -1;
-    const L = vertical ? w : h, T = vertical ? h : w, lim = Math.floor(L * 0.4), pts = [];
+    const { g, c1, c2, w, h } = G, vertical = side === 'l' || side === 'r', dir = (side === 'l' || side === 't') ? 1 : -1;
+    const L = vertical ? w : h, T = vertical ? h : w, lim = Math.floor(L * 0.45), pts = [];
+    const grad = (i, j) => Math.max(Math.abs(g[i] - g[j]), Math.abs(c1[i] - c1[j]), Math.abs(c2[i] - c2[j]));
     const prof = new Float32Array(lim); let nT = 0;
-    for (let t = Math.floor(T * 0.12); t < T * 0.88; t += 3) {
+    for (let t = Math.floor(T * 0.05); t < T * 0.95; t += 3) {
       nT++;
+      let mx = 0;
       for (let s = 0; s < lim; s++) {
         const p = dir > 0 ? s : L - 2 - s;
-        prof[s] = vertical ? Math.abs(g[t * w + p + 1] - g[t * w + p]) : Math.abs(g[(p + 1) * w + t] - g[p * w + t]);
+        prof[s] = vertical ? grad(t * w + p + 1, t * w + p) : grad((p + 1) * w + t, p * w + t);
+        if (prof[s] > mx) mx = prof[s];
       }
-      const cand = [];
-      for (let s = 1; s < lim - 1; s++) if (prof[s] >= 10 && prof[s] >= prof[s - 1] && prof[s] >= prof[s + 1]) cand.push([prof[s], s]);
+      const seuil = Math.max(6, mx * 0.25), cand = [];
+      for (let s = 1; s < lim - 1; s++) if (prof[s] >= seuil && prof[s] >= prof[s - 1] && prof[s] >= prof[s + 1]) cand.push([prof[s], s]);
       cand.sort((a, b) => b[0] - a[0]);
-      for (const [, s] of cand.slice(0, 8)) pts.push([t, dir > 0 ? s : L - 2 - s]);
+      for (const [f, s] of cand.slice(0, 10)) pts.push([t, dir > 0 ? s : L - 2 - s, f]);
     }
     const lignes = []; let reste = pts;
-    for (let k = 0; k < 4; k++) {
-      const r = ransac(reste, nT); if (!r || r.part < 0.35) break;
+    for (let k = 0; k < 6; k++) {
+      const r = ransac(reste, nT); if (!r || r.n < Math.max(10, nT * 0.15)) break;
       lignes.push(r); reste = reste.filter(p => Math.abs(p[1] - (r.a * p[0] + r.b)) >= 4);
     }
     if (!lignes.length) return null;
     const pos = l => l.a * (T / 2) + l.b;
-    const fortes = lignes.filter(l => l.part >= 0.55);
-    const choix = (fortes.length ? fortes : lignes).sort((x, y) => dir * (pos(x) - pos(y)))[0];
-    return choix;
+    const nMax = Math.max(...lignes.map(l => l.n)), fMax = Math.max(...lignes.map(l => l.force));
+    const bonnes = lignes.filter(l => l.n >= nMax * 0.5 && l.densite >= 0.55 && l.force >= fMax * 0.35);
+    const tri = l => l.slice().sort((x, y) => dir * (pos(x) - pos(y)));
+    const liste = [...tri(bonnes), ...tri(lignes.filter(l => !bonnes.includes(l)))].slice(0, 3).map(l => ({ ...l, part: l.densite }));
+    const choix = liste[0];
+    return { ...choix, autres: liste };
   }
   const inter = (v, hz) => { const y = (hz.a * v.b + hz.b) / (1 - v.a * hz.a); return [v.a * y + v.b, y]; };
 
@@ -76,9 +90,23 @@
     const G = grisFlou(img, opts.taille || 1000);
     const L = { l: bord(G, 'l'), r: bord(G, 'r'), t: bord(G, 't'), b: bord(G, 'b') };
     if (Object.values(L).some(v => !v)) return { ok: false, raison: 'Bords de la carte introuvables.' };
-    const q = [inter(L.l, L.t), inter(L.r, L.t), inter(L.r, L.b), inter(L.l, L.b)].map(([x, y]) => [x / G.k, y / G.k]);
     const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-    const ww = (dist(q[0], q[1]) + dist(q[3], q[2])) / 2, hh = (dist(q[0], q[3]) + dist(q[1], q[2])) / 2;
+    const quad = (l, r, t, b) => [inter(l, t), inter(r, t), inter(r, b), inter(l, b)].map(([x, y]) => [x / G.k, y / G.k]);
+    const dims = q => [(dist(q[0], q[1]) + dist(q[3], q[2])) / 2, (dist(q[0], q[3]) + dist(q[1], q[2])) / 2];
+    // si le contour le plus extérieur n'a pas le bon format, essayer les autres droites candidates (cadre imprimé, ombre…)
+    let q = quad(L.l, L.r, L.t, L.b), meilleur = null;
+    const fmt = qq => { const [a, b] = dims(qq); return Math.min(a, b) / Math.max(a, b); };
+    if (Math.abs(fmt(q) - cible) >= tol) {
+      const A = k => L[k].autres || [L[k]];
+      for (const [il, l] of A('l').entries()) for (const [ir, r] of A('r').entries()) for (const [it, t] of A('t').entries()) for (const [ib, b] of A('b').entries()) {
+        const qq = quad(l, r, t, b), [a, c] = dims(qq), f = Math.min(a, c) / Math.max(a, c);
+        if (Math.abs(f - cible) >= tol || a < 20 || c < 20) continue;
+        const rang = il + ir + it + ib;
+        if (!meilleur || rang < meilleur.rang || (rang === meilleur.rang && a * c > meilleur.aire)) meilleur = { rang, q: qq, aire: a * c, sel: { l, r, t, b } };
+      }
+      if (meilleur) { q = meilleur.q; Object.assign(L, meilleur.sel); }
+    }
+    const [ww, hh] = dims(q);
     const ratio = Math.min(ww, hh) / Math.max(ww, hh), confiance = Math.min(...Object.values(L).map(v => v.part));
     const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height, m = Math.min(W0, H0) * 0.008;
     const touche = q.some(([x, y]) => x < m || y < m || x > W0 - m || y > H0 - m);
