@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v6';
+const APP_VERSION = 'v7';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -68,7 +68,7 @@ async function exporter(tout) {
     const brut = [];
     for (const x of c.brut || []) { const chemin = `cartes/${c.id}/brut/${x.nom}`; fichiers.push({ nom: chemin, donnees: x.blob }); brut.push(chemin); }
     if (c.brouillon) { cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: [], fichiers: {}, champs: {}, brouillon: true, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION }); continue; }
-    cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, centrage: c.centrage, notes: c.notes, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION });
+    cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, lecture: c.lecture ? { ...c.lecture, texte: undefined } : null, texte_lu: c.lecture ? c.lecture.texte : null, centrage: c.centrage, notes: c.notes, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION });
   }
   fichiers.unshift({ nom: 'manifest.json', donnees: JSON.stringify({ format: 'capture-cartes', version: 3, version_app: APP_VERSION, exporte: new Date().toISOString(), cartes }, null, 1) });
   const zip = await Zip.creer(fichiers), nom = `lot-cartes-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.zip`;
@@ -572,16 +572,16 @@ async function assemblerTout2() {
   S.assemble = true;
   try { await DB.put(enregistrement({})); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
   afficherFiche();
+  if (type === 'carte' && window.Lecture) lireCarte(res.map(r => r.canvas));
 }
 function enregistrement(champs) {
   const R2 = S.resultat;
   return { id: S.idFiche, type, cree: new Date(S.debut).toISOString(), faces: R2.faces, images: R2.images, mini: R2.minis, surfaces: R2.surfaces, coins: R2.coins, bords: R2.bords,
-    notes: R2.notes, champs, centrage: R2.centrage, capture: R2.capture, incomplet: R2.incomplet, brut: R2.brut, diag: R2.diag, version_app: APP_VERSION };
+    notes: R2.notes, champs, lecture: R2.lecture || null, centrage: R2.centrage, capture: R2.capture, incomplet: R2.incomplet, brut: R2.brut, diag: R2.diag, version_app: APP_VERSION };
 }
 
 /* ---------- Summary screen ---------- */
 const LIB = n => n == null ? '' : n >= 10 ? 'Pristine' : n >= 9.5 ? 'Gem Mint' : n >= 9 ? 'Mint' : n >= 8 ? 'NM-MT' : n >= 7 ? 'Near Mint' : n >= 6 ? 'EX-MT' : n >= 5 ? 'Excellent' : n >= 3 ? 'Very Good' : 'Good or lower';
-/* A crease or bend (answered by the user) caps the overall grade: the surface map cannot yet tell it reliably. */
 function noteFinale(N, pli) {
   if (!N) return null;
   const base = N.globale ?? N.provisoire?.note ?? null; if (base == null) return null;
@@ -601,20 +601,40 @@ function afficherFiche() {
     const ligne = (nom, v, txt) => `<div class="crit"><div class="crit-n"><b>${fmt(v)}</b><span>${nom}</span></div><ul>${txt}</ul></div>`;
     $('#sousNotes').innerHTML = `<h2>Condition summary</h2>
       <div class="globale"><b id="gNote">—</b><span id="gLib"></span><small>Estimated overall grade (Beckett style)</small></div>
-      <div class="pli"><span>Any crease, dent or bend you can see or feel?</span><div class="seg" role="group" aria-label="Crease"><button type="button" data-pli="non" aria-pressed="false">No</button><button type="button" data-pli="oui" aria-pressed="false">Yes</button></div></div>
+
       ${ligne('Centering', N.centrage, `<li>Front: ${esc(t(c.recto))}</li><li>Back: ${esc(t(c.verso))}</li>`)}
       ${ligne('Corners', N.coins, li(rs.coins))}
       ${ligne('Edges', N.bords, li(rs.bords))}
-      ${ligne('Surface', N.surface, li(rs.surface) + '<li>Surface reading is in beta: check under a light.</li>')}
+      ${ligne('Surface', N.surface, li(rs.surface) + '<li>Surface reading is in beta. Creases and dents are not yet detected reliably: if the card has one, its real grade is much lower.</li>')}
       <p class="small avert">Indicative estimate made on your phone from photos. It is not an official grade: only a grading company (PSA, BGS, SGC, CGC…) can grade a card after inspecting it in hand. Photos can hide defects (glare, sleeve, focus) or show false ones.</p>`;
-    const maj = pli => { const f = noteFinale(N, pli); N.pli = pli; N.finale = f; $('#gNote').textContent = f == null ? '—' : String(f) + (N.globale == null && f != null ? '*' : ''); $('#gLib').textContent = LIB(f) + (pli === 'oui' ? ' · capped: crease' : ''); };
-    $('#sousNotes').querySelectorAll('[data-pli]').forEach(b => b.onclick = () => { $('#sousNotes').querySelectorAll('[data-pli]').forEach(x => x.setAttribute('aria-pressed', x === b)); maj(b.dataset.pli); });
-    maj(null);
+    const f = noteFinale(N, null); N.finale = f; $('#gNote').textContent = f == null ? '—' : String(f) + (N.globale == null && f != null ? '*' : ''); $('#gLib').textContent = LIB(f);
   } else $('#sousNotes').innerHTML = '';
-  $('#form').reset(); $('#refInfo').textContent = '';
+  $('#form').reset(); $('#refInfo').textContent = ''; $('#lectureInfo').textContent = ''; $('#lectureCands').innerHTML = ''; document.querySelectorAll('.suggere').forEach(e => e.classList.remove('suggere'));
   $('#ficheTitre').textContent = (type === 'carte' ? 'Card scanned' : 'Slab scanned') + (R2.incomplet ? ' (partial)' : '');
   $('#ficheInfo').textContent = 'Already saved on the phone' + (R2.brut.length ? `, with ${R2.brut.length} raw images (diagnostic mode)` : '') + '. Fill in the details if you wish.';
   $('#vue').hidden = true; $('#fiche').hidden = false; scrollTo(0, 0);
+}
+
+/* ---------- Reading the card: suggestions to check ---------- */
+async function lireCarte(canvases) {
+  const S0 = S, info = $('#lectureInfo'), cands = $('#lectureCands');
+  info.textContent = 'Reading the card… (name, number, year, set)'; cands.innerHTML = '';
+  let r = null;
+  try { r = await Lecture.lire(canvases, Assemblage.MARGE, CAT); } catch (e) { console.error(e); info.textContent = 'Could not read the card automatically: please fill in.'; return; }
+  if (S !== S0 || !S || !S.resultat) return; // the user already left this card
+  S.resultat.lecture = r;
+  const mettre = (id, v) => { const el = $(id); if (v == null || v === '' || el.value.trim()) return false; if (el.tagName === 'SELECT') { const o = [...el.options].find(o => o.value === v || o.text === v); if (!o) return false; el.value = o.value; } else el.value = v; el.classList.add('suggere'); el.addEventListener('input', () => el.classList.remove('suggere'), { once: true }); return true; };
+  let n = 0;
+  if (r.categorie) { $('#fCat').value = r.categorie; $('#fCat').classList.add('suggere'); n++; }
+  n += mettre('#fJoueur', r.nom) ? 1 : 0;
+  n += mettre('#fNumero', r.numero && r.total ? `${r.numero}/${r.total}` : r.numero) ? 1 : 0;
+  n += mettre('#fSaison', r.saison || (r.annee ? String(r.annee) : null)) ? 1 : 0;
+  n += mettre('#fSerie', r.serie || r.marque) ? 1 : 0;
+  info.textContent = n ? 'Suggested from the card (orange): please check before saving.' : 'Nothing could be read with confidence: please fill in.';
+  if (r.candidats && r.candidats.length > 1) {
+    cands.innerHTML = '<span class="small">Other possible matches:</span><br>' + r.candidats.slice(1, 4).map((c, i) => `<button type="button" data-c="${i + 1}">${esc(c.affichage)} · ${esc(c.set)} ${esc(c.numero)}/${esc(c.total)} (${c.annee})</button>`).join('');
+    cands.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = r.candidats[+b.dataset.c]; $('#fJoueur').value = c.affichage; $('#fSerie').value = c.set; $('#fNumero').value = `${c.numero}/${c.total}`; $('#fSaison').value = String(c.annee); };
+  }
 }
 $('#fJoueur').addEventListener('input', () => {
   const j = joueurParNom[$('#fJoueur').value.trim().toLowerCase()];
@@ -630,7 +650,7 @@ $('#form').addEventListener('submit', async ev => {
   const v = id => $(id).value.trim();
   const off = [v('#fOrg'), v('#fNote'), v('#fCert') && 'cert ' + v('#fCert')].filter(Boolean).join(' ');
   const champs = { categorie: v('#fCat'), joueur: v('#fJoueur'), saison: v('#fSaison'), serie: v('#fSerie'), numero: v('#fNumero'), variante: v('#fVariante'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
-    officiel: v('#fNote') ? off : '', officiel_organisme: v('#fNote') ? v('#fOrg') : '', officiel_note: v('#fNote'), officiel_certificat: v('#fCert') };
+    suggestions_gardees: [...document.querySelectorAll('#form .suggere')].map(e => e.id), officiel: v('#fNote') ? off : '', officiel_organisme: v('#fNote') ? v('#fOrg') : '', officiel_note: v('#fNote'), officiel_certificat: v('#fCert') };
   try { await DB.put(enregistrement(champs)); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
   S = null; $('#fiche').hidden = true; $('#accueil').hidden = false; renderListe();
 });

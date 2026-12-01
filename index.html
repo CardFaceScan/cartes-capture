@@ -57,6 +57,8 @@ textarea{min-height:64px}
 #etape b{display:block;font:700 30px "Barlow Condensed";text-transform:uppercase}#etape span{color:var(--mute)}
 #etape .etat::before{content:"Analysing…"}#etape.fait .etat::before{content:"Validated"}
 @keyframes tour{to{transform:rotate(360deg)}}
+.suggere{border-color:var(--wait)!important;background:#2a2410!important}
+#lectureCands button{min-height:36px;padding:4px 10px;margin:4px 6px 0 0;font-size:14px;border-color:var(--line)}
 /* scan */
 #vue{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;background:#000}
 #vue header{padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(#000c,#0000);z-index:2}
@@ -109,7 +111,12 @@ textarea{min-height:64px}
  <p class="small ok" id="ficheInfo"></p>
  <form id="form" autocomplete="off">
   <p class="small">All fields are optional: the card is kept and graded even without identification.</p>
-  <label for="fCat">Category</label><select id="fCat"><option>NBA basketball</option><option>Pokémon</option><option>Other sport</option><option>Other game or card</option></select>
+  <label for="fCat">Category</label><select id="fCat">
+   <optgroup label="Sports"><option>Basketball</option><option>Baseball</option><option>American football</option><option>Soccer</option><option>Ice hockey</option><option>Tennis</option><option>Formula 1 / racing</option><option>Golf</option><option>MMA / UFC</option><option>Wrestling</option><option>Boxing</option><option>Cycling</option><option>Other sport</option></optgroup>
+   <optgroup label="Trading card games"><option>Pokémon</option><option>Magic: The Gathering</option><option>Yu-Gi-Oh!</option><option>One Piece</option><option>Disney Lorcana</option><option>Dragon Ball Super</option><option>Digimon</option><option>Flesh and Blood</option><option>Star Wars Unlimited</option><option>Weiss Schwarz</option><option>Other TCG</option></optgroup>
+   <optgroup label="Non-sport"><option>Marvel / comics</option><option>Star Wars</option><option>Movies and TV</option><option>Other non-sport</option></optgroup>
+  </select>
+  <p class="small wait" id="lectureInfo" aria-live="polite"></p><div id="lectureCands"></div>
   <label for="fJoueur">Player or character</label><input id="fJoueur" list="dlJoueurs" placeholder="Type a name">
   <div class="small" id="refInfo"></div>
   <div class="g2"><div><label for="fSaison">Season / year</label><input id="fSaison" placeholder="2023-24"></div><div><label for="fNumero">Number</label><input id="fNumero" placeholder="136"></div></div>
@@ -131,6 +138,8 @@ textarea{min-height:64px}
 <script src="notes.js"></script>
 <script src="grading.js"></script>
 <script src="assemblage.js"></script>
+<script src="vendor/tesseract.min.js"></script>
+<script src="lecture.js"></script>
 <script src="zip.js"></script>
 <script src="capture.js"></script>
 </body>
