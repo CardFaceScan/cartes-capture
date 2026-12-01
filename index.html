@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c0d0f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Capture cartes">
+<meta name="apple-mobile-web-app-title" content="Card scan">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Capture de cartes</title>
+<title>Card scan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -42,6 +42,21 @@ textarea{min-height:64px}
 .faces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.faces figure{margin:0}.faces img{width:100%;border-radius:8px;background:#000;display:block}.faces figcaption{font-size:13px;color:var(--mute);margin-top:3px}
 .coinsZoom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0}.coinsZoom figure{margin:0}.coinsZoom img{width:100%;border-radius:6px;display:block;background:#000}.coinsZoom figcaption{font-size:11px;color:var(--mute)}
 .notes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}.notes div{background:var(--panel);border-radius:10px;padding:8px 4px;text-align:center}.notes b{display:block;font:700 24px "Barlow Condensed"}.notes span{font-size:12px;color:var(--mute)}
+/* summary */
+.bordsZoom{display:grid;grid-template-columns:1fr;gap:6px;margin:6px 0}.bordsZoom figure{margin:0}.bordsZoom img{width:100%;border-radius:6px;display:block;background:#000}.bordsZoom figcaption{font-size:11px;color:var(--mute)}
+.globale{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:baseline;background:var(--panel);border-radius:14px;padding:12px 16px;margin:8px 0;border-left:5px solid var(--red)}
+.globale b{grid-row:1/3;font:700 56px/1 "Barlow Condensed"}.globale span{font:600 20px "Barlow Condensed"}.globale small{color:var(--mute);font-size:13px}
+.pli{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:10px 0;font-weight:600}
+.crit{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.crit-n{background:var(--panel);border-radius:10px;text-align:center;padding:6px 2px}.crit-n b{display:block;font:700 26px "Barlow Condensed"}.crit-n span{font-size:12px;color:var(--mute)}
+.crit ul{margin:0;padding-left:18px;font-size:14px}.avert{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:12px}
+#etape{position:absolute;inset:0;display:grid;place-items:center;background:#000a;z-index:4;text-align:center}
+#etape .rond{width:84px;height:84px;border-radius:50%;border:5px solid rgba(255,255,255,.25);border-top-color:var(--ok);margin:0 auto 12px;position:relative}
+#etape.anim .rond{animation:tour .65s linear infinite}#etape.fait .rond{animation:none;border-color:var(--ok);background:var(--ok)}
+#etape.fait .rond::after{content:"";position:absolute;left:26px;top:14px;width:20px;height:36px;border:solid #0c0d0f;border-width:0 6px 6px 0;transform:rotate(45deg)}
+#etape b{display:block;font:700 30px "Barlow Condensed";text-transform:uppercase}#etape span{color:var(--mute)}
+#etape .etat::before{content:"Analysing…"}#etape.fait .etat::before{content:"Validated"}
+@keyframes tour{to{transform:rotate(360deg)}}
 /* scan */
 #vue{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;background:#000}
 #vue header{padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(#000c,#0000);z-index:2}
@@ -59,50 +74,54 @@ textarea{min-height:64px}
 <body>
 
 <section id="accueil" class="ecran bande">
- <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h1>Capture de cartes</h1><span class="small" id="reseau"></span></div>
- <p>Pour chaque face : une vue d'ensemble à plat, les 4 coins de près, puis un cercle lampe allumée. Ensuite « retournez la carte ». L'appli assemble un recto et un verso nets, sans reflets, et garde les coins agrandis. Tout fonctionne sans réseau et reste dans le téléphone jusqu'au transfert.</p>
- <div class="seg" id="choixType" role="group" aria-label="Type"><button type="button" data-type="carte" aria-pressed="true">Carte brute (sport, Pokémon…)</button><button type="button" data-type="boitier" aria-pressed="false">Boîtier PSA</button></div>
- <div style="margin:14px 0"><button type="button" class="prim" id="btnScan" style="width:100%;min-height:56px;font-size:19px">Scanner une carte</button></div>
+ <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h1>Card scan</h1><span class="small" id="reseau"></span></div>
+ <p>For each side: a flat overview, the 4 corners close up, the 4 edges close up, then a circle with the light on. Then flip the card. The app builds a sharp front and back without glare, keeps the close-ups and gives a condition summary. Everything works offline and stays on the phone until you transfer it.</p>
+ <div class="seg" id="choixType" role="group" aria-label="Type"><button type="button" data-type="carte" aria-pressed="true">Raw card (sports, Pokémon…)</button><button type="button" data-type="boitier" aria-pressed="false">PSA slab</button></div>
+ <div style="margin:14px 0"><button type="button" class="prim" id="btnScan" style="width:100%;min-height:56px;font-size:19px">Scan a card</button></div>
  <p class="small err" id="errCam"></p>
- <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="diag" style="width:22px;min-height:22px;margin:0"> Mode diagnostic : garder aussi les images brutes (pour les réglages, plus lourd)</label>
- <h2>Cartes scannées <span class="pill" id="nbLot">0</span> <span class="small" id="nbNouv"></span></h2>
+ <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="diag" style="width:22px;min-height:22px;margin:0"> Diagnostic mode: also keep the raw images (for tuning, heavier)</label>
+ <h2>Scanned cards <span class="pill" id="nbLot">0</span> <span class="small" id="nbNouv"></span></h2>
  <div class="liste" id="liste"></div>
- <div class="barre"><button type="button" id="btnExport" disabled>Exporter les nouvelles</button><button type="button" id="btnExportTout" disabled>Tout réexporter</button></div>
- <p class="small">Toutes les cartes scannées restent dans le téléphone, même après l'export. Le fichier exporté s'importe dans le Scanner de cartes : Bibliothèque → « Importer un lot ». Enregistrez-le dans Fichiers, puis importez-le depuis la page du scanner.</p>
- <details class="small" style="margin-top:16px"><summary>Conseils de prise de vue</summary>
-  <p>Carte à plat sur un fond uni (tissu ou feuille), sans objet autour. Lumière douce. 1. Vue d'ensemble : la carte remplit le cadre blanc, téléphone à plat. 2. Coins : approchez-vous (environ 10 cm) et posez le coin indiqué par le petit croquis dans la grande équerre. 3. Cercle : la lampe s'allume, inclinez le téléphone comme le cadre et suivez la flèche. « Arrêter » garde ce qui est déjà fait.</p>
-  <p>Installez l'appli : dans Safari, Partager → « Sur l'écran d'accueil ». Elle s'ouvre ensuite même sans réseau.</p>
+ <div class="barre"><button type="button" id="btnExport" disabled>Export new ones</button><button type="button" id="btnExportTout" disabled>Export all again</button></div>
+ <p class="small">Scanned cards stay on the phone, even after export. Save the exported file in Files (or OneDrive), then import it in the card library.</p>
+ <details class="small" style="margin-top:16px"><summary>Shooting tips</summary>
+  <p>Card flat on a plain background (cloth or sheet), nothing around it, soft light. 1. Overview: the card fills the white frame, phone flat. 2. Corners: come close (about 10 cm) and set the corner shown in the small sketch in the large bracket. 3. Edges: lay the middle of the edge shown on the white line. 4. Circle: the light turns on, tilt the phone like the frame and follow the arrow all the way round. "Stop" keeps what is already done.</p>
+  <p>Install the app: in Safari, Share → "Add to Home Screen". It then opens even offline.</p>
  </details>
 </section>
 
 <section id="vue" hidden>
- <header><h3 id="titre" style="margin:0;text-transform:uppercase">Recto</h3><div class="barre" style="margin:0"><button type="button" id="btnLampe" hidden style="min-height:38px;padding:4px 12px">Lampe</button><button type="button" id="btnFermer" style="min-height:38px;padding:4px 12px">Arrêter</button></div></header>
+ <header><h3 id="titre" style="margin:0;text-transform:uppercase">Front</h3><div class="barre" style="margin:0"><button type="button" id="btnLampe" hidden style="min-height:38px;padding:4px 12px">Light</button><button type="button" id="btnFermer" style="min-height:38px;padding:4px 12px">Stop</button></div></header>
  <div id="scene"><video id="video" playsinline muted autoplay></video><canvas id="overlay"></canvas>
+  <div id="etape" hidden><div><div class="rond"></div><b>Corners</b><div class="etat small"></div><span></span></div></div>
   <div id="retourne" hidden><div><svg viewBox="0 0 120 120" aria-hidden="true"><g class="c"><rect x="34" y="18" width="52" height="76" rx="5" fill="#f3f4f6"/><rect x="40" y="24" width="40" height="64" rx="2" fill="#d4202c"/></g><path d="M30 104c18 10 42 10 60 0" stroke="#22d36b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M84 96l8 8-11 3" stroke="#22d36b" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-   <div id="consigne2" style="font:700 30px 'Barlow Condensed'">Retournez la carte</div><div class="small" style="margin-top:6px">Reposez-la au même endroit, verso visible.</div></div></div>
+   <div id="consigne2" style="font:700 30px 'Barlow Condensed'">Flip the card</div><div class="small" style="margin-top:6px">Put it back in the same place, back side up.</div></div></div>
  </div>
- <footer><div id="consigne" role="status" aria-live="polite">Cherche la carte…</div><div id="detail"></div>
-  <div class="barre"><button type="button" id="btnTerminer" disabled>Terminer cette face</button></div></footer>
+ <footer><div id="consigne" role="status" aria-live="polite">Looking for the card…</div><div id="detail"></div>
+  <div class="barre"><button type="button" id="btnTerminer" disabled>Finish this side</button></div></footer>
 </section>
 
 <section id="fiche" class="ecran bande" hidden>
- <h1 id="ficheTitre">Fiche rapide</h1>
+ <h1 id="ficheTitre">Card scanned</h1>
+ <div id="sousNotes"></div>
  <div class="faces" id="faces"></div>
  <div id="coinsZoom"></div>
- <div id="sousNotes"></div>
  <p class="small ok" id="ficheInfo"></p>
  <form id="form" autocomplete="off">
-  <p class="small">Tous les champs sont facultatifs : la carte est gardée et notée même sans identification.</p>
-  <label for="fCat">Catégorie</label><select id="fCat"><option>Basket NBA</option><option>Pokémon</option><option>Autre sport</option><option>Autre jeu ou carte</option></select>
-  <label for="fJoueur">Joueur ou personnage</label><input id="fJoueur" list="dlJoueurs" placeholder="Tapez un nom">
+  <p class="small">All fields are optional: the card is kept and graded even without identification.</p>
+  <label for="fCat">Category</label><select id="fCat"><option>NBA basketball</option><option>Pokémon</option><option>Other sport</option><option>Other game or card</option></select>
+  <label for="fJoueur">Player or character</label><input id="fJoueur" list="dlJoueurs" placeholder="Type a name">
   <div class="small" id="refInfo"></div>
-  <div class="g2"><div><label for="fSaison">Saison</label><input id="fSaison" placeholder="2023-24"></div><div><label for="fNumero">Numéro</label><input id="fNumero" placeholder="136"></div></div>
-  <label for="fSerie">Série</label><input id="fSerie" list="dlSeries" placeholder="Panini Prizm">
-  <div class="g2"><div><label for="fVariante">Variante</label><input id="fVariante" placeholder="Base"></div><div><label for="fTirage">Tirage</label><input id="fTirage" placeholder="15/25"></div></div>
-  <div class="g2"><div><label for="fStatut">Statut</label><select id="fStatut"><option>Vue en salon</option><option>Ma collection</option><option>Souhaitée</option></select></div><div><label for="fPrix">Prix demandé</label><input id="fPrix" placeholder="120 CHF"></div></div>
-  <label for="fLieu">Lieu, vendeur</label><input id="fLieu">
+  <div class="g2"><div><label for="fSaison">Season / year</label><input id="fSaison" placeholder="2023-24"></div><div><label for="fNumero">Number</label><input id="fNumero" placeholder="136"></div></div>
+  <label for="fSerie">Set</label><input id="fSerie" list="dlSeries" placeholder="Panini Prizm">
+  <div class="g2"><div><label for="fVariante">Variant</label><input id="fVariante" placeholder="Base"></div><div><label for="fTirage">Print run</label><input id="fTirage" placeholder="15/25"></div></div>
+  <div class="g2"><div><label for="fStatut">Status</label><select id="fStatut"><option>Seen at a show</option><option>My collection</option><option>Wanted</option></select></div><div><label for="fPrix">Asking price</label><input id="fPrix" placeholder="120 CHF"></div></div>
+  <label for="fLieu">Place, seller</label><input id="fLieu">
+  <fieldset style="border:1px solid var(--line);border-radius:10px;margin:14px 0 0;padding:4px 12px 12px"><legend class="small" style="padding:0 6px">Reference card: official grade, if graded or once returned</legend>
+   <div class="g2"><div><label for="fOrg">Company</label><select id="fOrg"><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option><option>TAG</option><option>Other</option></select></div><div><label for="fNote">Grade</label><input id="fNote" inputmode="decimal" placeholder="9"></div></div>
+   <label for="fCert">Certificate number</label><input id="fCert" inputmode="numeric" placeholder="optional"></fieldset>
   <label for="fNotes">Notes</label><textarea id="fNotes"></textarea>
-  <div class="barre" style="margin-top:16px"><button type="submit" class="prim">Enregistrer la fiche</button><button type="button" id="btnJeter">Supprimer ce scan</button></div>
+  <div class="barre" style="margin-top:16px"><button type="submit" class="prim">Save</button><button type="button" id="btnJeter">Delete this scan</button></div>
  </form>
 </section>
 
@@ -111,6 +130,7 @@ textarea{min-height:64px}
 <script src="etat.js"></script>
 <script src="notes.js"></script>
 <script src="grading.js"></script>
+<script src="assemblage.js"></script>
 <script src="zip.js"></script>
 <script src="capture.js"></script>
 </body>
