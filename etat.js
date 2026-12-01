@@ -118,8 +118,9 @@
       if (vo < 0 || vo >= lim || vi < 0 || vi >= lim) continue;
       n++;
       if (!fars.length) continue; // droite collée au bord de l'image : pas une carte entière
-      const io = at(tt, vo), ii = at(tt, vi);
-      if (fars.every(x => d(io, at(tt, x)) < 12)) dh++;
+      const io = at(tt, vo), ii = at(tt, vi), vo2 = Math.round(v - dir * 14), io2 = vo2 >= 0 && vo2 < lim ? at(tt, vo2) : io;
+      // juste dehors : la tranche ou l'ombre de la carte peuvent occuper quelques pixels, on regarde aussi un peu plus loin
+      if (fars.every(x => d(io, at(tt, x)) < 12) || fars.every(x => d(io2, at(tt, x)) < 12)) dh++;
       if (fars.every(x => d(ii, at(tt, x)) >= 12)) dd++;
     }
     return n ? { dehors: dh / n, dedans: dd / n } : { dehors: 0, dedans: 0 };

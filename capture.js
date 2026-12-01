@@ -42,7 +42,7 @@ async function renderListe() {
   const nouv = L.filter(c => !c.exporte).length;
   $('#nbLot').textContent = L.length; $('#nbNouv').textContent = L.length ? `${nouv} à transférer` : ''; $('#btnExport').disabled = !nouv; $('#btnExportTout').disabled = !L.length;
   const u = b => { if (!b) return ''; const x = URL.createObjectURL(b); urls.push(x); return x; };
-  $('#liste').innerHTML = L.length ? L.map(c => `<div class="item"><img alt="${esc(c.faces[0])}" src="${u(c.mini[0])}">${c.mini[1] ? `<img alt="${esc(c.faces[1])}" src="${u(c.mini[1])}">` : '<span></span>'}<div><b>${esc(c.champs.joueur || 'Carte non identifiée')}</b><span class="small">${c.incomplet ? '<span class="wait">scan partiel</span> · ' : ''}${esc([c.champs.saison, c.champs.serie, c.champs.numero && '#' + c.champs.numero].filter(Boolean).join(' '))}<br>${esc([c.champs.categorie, c.notes && (c.notes.globale ?? c.notes.provisoire?.note) != null ? 'note estimée ' + String(c.notes.globale ?? c.notes.provisoire.note + '*').replace('.', ',') : null, c.champs.prix, c.champs.statut].filter(Boolean).join(' · '))}${c.exporte ? ' · <span class="ok">transférée</span>' : ''}</span></div><button type="button" data-suppr="${esc(c.id)}" style="min-height:38px;padding:4px 10px">Retirer</button></div>`).join('')
+  $('#liste').innerHTML = L.length ? L.map(c => `<div class="item"><img alt="${esc(c.faces[0])}" src="${u(c.mini[0])}">${c.mini[1] ? `<img alt="${esc(c.faces[1])}" src="${u(c.mini[1])}">` : '<span></span>'}<div><b>${esc(c.champs.joueur || 'Carte non identifiée')}</b><span class="small">${c.brouillon ? '<span class="wait">non assemblé · images brutes gardées</span> · ' : c.incomplet ? '<span class="wait">scan partiel</span> · ' : ''}${esc([c.champs.saison, c.champs.serie, c.champs.numero && '#' + c.champs.numero].filter(Boolean).join(' '))}<br>${esc([c.champs.categorie, c.notes && (c.notes.globale ?? c.notes.provisoire?.note) != null ? 'note estimée ' + String(c.notes.globale ?? c.notes.provisoire.note + '*').replace('.', ',') : null, c.champs.prix, c.champs.statut].filter(Boolean).join(' · '))}${c.exporte ? ' · <span class="ok">transférée</span>' : ''}</span></div><button type="button" data-suppr="${esc(c.id)}" style="min-height:38px;padding:4px 10px">Retirer</button></div>`).join('')
     : '<p class="small">Aucune carte scannée pour l\'instant.</p>';
 }
 $('#liste').addEventListener('click', async e => {
@@ -60,6 +60,7 @@ async function exporter(tout) {
     for (const [nom, b] of Object.entries(c.coins || {})) { const chemin = `cartes/${c.id}/${nom}.jpg`; fichiers.push({ nom: chemin, donnees: b }); f[nom] = chemin; }
     const brut = [];
     for (const x of c.brut || []) { const chemin = `cartes/${c.id}/brut/${x.nom}`; fichiers.push({ nom: chemin, donnees: x.blob }); brut.push(chemin); }
+    if (c.brouillon) { cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: [], fichiers: {}, champs: {}, brouillon: true, diagnostic: c.diag || null, brut }); continue; }
     cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, centrage: c.centrage, notes: c.notes, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut });
   }
   fichiers.unshift({ nom: 'manifest.json', donnees: JSON.stringify({ format: 'capture-cartes', version: 2, exporte: new Date().toISOString(), cartes }, null, 1) });
@@ -98,7 +99,7 @@ function nouvelleFace(i) {
 $('#btnScan').onclick = async () => {
   if (!(await ouvrirCamera())) return;
   const v = $('#video');
-  S = { faces: [], empreinte: null, debut: Date.now(), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, journal: [] } };
+  S = { faces: [], empreinte: null, debut: Date.now(), idFiche: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, journal: [] } };
   nouvelleFace(0);
   $('#accueil').hidden = true; $('#fiche').hidden = true; $('#vue').hidden = false;
   clearInterval(boucle); boucle = setInterval(analyser, R.periode);
@@ -110,7 +111,7 @@ $('#btnFermer').onclick = () => {
   if (!aDeja) { fermerCamera(); S = null; $('#vue').hidden = true; $('#accueil').hidden = false; renderListe(); return; }
   journal('arrêt demandé');
   regleLampe(false);
-  if (S.phase !== 'retourner' && S.vues.centre && !S.faces[S.face]) stockerFace();
+  if (S.phase !== 'retourner' && S.vues.centre && !S.faces[S.face]) { stockerFace(); sauverBrouillon(); }
   $('#retourne').hidden = true; clearInterval(boucle); boucle = null; setTimeout(assemblerTout, 30);
 };
 $('#btnTerminer').onclick = () => { if (S.phase === 'coins') return passerCoin(); finFace(); };
@@ -242,9 +243,10 @@ function analyser() {
 function garder(vues, cle, q, net, refl, k) {
   const score = net * (1 - Math.min(0.9, refl * 20)), ex = vues[cle];
   if (ex && ex.score >= score) return;
-  const v = $('#video'), c = ex ? ex.canvas : document.createElement('canvas');
-  c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
-  vues[cle] = { canvas: c, quad: q.map(([x, y]) => [x / k, y / k]), score, refl, net, lampe: lampe };
+  // mémoire limitée sur iPhone : seule la vue d'ensemble est gardée en pleine résolution
+  const v = $('#video'), c = ex ? ex.canvas : document.createElement('canvas'), r = cle === 'centre' ? 1 : Math.min(1, 1800 / Math.max(v.videoWidth, v.videoHeight));
+  c.width = Math.round(v.videoWidth * r); c.height = Math.round(v.videoHeight * r); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  vues[cle] = { canvas: c, quad: q.map(([x, y]) => [x / k * r, y / k * r]), score, refl, net, lampe: lampe };
 }
 
 /* ---------- Coins de près ---------- */
@@ -259,18 +261,27 @@ function analyserCoin(E, k) {
   const c = Etat.coin(petit, i, { cible, taille: R.taille });
   E.coin = c; E.msg = `Coin ${NOMS_COINS[i]}`;
   E.detail = 'Approchez le téléphone (environ 10 cm) et posez le coin de la carte dans l\'équerre.';
-  if (!c.ok) { S.coinPlats = 0; S.coinPrev = null; return; }
+  const presque = c.pt && c.ecart < 0.1 && c.note > 0.25; // coin trouvé mais bord peu contrasté (tranche, ombre)
+  if (!c.ok && !presque) { S.coinPlats = 0; S.coinPrev = null; return; }
   const bouge = S.coinPrev ? Math.hypot(c.pt[0] - S.coinPrev[0], c.pt[1] - S.coinPrev[1]) / m : 1; S.coinPrev = c.pt;
   const a = m * 0.2, p = c.pt, zone = [p, [p[0] + SX[i] * a, p[1]], [p[0] + SX[i] * a, p[1] + SY[i] * a], [p[0], p[1] + SY[i] * a]];
   const net = nettete(petit, zone);
   if (bouge > R.stab * 1.5) { E.msg = 'Ne bougez plus'; E.detail = 'Le coin est trouvé : tenez le téléphone immobile.'; S.coinPlats = 0; return; }
   if (net < R.netMin) { E.msg = 'Mise au point…'; E.detail = 'Si l\'image reste floue, éloignez un peu le téléphone.'; return; }
-  E.ok = true; S.coinPlats++; E.msg = 'Parfait, ne bougez plus';
+  E.ok = true; S.coinPlats += c.ok ? 1 : 0.25; E.msg = 'Parfait, ne bougez plus'; E.detail = '';
   if (S.coinPlats >= R.coinPlats) {
-    S.coinVues[i] = { canvas: copieVideo(), pt: [p[0] / k, p[1] / k], v: { a: c.v.a, b: c.v.b / k }, h: { a: c.h.a, b: c.h.b / k }, net, note: c.note };
+    S.coinVues[i] = decoupeCoin(i, [p[0] / k, p[1] / k], { a: c.v.a, b: c.v.b / k }, { a: c.h.a, b: c.h.b / k }); S.coinVues[i].net = net; S.coinVues[i].note = c.note;
     journal(`coin ${i} pris (netteté ${Math.round(net)})`);
     suivantCoin();
   }
+}
+/* Garde seulement la zone du coin (pleine résolution) : un peu de fond, et la carte vers l'intérieur. */
+function decoupeCoin(i, pt, lv, lh) {
+  const v = $('#video'), m = Math.min(v.videoWidth, v.videoHeight), ext = m * 0.12, int = m * 0.62;
+  const x0 = Math.max(0, Math.round(SX[i] > 0 ? pt[0] - ext : pt[0] - int)), y0 = Math.max(0, Math.round(SY[i] > 0 ? pt[1] - ext : pt[1] - int));
+  const x1 = Math.min(v.videoWidth, Math.round(SX[i] > 0 ? pt[0] + int : pt[0] + ext)), y1 = Math.min(v.videoHeight, Math.round(SY[i] > 0 ? pt[1] + int : pt[1] + ext));
+  const c = document.createElement('canvas'); c.width = x1 - x0; c.height = y1 - y0; c.getContext('2d').drawImage(v, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+  return { canvas: c, pt: [pt[0] - x0, pt[1] - y0], v: { a: lv.a, b: lv.b + lv.a * y0 - x0 }, h: { a: lh.a, b: lh.b + lh.a * x0 - y0 } };
 }
 function suivantCoin() {
   S.coinIdx++; S.coinPlats = 0; S.coinPrev = null; S.coinDebut = Date.now();
@@ -284,12 +295,34 @@ function debutCercle() {
 }
 
 /* ---------- Fin d'une face, retournement ---------- */
+/* Enregistre tout de suite les images brutes des faces finies : si l'assemblage échoue (mémoire), rien n'est perdu. */
+let brouillonEnCours = Promise.resolve();
+function sauverBrouillon() {
+  const S0 = S;
+  brouillonEnCours = brouillonEnCours.then(async () => {
+    try {
+      const faces = S0.faces.filter(Boolean);
+      for (const F of faces) if (!F.brut) {
+        const b = [];
+        for (const [id, vu] of Object.entries(F.vues)) b.push({ nom: `${F.nom}-${id}.jpg`, blob: await versBlob(vu.canvas, id === 'centre' ? 0.9 : 0.85) });
+        for (const [j, c] of (F.coins || []).entries()) if (c) b.push({ nom: `${F.nom}-coin-${j + 1}.jpg`, blob: await versBlob(c.canvas, 0.9) });
+        for (const [j, e] of (F.echecs || []).entries()) b.push({ nom: `${F.nom}-echec-${j + 1}.jpg`, blob: await versBlob(e.canvas, 0.85) });
+        F.brut = b; F.centreBlob = b[0].blob; F.miniBlob = await versBlob(mini(F.vues.centre.canvas), 0.8);
+      }
+      if (S0.assemble) return;
+      await DB.put({ id: S0.idFiche, type, cree: new Date(S0.debut).toISOString(), faces: faces.map(f => f.nom), images: faces.map(f => f.centreBlob), mini: faces.map(f => f.miniBlob),
+        brouillon: true, incomplet: true, champs: {}, brut: faces.flatMap(f => f.brut), diag: S0.diag });
+    } catch (e) { console.error(e); journal('brouillon : ' + (e.message || e)); }
+  });
+  return brouillonEnCours;
+}
 function stockerFace() {
   S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes };
 }
 function finFace() {
   if (!S.vues.centre || (S.phase !== 'cercle' && S.phase !== 'cadre')) return;
   regleLampe(false); stockerFace(); journal(`face ${S.faces[S.face].nom} terminée (${S.ticks.size} segments)`);
+  sauverBrouillon();
   if (S.face + 1 < TYPES[type].faces.length) {
     S.phase = 'retourner'; S.debutRetour = performance.now(); S.vuDisparu = false;
     $('#consigne2').textContent = type === 'carte' ? 'Retournez la carte' : 'Retournez le boîtier';
@@ -482,15 +515,27 @@ const versBlob = (c, q = 0.92) => new Promise(ok => c.toBlob(ok, 'image/jpeg', q
 function mini(c) { const t = document.createElement('canvas'), k = 300 / c.height; t.height = 300; t.width = Math.round(c.width * k); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); return t; }
 async function assemblerTout() {
   $('#retourne').hidden = true; $('#consigne').textContent = 'Assemblage…'; $('#detail').textContent = 'Quelques secondes.';
-  await new Promise(r => setTimeout(r, 30));
-  const faces = S.faces.filter(Boolean), res = [];
-  for (const F of faces) { res.push(assemblerFace(F)); await new Promise(r => setTimeout(r, 10)); }
   fermerCamera();
+  try { localStorage.setItem('assemblage', S.idFiche); } catch (e) {}
+  try { await assemblerTout2(); try { localStorage.removeItem('assemblage'); } catch (e) {} }
+  catch (e) {
+    console.error(e); journal('assemblage : ' + (e.message || e)); await brouillonEnCours;
+    try { localStorage.removeItem('assemblage'); } catch (x) {}
+    S = null; $('#vue').hidden = true; $('#fiche').hidden = true; $('#accueil').hidden = false;
+    $('#errCam').textContent = `L'assemblage a échoué (${e.message || e}). Le scan est gardé avec ses images brutes : exportez-le pour que je l'analyse.`;
+    renderListe();
+  }
+}
+async function assemblerTout2() {
+  await brouillonEnCours; // images brutes déjà enregistrées
+  const faces = S.faces.filter(Boolean), res = [];
+  const liberer = F => { for (const v of Object.values(F.vues)) v.canvas.width = v.canvas.height = 0; for (const c of F.coins || []) if (c) { c.canvas.width = c.canvas.height = 0; } for (const e of F.echecs || []) e.canvas.width = e.canvas.height = 0; };
+  for (const F of faces) { $('#detail').textContent = `Face ${F.nom}…`; await new Promise(r => setTimeout(r, 20)); const r = assemblerFace(F); for (const z of r.coinsZoom) if (z) z.blob = await versBlob(z.canvas, 0.92); liberer(F); res.push(r); }
   const images = await Promise.all(res.map(r => versBlob(r.canvas))), minis = await Promise.all(res.map(r => versBlob(mini(r.canvas), 0.8)));
   const surfaces = {}, coins = {};
   for (const [i, r] of res.entries()) {
     if (r.surface) surfaces[faces[i].nom] = await versBlob(r.surface, 0.85);
-    for (const [j, z] of r.coinsZoom.entries()) if (z) coins[`coin-${faces[i].nom}-${j + 1}`] = await versBlob(z.canvas, 0.92);
+    for (const [j, z] of r.coinsZoom.entries()) if (z) coins[`coin-${faces[i].nom}-${j + 1}`] = z.blob;
   }
   let centrage = null, notes = null;
   if (type === 'carte') {
@@ -503,21 +548,14 @@ async function assemblerTout() {
   const capture = res.map((r, i) => ({ face: faces[i].nom, vues: r.vues, segments: faces[i].ticks, reflets_corriges: Math.round(r.corrige * 1000) / 10, taille: `${r.W}x${r.H}`, lampe: !!r.surface,
     coins: r.coinsZoom.map(z => z ? { echelle: z.sigma, correlation: z.correlation } : null) }));
   const incomplet = faces.length < TYPES[type].faces.length;
-  // images brutes (mode diagnostic) : pour comprendre ce que voit le téléphone
-  const brut = [];
-  if (diagActif()) {
-    for (const F of faces) {
-      for (const [id, vu] of Object.entries(F.vues)) brut.push({ nom: `${F.nom}-${id}.jpg`, blob: await versBlob(id === 'centre' ? vu.canvas : reduire(vu.canvas, 1600), 0.88) });
-      for (const [j, c] of (F.coins || []).entries()) if (c) brut.push({ nom: `${F.nom}-coin-${j + 1}.jpg`, blob: await versBlob(c.canvas, 0.9) });
-      for (const [j, e] of (F.echecs || []).entries()) brut.push({ nom: `${F.nom}-echec-${j + 1}.jpg`, blob: await versBlob(e.canvas, 0.85) });
-    }
-  }
+  // images brutes (mode diagnostic), déjà encodées à la fin de chaque face
+  const brut = diagActif() ? faces.flatMap(F => F.brut || []) : [];
   const diag = { ...S.diag, duree_s: Math.round((Date.now() - S.debut) / 1000), faces: faces.map(F => ({ nom: F.nom, quads: Object.fromEntries(Object.entries(F.vues).map(([id, v]) => [id, v.quad.map(p => p.map(Math.round))])),
     coins: (F.coins || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), note: +c.note.toFixed(2) } : null), echecs: (F.echecs || []).map(e => e.raison) })) };
   S.resultat = { images, minis, surfaces, coins, centrage, notes, faces: faces.map(f => f.nom), capture, incomplet, brut, diag };
   window.__resultat = capture.concat([{ centrage, notes }]);
   // enregistré tout de suite : rien ne se perd, même si la fiche n'est pas remplie
-  S.idFiche = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  S.assemble = true;
   try { await DB.put(enregistrement({})); } catch (e) { $('#errCam').textContent = 'Impossible d\'enregistrer dans le téléphone : ' + (e.message || e); }
   afficherFiche(res);
 }
@@ -569,6 +607,7 @@ $('#btnJeter').onclick = async () => {
   if (S && S.idFiche) { try { await DB.suppr(S.idFiche); } catch (e) {} }
   S = null; $('#fiche').hidden = true; $('#accueil').hidden = false; renderListe();
 };
+try { if (localStorage.getItem('assemblage')) { localStorage.removeItem('assemblage'); $('#errCam').textContent = 'Le dernier assemblage n\'a pas abouti (mémoire du téléphone ?). Le scan est gardé avec ses images brutes dans la liste : exportez-le pour analyse.'; } } catch (e) {}
 $('#diag').checked = diagActif();
 $('#diag').onchange = () => { try { localStorage.setItem('diag', $('#diag').checked ? '1' : '0'); } catch (e) {} };
 addEventListener('pagehide', fermerCamera);
