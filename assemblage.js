@@ -234,7 +234,7 @@
     if (!['l', 'r', 't', 'b'].every(k => ins[k + 'Auto'])) return { incomplet: true, ins };
     const W = card.width, H = card.height, r = Etat.ratios({ L: 0, R: W - 1, T: 0, B: H - 1, l: ins.l, r: W - 1 - ins.r, t: ins.t, b: H - 1 - ins.b });
     const fine = Math.max(ins.l, ins.r) < W * 0.035; // thin border: less precise, said so
-    return { gd: r.gd, hb: r.hb, pire: Math.max(r.gd, r.hb), autre: Math.min(r.gd, r.hb), bordureFine: fine, px: { l: ins.l, r: ins.r, t: ins.t, b: ins.b } };
+    return { gd: r.gd, hb: r.hb, pire: Math.max(r.gd, r.hb), autre: Math.min(r.gd, r.hb), bordureFine: fine, px: { l: ins.l, r: ins.r, t: ins.t, b: ins.b, w: W, h: H } };
   }
 
   window.Assemblage = { MARGE, assemblerFace, centrage, cadreInterieur, carteSurface, recaler, corrigerReflets };

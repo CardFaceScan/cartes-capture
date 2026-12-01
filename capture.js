@@ -2,14 +2,14 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v8';
+const APP_VERSION = 'v9';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
   carte: { nom: 'Card', ratio: 0.714, faces: ['recto', 'verso'], libFaces: ['Front', 'Back'], sortie: [1400, 1960] },
   boitier: { nom: 'PSA slab', ratio: 0.617, faces: ['face', 'dos'], libFaces: ['Front', 'Back'], sortie: [1400, 2270] }
 };
-const R = { taille: 720, periode: 120, stab: 0.012, stabCercle: 0.03, netMin: 22, plat: 0.018, tickMin: 0.022, tickMax: 0.13, ticks: 16, secteurs: 8, finTicks: 16, minTicks: 10, platRequis: 4, coinPlats: 3, bordPlats: 3, rasMin: 22, rasMax: 45, rasPlats: 2 };
+const R = { taille: 720, periode: 120, stab: 0.012, stabCercle: 0.03, netMin: 22, plat: 0.018, tickMin: 0.022, tickMax: 0.13, ticks: 16, secteurs: 8, finTicks: 16, minTicks: 10, platRequis: 4, coinPlats: 3, bordPlats: 3, rasMin: 22, rasMax: 45, rasPlats: 3 };
 const RAS_DIRS = [Math.PI, 0, -Math.PI / 2, Math.PI / 2], NOMS_RAS = ['left', 'right', 'top', 'bottom']; // low-angle light: phone tilted toward each side
 const NOMS_COINS = ['top left', 'top right', 'bottom right', 'bottom left'];
 const NOMS_BORDS = ['top', 'right', 'bottom', 'left'];
@@ -66,12 +66,13 @@ async function exporter(tout) {
     for (const [nom, b] of Object.entries(c.surfaces || {})) { const chemin = `cartes/${c.id}/surface-${nom}.jpg`; fichiers.push({ nom: chemin, donnees: b }); f['surface-' + nom] = chemin; }
     for (const [nom, b] of Object.entries(c.coins || {})) { const chemin = `cartes/${c.id}/${nom}.jpg`; fichiers.push({ nom: chemin, donnees: b }); f[nom] = chemin; }
     for (const [nom, b] of Object.entries(c.bords || {})) { const chemin = `cartes/${c.id}/${nom}.jpg`; fichiers.push({ nom: chemin, donnees: b }); f[nom] = chemin; }
+    for (const [nom, b] of Object.entries(c.annotes || {})) { const chemin = `cartes/${c.id}/annote-${nom}.jpg`; fichiers.push({ nom: chemin, donnees: b }); f['annote-' + nom] = chemin; }
     const brut = [];
     for (const x of c.brut || []) { const chemin = `cartes/${c.id}/brut/${x.nom}`; fichiers.push({ nom: chemin, donnees: x.blob }); brut.push(chemin); }
     if (c.brouillon) { cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: [], fichiers: {}, champs: {}, brouillon: true, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION }); continue; }
-    cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, lecture: c.lecture ? { ...c.lecture, texte: undefined } : null, texte_lu: c.lecture ? c.lecture.texte : null, centrage: c.centrage, notes: c.notes, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION });
+    cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, lecture: c.lecture ? { ...c.lecture, texte: undefined } : null, texte_lu: c.lecture ? c.lecture.texte : null, centrage: c.centrage, notes: c.notes, mesures: c.mesures || null, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION });
   }
-  fichiers.unshift({ nom: 'manifest.json', donnees: JSON.stringify({ format: 'capture-cartes', version: 3, version_app: APP_VERSION, exporte: new Date().toISOString(), cartes }, null, 1) });
+  fichiers.unshift({ nom: 'manifest.json', donnees: JSON.stringify({ format: 'capture-cartes', version: 4, version_app: APP_VERSION, exporte: new Date().toISOString(), cartes }, null, 1) });
   const zip = await Zip.creer(fichiers), nom = `lot-cartes-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.zip`;
   const file = new File([zip], nom, { type: 'application/zip' });
   let partage = false;
@@ -102,7 +103,8 @@ function fermerCamera() { clearInterval(boucle); boucle = null; if (flux) flux.g
 /* ---------- Scan flow: flat overview → 4 corners → 4 edges → circle with the lamp → flip ---------- */
 function nouvelleFace(i) {
   Object.assign(S, { face: i, phase: 'cadre', plats: 0, vues: {}, ticks: new Set(), hist: [], echecs: 0, coinIdx: 0, coinPlats: 0, coinPrev: null, coinVues: [], coinBloque: null,
-    bordIdx: 0, bordPlats: 0, bordPrev: null, bordVues: [], bordBloque: null, rasIdx: 0, rasPlats: 0, rasVues: [], lampeCercle: false, echecsGardes: [] });
+    bordIdx: 0, bordPlats: 0, bordPrev: null, bordVues: [], bordBloque: null, rasIdx: 0, rasPlats: 0, rasVues: [], lampeCercle: false, echecsGardes: [],
+    coinTampon: [], bordTampon: [], rasTampon: [], feuille: null, etui: null });
   $('#titre').textContent = `${TYPES[type].nom} · ${TYPES[type].libFaces[i]}`; $('#btnTerminer').disabled = true; $('#btnTerminer').textContent = 'Finish this side';
 }
 $('#btnScan').onclick = async () => {
@@ -234,7 +236,7 @@ function analyser() {
       if (det.touche || pl.taille > (ras ? 1.45 : cercle ? 1.25 : 1.12)) { E.msg = 'Move back a little'; E.detail = 'The card must fit inside the white frame.'; S.plats = 0; }
       else if (pl.taille < (ras ? 0.6 : cercle ? 0.72 : 0.82)) { E.msg = 'Move closer'; E.detail = 'Let the card fill the white frame.'; S.plats = 0; }
       else if (pl.decal > (ras ? 0.34 : cercle ? 0.24 : 0.12)) { E.msg = 'Centre the card in the frame'; E.detail = 'Move the phone without tilting it.'; S.plats = 0; }
-      else if (bouge > (cercle ? R.stabCercle : R.stab)) { E.msg = cercle && !ras ? 'Slower' : 'Hold still'; E.detail = cercle && !ras ? 'Take 5 to 10 seconds for the full circle.' : 'Keep the phone still for a moment.'; S.plats = 0; S.rasPlats = 0; }
+      else if (bouge > (cercle ? R.stabCercle : R.stab)) { E.msg = cercle && !ras ? 'Slower' : 'Hold still'; E.detail = cercle && !ras ? 'Take 5 to 10 seconds for the full circle.' : 'Keep the phone still for a moment.'; S.plats = 0; S.rasPlats = 0; if (ras) vider(S.rasTampon); }
       else if (net < R.netMin) { E.msg = 'Focusing…'; E.detail = 'If the image stays blurry, move the phone back a little.'; }
       else if (S.phase === 'cadre') {
         if (dir.m > R.plat) { E.msg = 'Hold the phone flat'; E.detail = 'Right above the card, parallel to it.'; S.plats = 0; }
@@ -246,11 +248,13 @@ function analyser() {
         const tilt = Math.asin(Math.min(1, Math.hypot(dir.dx / 0.21, dir.dy / 0.29))) * 180 / Math.PI, cible = RAS_DIRS[S.rasIdx];
         let da = Math.abs(((dir.a - cible) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
         E.tilt = tilt;
+        if (tilt < R.rasMin || tilt > R.rasMax || da > 0.55) vider(S.rasTampon);
         if (tilt < R.rasMin) { E.msg = `Tilt much more, toward the ${NOMS_RAS[S.rasIdx]}`; E.detail = 'Like the frame: about 30°. The light then skims the card and shows creases and dents.'; S.rasPlats = 0; }
         else if (tilt > R.rasMax) { E.msg = 'A little less tilt'; E.detail = 'About 30° is right.'; S.rasPlats = 0; }
         else if (da > 0.55) { E.msg = `Tilt toward the ${NOMS_RAS[S.rasIdx]}`; E.detail = 'Follow the frame.'; S.rasPlats = 0; }
         else { E.ok = true; S.rasPlats++; E.msg = 'Perfect, hold still'; E.detail = '';
-          if (S.rasPlats >= R.rasPlats) { garderRas(det.quad, net, refl, k, tilt); journal(`low-angle view ${S.rasIdx} taken (${Math.round(tilt)}°)`); suivantRasant(); } }
+          const z = garderRas(det.quad, net, refl, k, tilt);
+          if (S.rasPlats >= R.rasPlats) { S.rasVues[S.rasIdx] = fusionnerTampon(S.rasTampon, z); journal(`low-angle view ${S.rasIdx} taken (${Math.round(tilt)}°, ${z.fusion} frames merged)`); suivantRasant(); } }
       } else {
         E.ok = true;
         const t = ((Math.round(((dir.a + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI) * R.ticks)) % R.ticks);
@@ -277,12 +281,41 @@ function garder(vues, cle, q, net, refl, k) {
   vues[cle] = { canvas: c, quad: q.map(([x, y]) => [x / k * r, y / k * r]), score, refl, net, lampe: lampe };
 }
 
+/* Frames kept while the view is steady: they are aligned and averaged when the step is validated (less noise). */
+function vider(t) { if (!t) return; for (const z of t.splice(0)) if (z && z.canvas) z.canvas.width = z.canvas.height = 0; }
+function pousser(t, z, n) { t.push(z); while (t.length > n) { const o = t.shift(); o.canvas.width = o.canvas.height = 0; } }
+/* the current frame (whose lines are known) as reference, earlier ones aligned on it */
+function fusionnerTampon(t, ref) {
+  const autres = t.filter(z => z !== ref), f = Mesure.fusionner([ref.canvas, ...autres.map(z => z.canvas)]);
+  if (f.canvas && f.canvas !== ref.canvas) { ref.canvas.width = ref.canvas.height = 0; ref.canvas = f.canvas; }
+  for (const z of autres) z.canvas.width = z.canvas.height = 0; t.length = 0;
+  ref.fusion = f.n; return ref;
+}
+
 /* ---------- Corners close up ---------- */
 function finCadre(q) {
   S.empreinteFace = empreinte(petit, q);
   journal(`overview taken (${TYPES[type].faces[S.face]})`);
-  if (type === 'carte') { S.phase = 'coins'; S.coinIdx = 0; S.coinDebut = Date.now(); $('#btnTerminer').disabled = false; $('#btnTerminer').textContent = 'Skip this corner'; etape('Centering', 'Overview captured'); }
+  let sousTitre = 'Overview captured';
+  if (type === 'carte') {
+    const c = S.vues.centre;
+    try { S.feuille = Mesure.feuille(c.canvas, c.quad); } catch (e) { console.error(e); S.feuille = { ok: false, raison: 'error' }; }
+    try { S.etui = Mesure.etui(c.canvas, c.quad, S.feuille && S.feuille.ok ? S.feuille : null); } catch (e) { console.error(e); S.etui = null; }
+    journal(`reference sheet: ${S.feuille.ok ? (S.feuille.largeur ? `${S.feuille.largeur} x ${S.feuille.hauteur} mm` : 'found, card edges not measured') : S.feuille.raison}` + (S.etui && S.etui.detecte ? ' · sleeve suspected' : ''));
+    if (S.feuille.ok) sousTitre = S.feuille.largeur ? `Reference sheet found · ${S.feuille.largeur.toFixed(1)} × ${S.feuille.hauteur.toFixed(1)} mm` : 'Reference sheet found';
+    S.phase = 'coins'; S.coinIdx = 0; S.coinDebut = Date.now(); $('#btnTerminer').disabled = false; $('#btnTerminer').textContent = 'Skip this corner';
+    if (S.etui && S.etui.detecte) return controle('Sleeve or toploader?', 'A plastic edge seems to surround the card. Through plastic, corners, edges and surface cannot be graded reliably. Take the card out and scan this side again.', 'Scan this side again', () => { journal('sleeve: side restarted'); nouvelleFace(S.face); }, 'The card is not in a sleeve', () => { journal('sleeve: user says no'); S.etui.ignore = true; etape('Centering', sousTitre); });
+    etape('Centering', sousTitre);
+  }
   else { debutCercle(); etape('Overview captured', 'Next: surface'); }
+}
+/* Quality gate: stops the scan and asks to redo a step (or go on, the user decides). */
+function controle(titre, texte, lib1, f1, lib2, f2) {
+  const g = $('#controle'); g.querySelector('b').textContent = titre; g.querySelector('p').textContent = texte;
+  const [b1, b2] = g.querySelectorAll('button'); b1.textContent = lib1; b2.textContent = lib2;
+  pauseJusqua = Infinity; g.hidden = false;
+  const fin = f => () => { g.hidden = true; pauseJusqua = 0; b1.onclick = b2.onclick = null; f(); };
+  b1.onclick = fin(f1); b2.onclick = fin(f2);
 }
 /* After a capture, the same frame must not validate the next target: the phone has to move first. */
 function debloque(bloque, pt, m) {
@@ -300,16 +333,17 @@ function analyserCoin(E, k) {
   const presque = c.pt && c.ecart < 0.1 && c.note > 0.25; // corner found but a low-contrast edge (card thickness, shadow)
   if (S.coinBloque && !debloque(S.coinBloque, (c.ok || presque) ? c.pt : null, m)) { E.msg = `Now the ${NOMS_COINS[i]} corner`; E.detail = 'Move the phone to the corner shown in the small sketch.'; return; }
   S.coinBloque = null;
-  if (!c.ok && !presque) { S.coinPlats = 0; S.coinPrev = null; return; }
+  if (!c.ok && !presque) { S.coinPlats = 0; S.coinPrev = null; vider(S.coinTampon); return; }
   const bouge = S.coinPrev ? Math.hypot(c.pt[0] - S.coinPrev[0], c.pt[1] - S.coinPrev[1]) / m : 1; S.coinPrev = c.pt;
   const a = m * 0.2, p = c.pt, zone = [p, [p[0] + SX[i] * a, p[1]], [p[0] + SX[i] * a, p[1] + SY[i] * a], [p[0], p[1] + SY[i] * a]];
   const net = nettete(petit, zone);
-  if (bouge > R.stab * 1.5) { E.msg = 'Hold still'; E.detail = 'Corner found: keep the phone still.'; S.coinPlats = 0; return; }
+  if (bouge > R.stab * 1.5) { E.msg = 'Hold still'; E.detail = 'Corner found: keep the phone still.'; S.coinPlats = 0; vider(S.coinTampon); return; }
   if (net < R.netMin) { E.msg = 'Focusing…'; E.detail = 'If the image stays blurry, move the phone back a little.'; return; }
   E.ok = true; S.coinPlats += c.ok ? 1 : 0.25; E.msg = 'Perfect, hold still'; E.detail = '';
+  const z = decoupe([p[0] / k, p[1] / k], 'coin', i); pousser(S.coinTampon, z, R.coinPlats);
   if (S.coinPlats >= R.coinPlats) {
-    S.coinVues[i] = decoupe([p[0] / k, p[1] / k], 'coin', i); Object.assign(S.coinVues[i], { v: shiftV({ a: c.v.a, b: c.v.b / k }, S.coinVues[i]), h: shiftH({ a: c.h.a, b: c.h.b / k }, S.coinVues[i]), net, note: c.note });
-    journal(`corner ${i} taken (sharpness ${Math.round(net)})`);
+    S.coinVues[i] = fusionnerTampon(S.coinTampon, z); Object.assign(S.coinVues[i], { v: shiftV({ a: c.v.a, b: c.v.b / k }, S.coinVues[i]), h: shiftH({ a: c.h.a, b: c.h.b / k }, S.coinVues[i]), net, note: c.note });
+    journal(`corner ${i} taken (sharpness ${Math.round(net)}, ${z.fusion} frames merged)`);
     S.coinBloque = { pt: c.pt, depuis: Date.now() };
     suivantCoin();
   }
@@ -330,7 +364,7 @@ function suivantCoin() {
   S.coinIdx++; S.coinPlats = 0; S.coinPrev = null; S.coinDebut = Date.now();
   if (S.coinIdx >= 4) debutBords();
 }
-function passerCoin() { journal(`corner ${S.coinIdx} skipped`); S.coinBloque = null; suivantCoin(); }
+function passerCoin() { journal(`corner ${S.coinIdx} skipped`); S.coinBloque = null; vider(S.coinTampon); suivantCoin(); }
 
 /* ---------- Edges close up (middle of each side) ---------- */
 function debutBords() {
@@ -354,24 +388,26 @@ function analyserBord(E, k) {
   E.bord = { ok, pt, ligne, j };
   if (S.bordBloque && !debloque(S.bordBloque, ok ? pt : null, m)) { E.msg = `Now the ${NOMS_BORDS[j]} edge`; E.detail = 'Move the phone to the edge shown in the small sketch.'; return; }
   S.bordBloque = null;
-  if (!ok) { S.bordPlats = 0; S.bordPrev = null; return; }
+  if (!ok) { S.bordPlats = 0; S.bordPrev = null; vider(S.bordTampon); return; }
   const bouge = S.bordPrev ? Math.hypot(pt[0] - S.bordPrev[0], pt[1] - S.bordPrev[1]) / m : 1; S.bordPrev = pt;
   const a = m * 0.15, dn = [[0, 1], [-1, 0], [0, -1], [1, 0]][j], c0 = [pt[0] + dn[0] * a, pt[1] + dn[1] * a]; // sharpness measured on the card side of the edge
   const zone = [[c0[0] - a, c0[1] - a], [c0[0] + a, c0[1] - a], [c0[0] + a, c0[1] + a], [c0[0] - a, c0[1] + a]], net = nettete(petit, zone);
-  if (bouge > R.stab * 1.5) { E.msg = 'Hold still'; E.detail = 'Edge found: keep the phone still.'; S.bordPlats = 0; return; }
+  if (bouge > R.stab * 1.5) { E.msg = 'Hold still'; E.detail = 'Edge found: keep the phone still.'; S.bordPlats = 0; vider(S.bordTampon); return; }
   if (net < R.netMin) { E.msg = 'Focusing…'; E.detail = 'If the image stays blurry, move the phone back a little.'; return; }
   E.ok = true; S.bordPlats++; E.msg = 'Perfect, hold still'; E.detail = '';
+  const z = decoupe([pt[0] / k, pt[1] / k], 'bord', j); pousser(S.bordTampon, z, R.bordPlats);
   if (S.bordPlats >= R.bordPlats) {
-    const z = decoupe([pt[0] / k, pt[1] / k], 'bord', j), horiz = j === 0 || j === 2;
+    const horiz = j === 0 || j === 2;
+    fusionnerTampon(S.bordTampon, z);
     z.line = horiz ? shiftH({ a: ligne.a, b: ligne.b / k }, z) : shiftV({ a: ligne.a, b: ligne.b / k }, z);
     S.bordVues[j] = z; S.bordVues[j].net = net;
-    journal(`edge ${j} taken (sharpness ${Math.round(net)})`);
+    journal(`edge ${j} taken (sharpness ${Math.round(net)}, ${z.fusion} frames merged)`);
     S.bordBloque = { pt, depuis: Date.now() };
     suivantBord();
   }
 }
 function suivantBord() { S.bordIdx++; S.bordPlats = 0; S.bordPrev = null; if (S.bordIdx >= 4) { debutCercle(); etape('Edges', 'Captured · analysing'); } }
-function passerBord() { journal(`edge ${S.bordIdx} skipped`); S.bordBloque = null; suivantBord(); }
+function passerBord() { journal(`edge ${S.bordIdx} skipped`); S.bordBloque = null; vider(S.bordTampon); suivantBord(); }
 function debutCercle() {
   S.phase = 'cercle'; S.ticks = new Set(); S.hist = [];
   if (lampeDispo && type === 'carte') { regleLampe(true); S.lampeCercle = true; }
@@ -388,9 +424,10 @@ function finCercle() {
 function garderRas(q, net, refl, k, tilt) {
   const v = $('#video'), r = Math.min(1, 1800 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
   c.width = Math.round(v.videoWidth * r); c.height = Math.round(v.videoHeight * r); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-  S.rasVues[S.rasIdx] = { canvas: c, quad: q.map(([x, y]) => [x / k * r, y / k * r]), net, refl, tilt: Math.round(tilt), dir: NOMS_RAS[S.rasIdx] };
+  const z = { canvas: c, quad: q.map(([x, y]) => [x / k * r, y / k * r]), net, refl, tilt: Math.round(tilt), dir: NOMS_RAS[S.rasIdx] };
+  pousser(S.rasTampon, z, R.rasPlats); return z;
 }
-function suivantRasant() { S.rasIdx++; S.rasPlats = 0; S.hist = []; if (S.rasIdx >= 4) finFace(); }
+function suivantRasant() { S.rasIdx++; S.rasPlats = 0; S.hist = []; vider(S.rasTampon); if (S.rasIdx >= 4) finFace(); }
 function passerRasant() { journal(`low-angle view ${S.rasIdx} skipped`); suivantRasant(); }
 
 /* ---------- End of a side, flip ---------- */
@@ -418,7 +455,7 @@ function sauverBrouillon() {
   return brouillonEnCours;
 }
 function stockerFace() {
-  S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, rasants: S.rasVues, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes };
+  S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, rasants: S.rasVues, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes, feuille: S.feuille, etui: S.etui };
 }
 function finFace() {
   if (!S.vues.centre || !['cercle', 'cadre', 'rasant'].includes(S.phase)) return;
@@ -572,6 +609,10 @@ async function assemblerTout2() {
   for (const F of faces) {
     $('#detail').textContent = `${F.nom === 'recto' || F.nom === 'face' ? 'Front' : 'Back'}…`; await new Promise(r => setTimeout(r, 20));
     const r = Assemblage.assemblerFace(F, { sortie: TYPES[type].sortie, zoomCoin: type === 'carte' ? Grading.zoomCoin : null });
+    // colour balance from the reference sheet (white paper patch) on the card image
+    if (F.feuille && F.feuille.ok && F.feuille.gains) { try { Mesure.appliquerGains(r.canvas, F.feuille.gains); } catch (e) { console.error(e); } }
+    // bowed card: edges in the flat overview vs the low-angle views
+    r.bombement = null; if (type === 'carte') try { r.bombement = Mesure.bombement({ canvas: F.vues.centre.canvas, quad: F.vues.centre.quad }, F.rasants || []); } catch (e) { console.error(e); }
     for (const z of r.coinsZoom) if (z) z.blob = await versBlob(z.canvas, 0.92);
     r.bordsZoom = (F.bords || []).map((b, k) => { if (!b) return null; try { return Grading.zoomBord(b, k); } catch (e) { console.error(e); return null; } });
     for (const z of r.bordsZoom) if (z) z.blob = await versBlob(z.canvas, 0.9);
@@ -584,24 +625,67 @@ async function assemblerTout2() {
     for (const [j, z] of r.coinsZoom.entries()) if (z) coins[`coin-${faces[i].nom}-${j + 1}`] = z.blob;
     for (const [j, z] of r.bordsZoom.entries()) if (z) bords[`bord-${faces[i].nom}-${j + 1}`] = z.blob;
   }
-  let centrage = null, notes = null;
+  let centrage = null, notes = null, mesures = null; const annotes = {};
   if (type === 'carte') {
     const cr = Assemblage.centrage(res[0].canvas, TYPES[type].ratio), cv = res[1] ? Assemblage.centrage(res[1].canvas, TYPES[type].ratio) : null;
     const okR = cr && !cr.incomplet, okV = cv && !cv.incomplet;
     centrage = { recto: cr, verso: cv, beckett: okR ? Notes.centrageBeckett(cr, okV ? cv : null) : okV ? Notes.centrageBeckett(cv, null) : null };
     let g = null; try { g = Grading.estimer(res.map(r => ({ canvas: r.canvas, marge: Assemblage.MARGE, surfaceMesure: r.surfaceMesure, coinsZoom: r.coinsZoom, bordsZoom: r.bordsZoom }))); } catch (e) { console.error(e); }
     notes = { centrage: centrage.beckett, coins: g?.coins ?? null, bords: g?.bords ?? null, surface: g?.surface ?? null, source: 'automatic estimate, offline', raisons: g?.raisons || null, details: g?.details || null };
+    // factory print lines: a thin line at the same place in both opposite plain borders (shown as possible, no grade impact yet)
+    const impression = [];
+    for (const [i, r] of res.entries()) {
+      const rc = g && g.rects.find(x => x.face === i), ce = i ? cv : cr;
+      if (!rc || !ce || ce.incomplet || !ce.px) continue;
+      const k = rc.W / ce.px.w; let L = [];
+      try { L = Mesure.lignesImpression(r.canvas, rc, { l: ce.px.l * k, r: ce.px.r * k, t: ce.px.t * k, b: ce.px.b * k }); } catch (e) { console.error(e); }
+      for (const l of L) impression.push({ face: i, type: 'print', horiz: l.horiz, x: l.x, y: l.y, grave: false, force: l.force, texte: `${i ? 'back' : 'front'}: possible print line (${l.horiz ? 'horizontal' : 'vertical'}), across both borders` });
+    }
+    // size from the reference sheet (front and back measured separately: averaged when both found)
+    const tailles = faces.map(F => F.feuille && F.feuille.ok && F.feuille.largeur ? F.feuille : null).filter(Boolean);
+    let taille = null;
+    if (tailles.length) { const m = k => +(tailles.reduce((t, f) => t + f[k], 0) / tailles.length).toFixed(2); const f0 = tailles[0];
+      const w = m('largeur'), h = m('hauteur'), dw = +(w - f0.format_mm[0]).toFixed(2), dh = +(h - f0.format_mm[1]).toFixed(2);
+      const verdict = Math.max(Math.abs(dw), Math.abs(dh)) > 4 ? 'non-standard' : (dw < -0.6 || dh < -0.6) ? (dw < -1.2 || dh < -1.2 ? 'trimmed' : 'maybe-trimmed') : (dw > 0.8 || dh > 0.8) ? 'larger' : 'standard';
+      taille = { largeur: w, hauteur: h, format: f0.format, format_mm: f0.format_mm, ecart_mm: [dw, dh], conicite: Math.max(...tailles.map(f => f.conicite)), verdict, faces: tailles.length }; }
+    const bomb = res.map(r => r.bombement).filter(b => b && b.hauteur_mm != null), pireBomb = bomb.sort((a, b) => b.hauteur_mm - a.hauteur_mm)[0] || null;
+    const etui = faces.some(F => F.etui && F.etui.detecte && !F.etui.ignore), etuiIgnore = faces.some(F => F.etui && F.etui.detecte && F.etui.ignore);
+    if (taille && (etui || etuiIgnore)) taille.verdict = 'unreliable'; // the outline measured may be the sleeve's
+    mesures = { feuille: faces.map(F => F.feuille ? { ...F.feuille, H: undefined } : null), taille, bombement: res.map(r => r.bombement), etui: faces.map(F => F.etui), etui_suspect: etui || etuiIgnore, impression,
+      couleur: faces.map(F => F.feuille && F.feuille.gains ? { gains: F.feuille.gains, lumiere_inegale: F.feuille.lumiereInegale } : null) };
+    // warp: only a strong bow lowers the surface grade (PSA tolerates a slight one)
+    if (notes.surface != null && pireBomb && pireBomb.niveau === 'strong') { notes.surface = Math.min(notes.surface, 7); notes.raisons && notes.raisons.surface.push(`Card not lying flat: bowed by about ${pireBomb.hauteur_mm.toFixed(1)} mm.`); }
+    else if (pireBomb && pireBomb.niveau === 'slight' && notes.raisons) notes.raisons.surface.push(`Slight bow (about ${pireBomb.hauteur_mm.toFixed(1)} mm): usually tolerated.`);
+    if (impression.length && notes.raisons) notes.raisons.surface.push(`Possible factory print line${impression.length > 1 ? 's' : ''} (${impression.map(d => d.texte.split(':')[0]).join(', ')}): check by eye.`);
+    // grades: BGS style, PSA style, our own scale with qualifiers
     notes.globale = Notes.globale(notes); notes.provisoire = notes.globale == null ? Notes.globalePartielle(notes) : null;
+    notes.bgs = notes.globale ?? notes.provisoire?.note ?? null;
+    notes.psa = Notes.psa(notes, okR ? cr : null, okV ? cv : null);
+    const qualifs = [];
+    if (notes.psa && notes.psa.qualif === 'OC') qualifs.push('OC');
+    if (impression.some(d => d.force >= 9)) qualifs.push('PD?');
+    if (taille && (taille.verdict === 'trimmed' || taille.verdict === 'maybe-trimmed')) qualifs.push('SIZE');
+    notes.notre = Notes.notre(notes, qualifs);
+    notes.confiance = confiances(res, faces, centrage, g, etui);
+    notes.finale = notes.notre ? notes.notre.note : notes.bgs;
+    // defects circled on each side
+    const defauts = [...(g?.defauts || []), ...impression];
+    for (const [i, r] of res.entries()) {
+      const d = defauts.filter(x => x.face === i); d.forEach((x, j) => { x.numero = j + 1; });
+      try { annotes[faces[i].nom] = await versBlob(Mesure.annoter(r.canvas, d), 0.88); } catch (e) { console.error(e); }
+    }
+    notes.defauts = defauts.map(d => ({ face: faces[d.face] ? faces[d.face].nom : d.face, numero: d.numero, type: d.type, texte: d.texte, grave: !!d.grave, x: +(d.x ?? 0).toFixed(3), y: +(d.y ?? 0).toFixed(3) }));
   }
   const capture = res.map((r, i) => ({ face: faces[i].nom, vues: r.vues, recalees: r.recalees, qualites: r.qualites, segments: faces[i].ticks, reflets_corriges: Math.round(r.corrige * 1000) / 10, taille: `${r.W}x${r.H}`, lampe: !!r.surface,
-    surface: r.surfaceMesure || null, coins: r.coinsZoom.map(z => z ? { echelle: z.sigma, correlation: z.correlation } : null), bords: r.bordsZoom.map(z => z ? { ok: z.ok, entailles: z.entailles, usure: z.usure } : null) }));
+    surface: r.surfaceMesure || null, coins: r.coinsZoom.map(z => z ? { echelle: z.sigma, correlation: z.correlation } : null), bords: r.bordsZoom.map(z => z ? { ok: z.ok, entailles: z.entailles, usure: z.usure } : null),
+    fusion: { coins: (faces[i].coins || []).map(c => c ? c.fusion || 1 : null), bords: (faces[i].bords || []).map(c => c ? c.fusion || 1 : null), rasants: (faces[i].rasants || []).map(c => c ? c.fusion || 1 : null) } }));
   const incomplet = faces.length < TYPES[type].faces.length;
   const brut = diagActif() ? faces.flatMap(F => F.brut || []) : [];
   const diag = { ...S.diag, duree_s: Math.round((Date.now() - S.debut) / 1000), faces: faces.map(F => ({ nom: F.nom, quads: Object.fromEntries(Object.entries(F.vues).map(([id, v]) => [id, v.quad.map(p => p.map(Math.round))])),
     coins: (F.coins || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), note: +c.note.toFixed(2) } : null),
     bords: (F.bords || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), line: { a: +c.line.a.toFixed(4), b: +c.line.b.toFixed(1) } } : null),
     rasants: (F.rasants || []).map(c => c ? { quad: c.quad.map(p => p.map(Math.round)), tilt: c.tilt, dir: c.dir, net: Math.round(c.net) } : null), echecs: (F.echecs || []).map(e => e.raison) })) };
-  S.resultat = { images, minis, surfaces, coins, bords, centrage, notes, faces: faces.map(f => f.nom), capture, incomplet, brut, diag };
+  S.resultat = { images, minis, surfaces, coins, bords, centrage, notes, faces: faces.map(f => f.nom), capture, incomplet, brut, diag, annotes, mesures, empreinte: faces[0] && faces[0].empreinte ? faces[0].empreinte.map(v => Math.round(v)) : null };
   window.__resultat = capture.concat([{ centrage, notes }]);
   S.assemble = true;
   try { await DB.put(enregistrement({})); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
@@ -611,42 +695,91 @@ async function assemblerTout2() {
 function enregistrement(champs) {
   const R2 = S.resultat;
   return { id: S.idFiche, type, cree: new Date(S.debut).toISOString(), faces: R2.faces, images: R2.images, mini: R2.minis, surfaces: R2.surfaces, coins: R2.coins, bords: R2.bords,
-    notes: R2.notes, champs, lecture: R2.lecture || null, centrage: R2.centrage, capture: R2.capture, incomplet: R2.incomplet, brut: R2.brut, diag: R2.diag, version_app: APP_VERSION };
+    notes: R2.notes, champs, lecture: R2.lecture || null, centrage: R2.centrage, capture: R2.capture, incomplet: R2.incomplet, brut: R2.brut, diag: R2.diag, version_app: APP_VERSION,
+    annotes: R2.annotes || {}, mesures: R2.mesures || null, empreinte: R2.empreinte || null };
+}
+
+/* Confidence of each sub-grade, from what could actually be measured, and the step to redo when it is low. */
+function confiances(res, faces, centrage, g, etui) {
+  const nf = faces.length, nz = g ? g.details.grosPlans.flat().filter(Boolean).length : 0, nb = g ? g.details.grosPlansBords.flat().filter(Boolean).length : 0;
+  const niv = (x, hi, mid) => x >= hi ? 'high' : x >= mid ? 'medium' : 'low';
+  const ok = x => x && !x.incomplet;
+  const c = {
+    centrage: centrage?.beckett == null ? 'low' : ok(centrage.recto) && ok(centrage.verso) ? (centrage.recto.bordureFine ? 'medium' : 'high') : 'medium',
+    coins: niv(nz / (4 * nf), 0.85, 0.5),
+    bords: niv(nb / (4 * nf), 0.75, 0.4),
+    // creases and dents are not yet measured reliably: never more than medium
+    surface: (() => { const lampe = res.filter(r => r.surface).length, ras = faces.reduce((t, F) => t + (F.rasants || []).filter(Boolean).length, 0); return lampe === nf && ras >= 3 * nf ? 'medium' : lampe ? 'medium' : 'low'; })()
+  };
+  if (etui) { c.coins = c.bords = c.surface = 'low'; }
+  const refaire = [];
+  if (etui) refaire.push('Take the card out of its sleeve or toploader and scan it again.');
+  if (c.centrage === 'low') refaire.push('Centering: hold the phone flat, straight above the card, the whole card in the frame, without glare on the borders.');
+  if (c.coins === 'low') refaire.push('Corners: about 10 cm away, wait until the corner turns green and the image is sharp, for each of the 8 corners.');
+  if (c.bords === 'low') refaire.push('Edges: lay the middle of each edge on the white line, close up, and hold until it turns green.');
+  if (c.surface === 'low') refaire.push('Surface: do the full circle and the 4 low-angle views, with the light on.');
+  return { ...c, refaire };
 }
 
 /* ---------- Summary screen ---------- */
 const LIB = n => n == null ? '' : n >= 10 ? 'Pristine' : n >= 9.5 ? 'Gem Mint' : n >= 9 ? 'Mint' : n >= 8 ? 'NM-MT' : n >= 7 ? 'Near Mint' : n >= 6 ? 'EX-MT' : n >= 5 ? 'Excellent' : n >= 3 ? 'Very Good' : 'Good or lower';
-function noteFinale(N, pli) {
-  if (!N) return null;
-  const base = N.globale ?? N.provisoire?.note ?? null; if (base == null) return null;
-  return pli === 'oui' ? Math.min(base, 4) : base;
-}
+const QUALIFS = { OC: 'OC: off-center (centering far below the rest)', 'PD?': 'PD?: possible print defect (print line), check by eye', SIZE: 'SIZE: smaller than the standard size, possible trim (graders refuse altered cards)' };
 function afficherFiche() {
-  const R2 = S.resultat, N = R2.notes || {}, c = R2.centrage;
+  const R2 = S.resultat, N = R2.notes || {}, c = R2.centrage, M = R2.mesures || {};
   const u = b => URL.createObjectURL(b);
-  $('#faces').innerHTML = R2.images.map((b, i) => `<figure><img alt="${esc(R2.faces[i])}" src="${u(b)}"><figcaption>${i ? 'Back' : 'Front'}</figcaption></figure>`).join('')
-    + Object.entries(R2.surfaces).map(([f, b]) => `<figure><img alt="surface ${esc(f)}" src="${u(b)}"><figcaption>Surface ${f === 'recto' ? 'front' : 'back'} under the light (beta): dark marks = possible scratches or creases</figcaption></figure>`).join('');
+  const ann = R2.annotes || {};
+  $('#faces').innerHTML = R2.images.map((b, i) => `<figure><img alt="${esc(R2.faces[i])}" src="${u(ann[R2.faces[i]] || b)}"><figcaption>${i ? 'Back' : 'Front'}${ann[R2.faces[i]] ? ' · defects circled' : ''}</figcaption></figure>`).join('')
+    + Object.entries(R2.surfaces).map(([f, b]) => `<figure><img alt="surface ${esc(f)}" src="${u(b)}"><figcaption>Surface ${f === 'recto' ? 'front' : 'back'} under the light (beta): dark marks = possible scratches or creases</figcaption></figure>`).join('')
+    + (N.defauts && N.defauts.length ? `<ol class="defauts">${N.defauts.map(d => `<li class="${d.grave ? 'grave' : ''}"><b>${d.face === 'recto' ? 'F' : 'B'}${d.numero}</b> ${esc(d.texte)}</li>`).join('')}</ol>` : '');
   const zc = Object.entries(R2.coins), zb = Object.entries(R2.bords);
   $('#coinsZoom').innerHTML = (zc.length ? `<h3>Corners close up</h3><div class="coinsZoom">${zc.map(([n, b]) => `<figure><img alt="${esc(n)}" src="${u(b)}"><figcaption>${esc(n.replace('coin-recto-', 'front ').replace('coin-verso-', 'back '))}</figcaption></figure>`).join('')}</div>` : '')
     + (zb.length ? `<h3>Edges close up</h3><div class="bordsZoom">${zb.map(([n, b]) => `<figure><img alt="${esc(n)}" src="${u(b)}"><figcaption>${esc(n.replace('bord-recto-', 'front ').replace('bord-verso-', 'back ').replace(/ (\d)$/, (m, d) => ' ' + NOMS_BORDS[d - 1]))}</figcaption></figure>`).join('')}</div>` : '');
   if (c) {
     const t = x => x && !x.incomplet ? `${x.gd}/${100 - x.gd} left/right · ${x.hb}/${100 - x.hb} top/bottom${x.bordureFine ? ' (thin border: less precise)' : ''}` : 'not measured';
-    const rs = N.raisons || {}, li = a => (a || []).map(s => `<li>${esc(s)}</li>`).join('');
-    const ligne = (nom, v, txt) => `<div class="crit"><div class="crit-n"><b>${fmt(v)}</b><span>${nom}</span></div><ul>${txt}</ul></div>`;
+    const rs = N.raisons || {}, li = a => (a || []).map(s => `<li>${esc(s)}</li>`).join(''), C = N.confiance || {};
+    const badge = k => C[k] ? `<span class="conf conf-${C[k]}">${C[k]} confidence</span>` : '';
+    const ligne = (nom, v, txt, k) => `<div class="crit"><div class="crit-n"><b>${fmt(v)}</b><span>${nom}</span></div><div>${badge(k)}<ul>${txt}</ul></div></div>`;
+    const no = N.notre, ps = N.psa;
+    const T = M.taille, tailleTxt = !T ? '' : T.verdict === 'standard' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm: matches the ${esc(T.format)}.`
+      : T.verdict === 'non-standard' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm: not a common standard size (vintage or oddball card?).`
+      : T.verdict === 'larger' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm: a little larger than the ${esc(T.format)} (${T.format_mm.join(' × ')} mm). Check that the sheet was printed at 100 %.`
+      : T.verdict === 'unreliable' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm, not reliable: the outline measured may be the sleeve's.`
+      : `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm: smaller than the ${esc(T.format)} (${T.format_mm.join(' × ')} mm) by ${[T.ecart_mm[0] < -0.3 ? `${Math.abs(T.ecart_mm[0]).toFixed(1)} mm in width` : null, T.ecart_mm[1] < -0.3 ? `${Math.abs(T.ecart_mm[1]).toFixed(1)} mm in height` : null].filter(Boolean).join(' and ')}: ${T.verdict === 'trimmed' ? 'the card may have been trimmed' : 'possibly trimmed, or a print tolerance'}. Check that the sheet was printed at 100 %.`;
+    const alertes = [];
+    if (M.etui_suspect) alertes.push('A sleeve or toploader edge was seen around the card: corners, edges and surface are less reliable.');
+    if (T && T.verdict !== 'standard') alertes.push(tailleTxt);
+    if (C.refaire && C.refaire.length) alertes.push('For a more reliable result, scan again paying attention to: ' + C.refaire.join(' '));
     $('#sousNotes').innerHTML = `<h2>Condition summary</h2>
-      <div class="globale"><b id="gNote">—</b><span id="gLib"></span><small>Estimated overall grade (Beckett style)</small></div>
-
-      ${ligne('Centering', N.centrage, `<li>Front: ${esc(t(c.recto))}</li><li>Back: ${esc(t(c.verso))}</li>`)}
-      ${ligne('Corners', N.coins, li(rs.coins))}
-      ${ligne('Edges', N.bords, li(rs.bords))}
-      ${ligne('Surface', N.surface, li(rs.surface) + '<li>Surface reading is in beta. Creases and dents are not yet detected reliably: if the card has one, its real grade is much lower.</li>')}
-      <p class="small avert">Indicative estimate made on your phone from photos. It is not an official grade: only a grading company (PSA, BGS, SGC, CGC…) can grade a card after inspecting it in hand. Photos can hide defects (glare, sleeve, focus) or show false ones.</p>`;
-    const f = noteFinale(N, null); N.finale = f; $('#gNote').textContent = f == null ? '—' : String(f) + (N.globale == null && f != null ? '*' : ''); $('#gLib').textContent = LIB(f);
+      <div class="globale"><b id="gNote">—</b><span id="gLib"></span><small>Estimated grade on our scale${no && no.partiel ? ' (partial)' : ''}${no && no.qualifs.length ? ' · ' + no.qualifs.map(esc).join(' ') : ''}</small></div>
+      <p class="equiv">PSA style ≈ <b>${ps ? ps.note + (ps.qualif ? ' ' + ps.qualif : '') : '—'}</b> · BGS style ≈ <b>${N.bgs != null ? fmt(N.bgs) : '—'}</b></p>
+      ${no && no.qualifs.length ? `<ul class="small">${no.qualifs.map(q => `<li>${esc(QUALIFS[q] || q)}</li>`).join('')}</ul>` : ''}
+      ${alertes.length ? `<div class="alerte">${alertes.map(a => `<p>${esc(a)}</p>`).join('')}</div>` : ''}
+      ${ligne('Centering', N.centrage, `<li>Front: ${esc(t(c.recto))}</li><li>Back: ${esc(t(c.verso))}</li>`, 'centrage')}
+      ${ligne('Corners', N.coins, li(rs.coins), 'coins')}
+      ${ligne('Edges', N.bords, li(rs.bords), 'bords')}
+      ${ligne('Surface', N.surface, li(rs.surface) + '<li>Surface reading is in beta. Creases and dents are not yet detected reliably: if the card has one, its real grade is much lower.</li>', 'surface')}
+      ${T && T.verdict === 'standard' ? `<p class="small">${esc(tailleTxt)}</p>` : !T ? '<p class="small">Tip: print the reference sheet (home screen) and scan the card on it to measure its true size (trimmed cards) and correct the colours.</p>' : ''}
+      <p class="small" id="repetition"></p>
+      <p class="small avert">Indicative estimate made on your phone from photos, on our own scale aligned with PSA and BGS. It is not an official grade: only a grading company (PSA, BGS, SGC, CGC…) can grade a card after inspecting it in hand. Photos can hide defects (glare, sleeve, focus) or show false ones.</p>`;
+    const f = no ? no.note : (N.globale ?? N.provisoire?.note ?? null); N.finale = f;
+    $('#gNote').textContent = f == null ? '—' : String(f); $('#gLib').textContent = LIB(f);
+    repetition(R2);
   } else $('#sousNotes').innerHTML = '';
   $('#form').reset(); $('#refInfo').textContent = ''; $('#lectureInfo').textContent = ''; $('#lectureCands').innerHTML = ''; document.querySelectorAll('.suggere').forEach(e => e.classList.remove('suggere'));
   $('#ficheTitre').textContent = (type === 'carte' ? 'Card scanned' : 'Slab scanned') + (R2.incomplet ? ' (partial)' : '');
   $('#ficheInfo').textContent = 'Already saved on the phone' + (R2.brut.length ? `, with ${R2.brut.length} raw images (diagnostic mode)` : '') + '. Fill in the details if you wish.';
   $('#vue').hidden = true; $('#fiche').hidden = false; scrollTo(0, 0);
+}
+/* Repeatability: the same card scanned before (same look of the front) → both results side by side. */
+async function repetition(R2) {
+  if (!R2.empreinte) return;
+  let L = []; try { L = await DB.tout(); } catch (e) { return; }
+  const prec = L.filter(c => c.id !== S?.idFiche && c.empreinte && c.empreinte.length === R2.empreinte.length && c.notes)
+    .map(c => ({ c, e: ecart(c.empreinte, R2.empreinte) })).filter(x => x.e < 12).sort((a, b) => b.c.cree.localeCompare(a.c.cree));
+  if (!prec.length || !$('#repetition')) return;
+  const n = x => x?.notre?.note ?? x?.finale ?? x?.globale ?? '—', N = R2.notes;
+  $('#repetition').innerHTML = `Probably the same card as ${prec.length} earlier scan${prec.length > 1 ? 's' : ''}: ` + prec.slice(0, 3).map(({ c }) => `${esc(new Date(c.cree).toLocaleDateString())} → <b>${esc(n(c.notes))}</b> (corners ${esc(fmt(c.notes.coins))}, edges ${esc(fmt(c.notes.bords))}, surface ${esc(fmt(c.notes.surface))})`).join(' · ')
+    + `. Now <b>${esc(n(N))}</b>. A difference of more than half a point means the scan conditions matter: compare the photos.`;
 }
 
 /* ---------- Reading the card: suggestions to check ---------- */

@@ -82,7 +82,7 @@
       const a = partBlanc(Math.round(x), Math.round(x + s), Math.round(y), Math.round(y + bande)) + partBlanc(Math.round(x), Math.round(x + bande), Math.round(y), Math.round(y + s));
       return Math.max(0, a / 2 - ref);
     });
-    return { coins, bords, usure, blancCoins, bordureClaire, ref, carteRef, refS };
+    return { coins, bords, usure, blancCoins, bordureClaire, ref, carteRef, refS, rect: { mx, my, W, H, Wt, Ht } };
   }
 
   /* Gros plan d'un coin : retrouve son échelle en le comparant au même coin sur l'image d'ensemble, puis le redresse.
@@ -188,8 +188,8 @@
   const vers = (x, bar) => { for (const [lim, n] of bar) if (x <= lim) return n; return bar[bar.length - 1][1] - 1; };
   /* faces: [{ canvas, marge, coinsZoom, surfaceMesure }]. Returns sub-grades and, for each, the reasons (for the summary screen). */
   function estimer(faces) {
-    const A = faces.map(f => {
-      const a = analyser(f.canvas, f.marge); if (!a) return null;
+    const A = faces.map((f, fi) => {
+      const a = analyser(f.canvas, f.marge); if (!a) return null; a.fi = fi;
       // close-ups replace the overview measure for each corner whose scale was found reliably
       const z = f.coinsZoom || []; a.zoom = [false, false, false, false];
       for (let i = 0; i < 4; i++) { const c = z[i]; if (c && c.sigma && c.vide != null && c.correlation >= 0.7) { a.coins[i] = c.vide; a.blancCoins[i] = c.blanc; a.zoom[i] = true; } }
@@ -208,16 +208,16 @@
     const tri = ecarts.slice().sort((x, y) => y.e - x.e), pireCoin = tri[0].e, nbAbimes = ecarts.filter(c => c.e > 0.06).length;
     let coins = vers(pireCoin, [[0.02, 10], [0.05, 9.5], [0.09, 9], [0.14, 8.5], [0.2, 8], [0.28, 7], [0.38, 6], [0.5, 5]]);
     if (nbAbimes >= 3) coins = Math.min(coins, 8);
-    for (const c of tri.filter(c => c.e > 0.05).slice(0, 3)) raisons.coins.push(`${FACES[c.f]} ${NOMS[c.i]}: ${A[c.f].blancCoins[c.i] > 0.03 ? 'whitening' : 'soft or rounded tip'}`);
+    for (const c of tri.filter(c => c.e > 0.05).slice(0, 3)) raisons.coins.push(`${FACES[A[c.f].fi]} ${NOMS[c.i]}: ${A[c.f].blancCoins[c.i] > 0.03 ? 'whitening' : 'soft or rounded tip'}`);
     if (!raisons.coins.length) raisons.coins.push('All corners look sharp and even.');
-    const nonMesures = A.flatMap((a, f) => a.zoom.map((z, i) => z ? null : `${FACES[f]} ${NOMS[i]}`)).filter(Boolean);
+    const nonMesures = A.flatMap(a => a.zoom.map((z, i) => z ? null : `${FACES[a.fi]} ${NOMS[i]}`)).filter(Boolean);
     if (nZoom >= 4 && nonMesures.length) raisons.coins.push(`Not measured (close-up unusable): ${nonMesures.join(', ')}.`);
     // edges: notches in the outline + wear (lighter/paler than the border colour) along the edge
     const COTES = ['top', 'right', 'bottom', 'left'];
     const parBord = A.flatMap((a, f) => a.bords.map((v, k) => ({ f, k, e: v + 2 * a.usure[k] })));
     const triB = parBord.slice().sort((x, y) => y.e - x.e), pireBord = triB[0].e;
     const bords = vers(pireBord, [[0.02, 10], [0.04, 9.5], [0.07, 9], [0.1, 8.5], [0.14, 8], [0.2, 7], [0.28, 6], [0.38, 5]]);
-    for (const b of triB.filter(b => b.e > 0.04).slice(0, 3)) raisons.bords.push(`${FACES[b.f]} ${COTES[b.k]} edge: ${A[b.f].usure[b.k] * 2 > A[b.f].bords[b.k] ? 'whitening / wear' : 'small nicks'}`);
+    for (const b of triB.filter(b => b.e > 0.04).slice(0, 3)) raisons.bords.push(`${FACES[A[b.f].fi]} ${COTES[b.k]} edge: ${A[b.f].usure[b.k] * 2 > A[b.f].bords[b.k] ? 'whitening / wear' : 'small nicks'}`);
     if (!raisons.bords.length) raisons.bords.push('Clean edges, no visible wear.');
     // surface: line-shaped marks on the lamp map (beta)
     let surface = null;
@@ -227,7 +227,14 @@
       surface = vers(pire, [[0.4, 9.5], [0.8, 9], [1.2, 8.5], [1.7, 8], [2.3, 7], [3, 6]]);
       raisons.surface.push(pire <= 0.4 ? 'No line-shaped marks under the lamp.' : `Line-shaped marks under the lamp (total length ${Math.round(pire * 100)} % of the card height).`);
     }
-    return { coins, bords, surface, raisons, details: { pireCoin: +pireCoin.toFixed(3), pireBord: +pireBord.toFixed(3), coinsParFace: A.map(a => a.coins.map(v => +v.toFixed(3))), blancCoins: A.map(a => a.blancCoins.map(v => +v.toFixed(3))), usure: A.map(a => a.usure.map(v => +v.toFixed(3))), bords: A.map(a => a.bords.map(v => +v.toFixed(3))), grosPlans: A.map(a => a.zoom), grosPlansBords: A.map(a => a.zoomB) } };
+    // defects with their place on each face image (fractions of the image), for the circled pictures
+    const defauts = [];
+    for (const c of tri.filter(c => c.e > 0.05).slice(0, 6)) { const a = A[c.f], r = a.rect, x = r.mx + (c.i === 1 || c.i === 2 ? r.W : 0), y = r.my + (c.i >= 2 ? r.H : 0);
+      defauts.push({ face: a.fi, type: 'corner', i: c.i, x: x / r.Wt, y: y / r.Ht, r: 0.07, grave: c.e > 0.14, texte: `${FACES[a.fi]} ${NOMS[c.i]} corner: ${a.blancCoins[c.i] > 0.03 ? 'whitening' : 'soft or rounded tip'}` }); }
+    for (const b of triB.filter(b => b.e > 0.04).slice(0, 6)) { const a = A[b.f], r = a.rect, k = b.k, x = r.mx + (k === 1 ? r.W : k === 3 ? 0 : r.W / 2), y = r.my + (k === 0 ? 0 : k === 2 ? r.H : r.H / 2);
+      defauts.push({ face: a.fi, type: 'edge', k, horiz: k % 2 === 0, x: x / r.Wt, y: y / r.Ht, grave: b.e > 0.1, texte: `${FACES[a.fi]} ${COTES[k]} edge: ${a.usure[k] * 2 > a.bords[k] ? 'whitening / wear' : 'small nicks'}` }); }
+    faces.forEach((f, fi) => { for (const l of ((f.surfaceMesure && f.surfaceMesure.lignes) || []).filter(l => l.long >= 0.06).sort((x, y) => y.long - x.long).slice(0, 4)) defauts.push({ face: fi, type: 'surface', x: l.x, y: l.y, r: Math.min(0.1, Math.max(0.04, l.long * 0.4)), grave: l.long >= 0.08, texte: `${FACES[fi]} surface: line-shaped mark (${Math.round(l.long * 100)} % of the card height)` }); });
+    return { coins, bords, surface, raisons, defauts, rects: A.map(a => ({ face: a.fi, ...a.rect })), details: { pireCoin: +pireCoin.toFixed(3), pireBord: +pireBord.toFixed(3), coinsParFace: A.map(a => a.coins.map(v => +v.toFixed(3))), blancCoins: A.map(a => a.blancCoins.map(v => +v.toFixed(3))), usure: A.map(a => a.usure.map(v => +v.toFixed(3))), bords: A.map(a => a.bords.map(v => +v.toFixed(3))), grosPlans: A.map(a => a.zoom), grosPlansBords: A.map(a => a.zoomB) } };
   }
   window.Grading = { analyser, estimer, zoomCoin, zoomBord };
 })();

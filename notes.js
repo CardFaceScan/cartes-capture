@@ -36,5 +36,38 @@
     let n = Math.floor(x * 2) / 2; if (x * 2 - Math.floor(x * 2) > 0.5) n += 0.5;
     return { note: Math.min(n, min + 1), criteres: v.length };
   }
-  window.Notes = { centrageBeckett, globale, globalePartielle, libelle, demi };
+  /* ---------- PSA style (single grade, whole numbers, qualifiers) ----------
+     Centering limits from PSA's published grading standards: [grade, front max (wider side %), back max]. */
+  const PSA_C = [[10, 55, 75], [9, 60, 90], [8, 65, 90], [7, 70, 90], [6, 80, 90], [5, 85, 90], [4, 85, 90], [3, 90, 90]];
+  function centragePSA(recto, verso) {
+    if (!recto) return null; const f = recto.pire, b = verso ? verso.pire : 50;
+    for (const [n, fm, bm] of PSA_C) if (f <= fm && b <= bm) return n; return 2;
+  }
+  const versPSA = x => x == null ? null : x >= 9.5 ? 10 : Math.floor(x);
+  /* PSA grades the weakest attribute; when centering alone is far below, PSA usually gives the grade the rest deserves with the OC qualifier. */
+  function psa(s, recto, verso) {
+    const autres = [s.coins, s.bords, s.surface].filter(x => x != null && isFinite(x)).map(versPSA);
+    if (autres.length < 2) return null;
+    const base = Math.min(...autres), cap = centragePSA(recto, verso), partiel = autres.length < 3 || cap == null;
+    if (cap == null || cap >= base) return { note: base, qualif: null, partiel };
+    if (base - cap >= 2) return { note: base, qualif: 'OC', partiel };
+    return { note: cap, qualif: null, partiel };
+  }
+
+  /* ---------- Our own scale ----------
+     Half points from 1 to 10, aligned on the two references:
+     - sub-grades as BGS (centering, corners, edges, surface), each from measured quantities;
+     - overall closer to PSA's weakest-link rule than BGS: 65 % weight on the lowest sub-grade, 35 % on the mean,
+       never more than 1 point above the lowest sub-grade; 10 only if every sub-grade is at least 9.5;
+     - qualifiers as PSA: OC (off-center), PD (print defect seen), and SIZE (smaller than standard: possible trim,
+       a grading company would refuse to grade it). Calibration on cards with known PSA/BGS grades still to do. */
+  function notre(s, qualifs = []) {
+    const v = [s.centrage, s.coins, s.bords, s.surface], ok = v.filter(x => x != null && isFinite(x));
+    if (ok.length < 2) return null;
+    const min = Math.min(...ok), moy = ok.reduce((a, b) => a + b, 0) / ok.length, x = 0.65 * min + 0.35 * moy;
+    let n = Math.round(x * 2) / 2; n = Math.min(n, min + 1); if (n >= 10 && ok.some(y => y < 9.5)) n = 9.5;
+    return { note: n, qualifs, partiel: ok.length < 4 };
+  }
+
+  window.Notes = { centrageBeckett, globale, globalePartielle, libelle, demi, centragePSA, psa, notre };
 })();
