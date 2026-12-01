@@ -83,6 +83,11 @@ textarea{min-height:64px}
 <section id="accueil" class="ecran bande">
  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h1>Card scan</h1><span class="small" id="reseau"></span></div>
  <p>For each side: a flat overview, the 4 corners close up, the 4 edges close up, then a circle with the light on, and 4 views with the phone tilted about 30°. Then flip the card. The app builds a sharp front and back without glare, keeps the close-ups and gives a condition summary. Everything works offline and stays on the phone until you transfer it.</p>
+ <label for="hCat" style="margin-top:0">What are you scanning?</label><select id="hCat"><option value="">Not sure: detect it</option>
+   <optgroup label="Sports"><option>Basketball</option><option>Baseball</option><option>American football</option><option>Soccer</option><option>Ice hockey</option><option>Tennis</option><option>Formula 1 / racing</option><option>Golf</option><option>MMA / UFC</option><option>Wrestling</option><option>Boxing</option><option>Cycling</option><option>Other sport</option></optgroup>
+   <optgroup label="Trading card games"><option>Pokémon</option><option>Magic: The Gathering</option><option>Yu-Gi-Oh!</option><option>One Piece</option><option>Disney Lorcana</option><option>Dragon Ball Super</option><option>Digimon</option><option>Flesh and Blood</option><option>Star Wars Unlimited</option><option>Weiss Schwarz</option><option>Other TCG</option></optgroup>
+   <optgroup label="Non-sport"><option>Marvel / comics</option><option>Star Wars</option><option>Movies and TV</option><option>Other non-sport</option></optgroup>
+  </select>
  <div class="seg" id="choixType" role="group" aria-label="Type"><button type="button" data-type="carte" aria-pressed="true">Raw card (sports, Pokémon…)</button><button type="button" data-type="boitier" aria-pressed="false">PSA slab</button></div>
  <div style="margin:14px 0"><button type="button" class="prim" id="btnScan" style="width:100%;min-height:56px;font-size:19px">Scan a card</button></div>
  <p class="small"><a href="feuille-reference.pdf" target="_blank" rel="noopener" style="color:var(--ink)">Print the reference sheet (PDF, A4, at 100 %)</a>: scan the card on it to measure its true size (trimmed cards) and correct the colours. Optional.</p>
@@ -124,11 +129,11 @@ textarea{min-height:64px}
    <optgroup label="Non-sport"><option>Marvel / comics</option><option>Star Wars</option><option>Movies and TV</option><option>Other non-sport</option></optgroup>
   </select>
   <p class="small wait" id="lectureInfo" aria-live="polite"></p><div id="lectureCands"></div>
-  <label for="fJoueur">Player or character</label><input id="fJoueur" list="dlJoueurs" placeholder="Type a name">
+  <label for="fJoueur" id="lJoueur">Player or character</label><input id="fJoueur" list="dlJoueurs" placeholder="Type a name">
   <div class="small" id="refInfo"></div>
-  <div class="g2"><div><label for="fSaison">Season / year</label><input id="fSaison" placeholder="2023-24"></div><div><label for="fNumero">Number</label><input id="fNumero" placeholder="136"></div></div>
-  <label for="fSerie">Set</label><input id="fSerie" list="dlSeries" placeholder="Panini Prizm">
-  <div class="g2"><div><label for="fVariante">Variant</label><input id="fVariante" placeholder="Base"></div><div><label for="fTirage">Print run</label><input id="fTirage" placeholder="15/25"></div></div>
+  <div class="g2"><div><label for="fSaison" id="lSaison">Season / year</label><input id="fSaison" placeholder="2023-24"></div><div><label for="fNumero" id="lNumero">Number</label><input id="fNumero" placeholder="136"></div></div>
+  <label for="fSerie" id="lSerie">Set</label><input id="fSerie" list="dlSeries" placeholder="Panini Prizm">
+  <div class="g2"><div><label for="fVariante" id="lVariante">Variant</label><input id="fVariante" placeholder="Base"></div><div id="bTirage"><label for="fTirage">Print run</label><input id="fTirage" placeholder="15/25"></div></div>
   <div class="g2"><div><label for="fStatut">Status</label><select id="fStatut"><option>Seen at a show</option><option>My collection</option><option>Wanted</option></select></div><div><label for="fPrix">Asking price</label><input id="fPrix" placeholder="120 CHF"></div></div>
   <label for="fLieu">Place, seller</label><input id="fLieu">
   <fieldset style="border:1px solid var(--line);border-radius:10px;margin:14px 0 0;padding:4px 12px 12px"><legend class="small" style="padding:0 6px">Reference card: official grade, if graded or once returned</legend>

@@ -218,6 +218,29 @@
     return { detecte: nets >= 3, cotes };
   }
 
+  /* ---------- background contrast: the card edge must stand out from what lies just outside it, all around ----------
+     Returns, for 40 places along the outline (corners included), the colour difference between the card's outer band and the background next to it. */
+  function contrasteFond(canvas, quad) {
+    const xs = quad.map(p => p[0]), ys = quad.map(p => p[1]), ppm = ((L(quad[0], quad[1]) + L(quad[3], quad[2])) / 2 + (L(quad[0], quad[3]) + L(quad[1], quad[2])) / 2) / (63.2 + 88.4);
+    const R = lecteur(canvas, Math.min(...xs) - 6 * ppm, Math.min(...ys) - 6 * ppm, Math.max(...xs) + 6 * ppm, Math.max(...ys) + 6 * ppm); if (!R) return null;
+    const d2 = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]);
+    const medP = a => [0, 1, 2].map(c => median(a.map(p => p[c])));
+    const vals = [];
+    for (let k = 0; k < 4; k++) {
+      const a = quad[k], b = quad[(k + 1) % 4], l = L(a, b), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], no = [u[1], -u[0]];
+      for (let i = 0; i < 10; i++) {
+        const t = 0.06 + 0.88 * i / 9, c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], ins = [], out = [];
+        for (let s = -1.5; s <= 1.5; s += 0.5) { const cc = [c[0] + u[0] * s * ppm, c[1] + u[1] * s * ppm];
+          for (const q of [0.8, 1.2, 1.6]) { const p = R.rgb(cc[0] - no[0] * q * ppm, cc[1] - no[1] * q * ppm); if (p) ins.push(p); }
+          for (const q of [1.5, 2.2, 3]) { const p = R.rgb(cc[0] + no[0] * q * ppm, cc[1] + no[1] * q * ppm); if (p) out.push(p); } }
+        if (ins.length > 4 && out.length > 4) vals.push({ k, t: +t.toFixed(2), d: d2(medP(ins), medP(out)) });
+      }
+    }
+    if (!vals.length) return null;
+    const ds = vals.map(v => v.d).sort((x, y) => x - y);
+    return { min: ds[0], p10: ds[Math.floor(ds.length * 0.1)], med: ds[ds.length >> 1], faibles: vals.filter(v => v.d < 45).map(v => ({ cote: ['top', 'right', 'bottom', 'left'][v.k], t: v.t, d: v.d })) };
+  }
+
   /* ---------- bowed / warped card ----------
      A raised point moves sideways in a tilted view (by height × sin(tilt)); an edge that is straight in the flat view but
      curved in a tilted view is not lying flat. Sagitta (bulge at mid-length) of each edge, in mm. */
@@ -348,5 +371,5 @@
     return out;
   }
 
-  window.Mesure = { feuille, appliquerGains, etui, sagittas, bombement, fusionner, lignesImpression, annoter, homographie, _pointsCote: pointsCote, FORMATS };
+  window.Mesure = { feuille, contrasteFond, appliquerGains, etui, sagittas, bombement, fusionner, lignesImpression, annoter, homographie, _pointsCote: pointsCote, FORMATS };
 })();

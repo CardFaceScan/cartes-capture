@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v9';
+const APP_VERSION = 'v9.1';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -39,6 +39,27 @@ fetch('catalogue.json').then(r => r.json()).then(c => {
 const fmt = v => v == null ? '—' : String(v);
 const reseau = () => { $('#reseau').innerHTML = navigator.onLine ? '<span class="ok">online</span>' : '<span class="wait">offline: everything still works</span>'; };
 addEventListener('online', reseau); addEventListener('offline', reseau); reseau();
+/* Category chosen on the home screen (remembered): it guides the card reading, the expected size and the form. */
+const PROFILS = {
+  pokemon: { nom: ['Pokémon', 'Hoopa ex'], an: ['Year', '2023'], num: ['Number', '098/182'], serie: ['Set', 'Paradox Rift'], variante: ['Variant', 'Holo, Reverse holo, 1st edition'], tirage: false, format: [63, 88] },
+  magic: { nom: ['Card name', 'Black Lotus'], an: ['Year', '1993'], num: ['Collector number', '232/287'], serie: ['Set', 'Alpha'], variante: ['Variant', 'Foil, Etched, Showcase'], tirage: false, format: [63, 88] },
+  yugioh: { nom: ['Card name', 'Blue-Eyes White Dragon'], an: ['Year', '2002'], num: ['Set code', 'LOB-EN001'], serie: ['Set', 'Legend of Blue Eyes'], variante: ['Rarity / edition', 'Ultra Rare, 1st Edition'], tirage: false, format: [59, 86] },
+  tcg: { nom: ['Card name', 'Monkey D. Luffy'], an: ['Year', '2024'], num: ['Number', 'OP01-024'], serie: ['Set', 'Romance Dawn'], variante: ['Variant / rarity', 'Alternate art, Foil'], tirage: false, format: [63, 88] },
+  sport: { nom: ['Player', 'Victor Wembanyama'], an: ['Season / year', '2023-24'], num: ['Card number', '136'], serie: ['Maker and set', 'Panini Prizm'], variante: ['Parallel / insert', 'Silver, Rookie, Autograph'], tirage: true, format: [63.5, 88.9] },
+  autre: { nom: ['Character or subject', 'Spider-Man'], an: ['Year', '1990'], num: ['Card number', '12'], serie: ['Maker and set', 'Marvel Universe'], variante: ['Variant', 'Hologram'], tirage: true, format: null }
+};
+const profilDe = c => !c ? null : c === 'Pokémon' ? 'pokemon' : c.startsWith('Magic') ? 'magic' : c.startsWith('Yu-Gi-Oh') ? 'yugioh'
+  : ['One Piece', 'Disney Lorcana', 'Dragon Ball Super', 'Digimon', 'Flesh and Blood', 'Star Wars Unlimited', 'Weiss Schwarz', 'Other TCG'].includes(c) ? 'tcg'
+  : ['Marvel / comics', 'Star Wars', 'Movies and TV', 'Other non-sport'].includes(c) ? 'autre' : 'sport';
+function appliquerProfil(c) {
+  const P = PROFILS[profilDe(c) || 'sport'];
+  for (const [k, id, lab] of [['nom', '#fJoueur', '#lJoueur'], ['an', '#fSaison', '#lSaison'], ['num', '#fNumero', '#lNumero'], ['serie', '#fSerie', '#lSerie'], ['variante', '#fVariante', '#lVariante']]) { $(lab).textContent = P[k][0]; $(id).placeholder = P[k][1]; }
+  $('#bTirage').hidden = !P.tirage;
+}
+const categorieAccueil = () => { try { return localStorage.getItem('categorie') || ''; } catch (e) { return ''; } };
+$('#hCat').value = categorieAccueil();
+$('#hCat').onchange = () => { try { localStorage.setItem('categorie', $('#hCat').value); } catch (e) {} };
+$('#fCat').addEventListener('change', () => appliquerProfil($('#fCat').value));
 document.querySelectorAll('#choixType [data-type]').forEach(b => b.onclick = () => { type = b.dataset.type; document.querySelectorAll('#choixType [data-type]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 const urls = [];
 async function renderListe() {
@@ -104,12 +125,12 @@ function fermerCamera() { clearInterval(boucle); boucle = null; if (flux) flux.g
 function nouvelleFace(i) {
   Object.assign(S, { face: i, phase: 'cadre', plats: 0, vues: {}, ticks: new Set(), hist: [], echecs: 0, coinIdx: 0, coinPlats: 0, coinPrev: null, coinVues: [], coinBloque: null,
     bordIdx: 0, bordPlats: 0, bordPrev: null, bordVues: [], bordBloque: null, rasIdx: 0, rasPlats: 0, rasVues: [], lampeCercle: false, echecsGardes: [],
-    coinTampon: [], bordTampon: [], rasTampon: [], feuille: null, etui: null });
+    coinTampon: [], bordTampon: [], rasTampon: [], feuille: null, etui: null, fond: null });
   $('#titre').textContent = `${TYPES[type].nom} · ${TYPES[type].libFaces[i]}`; $('#btnTerminer').disabled = true; $('#btnTerminer').textContent = 'Finish this side';
 }
 $('#btnScan').onclick = async () => {
   if (!(await ouvrirCamera())) return;
-  S = { faces: [], debut: Date.now(), idFiche: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, version_app: APP_VERSION, journal: [] } };
+  S = { categorie: type === 'carte' ? categorieAccueil() : '', faces: [], debut: Date.now(), idFiche: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, version_app: APP_VERSION, journal: [] } };
   nouvelleFace(0);
   $('#accueil').hidden = true; $('#fiche').hidden = true; $('#vue').hidden = false;
   clearInterval(boucle); boucle = setInterval(analyser, R.periode);
@@ -301,9 +322,13 @@ function finCadre(q) {
     const c = S.vues.centre;
     try { S.feuille = Mesure.feuille(c.canvas, c.quad); } catch (e) { console.error(e); S.feuille = { ok: false, raison: 'error' }; }
     try { S.etui = Mesure.etui(c.canvas, c.quad, S.feuille && S.feuille.ok ? S.feuille : null); } catch (e) { console.error(e); S.etui = null; }
+    try { S.fond = Mesure.contrasteFond(c.canvas, c.quad); } catch (e) { console.error(e); S.fond = null; }
+    const fondFaible = S.fond && S.fond.faibles.length >= 3;
+    if (S.fond) journal(`background contrast: min ${S.fond.min}, median ${S.fond.med}, ${S.fond.faibles.length} weak places`);
     journal(`reference sheet: ${S.feuille.ok ? (S.feuille.largeur ? `${S.feuille.largeur} x ${S.feuille.hauteur} mm` : 'found, card edges not measured') : S.feuille.raison}` + (S.etui && S.etui.detecte ? ' · sleeve suspected' : ''));
     if (S.feuille.ok) sousTitre = S.feuille.largeur ? `Reference sheet found · ${S.feuille.largeur.toFixed(1)} × ${S.feuille.hauteur.toFixed(1)} mm` : 'Reference sheet found';
     S.phase = 'coins'; S.coinIdx = 0; S.coinDebut = Date.now(); $('#btnTerminer').disabled = false; $('#btnTerminer').textContent = 'Skip this corner';
+    if (fondFaible) return controle('Background too close to the card', `Around the ${[...new Set(S.fond.faibles.map(f => f.cote))].join(', ')} edge the background has nearly the same colour as the card border: corners and edges cannot be measured there. Put the card on the reference sheet or on a plain cloth of a clearly different colour (dark for light borders, light for dark borders), then scan this side again.`, 'Scan this side again', () => { journal('background: side restarted'); nouvelleFace(S.face); }, 'Continue anyway', () => { journal('background: user continued'); S.fond.ignore = true; etape('Centering', sousTitre); });
     if (S.etui && S.etui.detecte) return controle('Sleeve or toploader?', 'A plastic edge seems to surround the card. Through plastic, corners, edges and surface cannot be graded reliably. Take the card out and scan this side again.', 'Scan this side again', () => { journal('sleeve: side restarted'); nouvelleFace(S.face); }, 'The card is not in a sleeve', () => { journal('sleeve: user says no'); S.etui.ignore = true; etape('Centering', sousTitre); });
     etape('Centering', sousTitre);
   }
@@ -455,7 +480,7 @@ function sauverBrouillon() {
   return brouillonEnCours;
 }
 function stockerFace() {
-  S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, rasants: S.rasVues, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes, feuille: S.feuille, etui: S.etui };
+  S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, rasants: S.rasVues, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes, feuille: S.feuille, etui: S.etui, fond: S.fond };
 }
 function finFace() {
   if (!S.vues.centre || !['cercle', 'cadre', 'rasant'].includes(S.phase)) return;
@@ -630,8 +655,8 @@ async function assemblerTout2() {
     const cr = Assemblage.centrage(res[0].canvas, TYPES[type].ratio), cv = res[1] ? Assemblage.centrage(res[1].canvas, TYPES[type].ratio) : null;
     const okR = cr && !cr.incomplet, okV = cv && !cv.incomplet;
     centrage = { recto: cr, verso: cv, beckett: okR ? Notes.centrageBeckett(cr, okV ? cv : null) : okV ? Notes.centrageBeckett(cv, null) : null };
-    let g = null; try { g = Grading.estimer(res.map(r => ({ canvas: r.canvas, marge: Assemblage.MARGE, surfaceMesure: r.surfaceMesure, coinsZoom: r.coinsZoom, bordsZoom: r.bordsZoom }))); } catch (e) { console.error(e); }
-    notes = { centrage: centrage.beckett, coins: g?.coins ?? null, bords: g?.bords ?? null, surface: g?.surface ?? null, source: 'automatic estimate, offline', raisons: g?.raisons || null, details: g?.details || null };
+    let g = null, erreurNotes = null; try { g = Grading.estimer(res.map((r, i) => ({ canvas: r.canvas, marge: Assemblage.MARGE, surfaceMesure: r.surfaceMesure, coinsZoom: r.coinsZoom, bordsZoom: r.bordsZoom, fondFaible: !!(faces[i].fond && faces[i].fond.faibles.length >= 3) }))); } catch (e) { console.error(e); erreurNotes = String(e && e.message || e); journal('grading error: ' + erreurNotes); }
+    notes = { centrage: centrage.beckett, coins: g?.coins ?? null, bords: g?.bords ?? null, surface: g?.surface ?? null, source: 'automatic estimate, offline', raisons: g?.raisons || null, details: g?.details || null, erreur: erreurNotes, nonMesure: g ? null : 'The card outline could not be told apart from the background on either side.' };
     // factory print lines: a thin line at the same place in both opposite plain borders (shown as possible, no grade impact yet)
     const impression = [];
     for (const [i, r] of res.entries()) {
@@ -645,13 +670,14 @@ async function assemblerTout2() {
     const tailles = faces.map(F => F.feuille && F.feuille.ok && F.feuille.largeur ? F.feuille : null).filter(Boolean);
     let taille = null;
     if (tailles.length) { const m = k => +(tailles.reduce((t, f) => t + f[k], 0) / tailles.length).toFixed(2); const f0 = tailles[0];
-      const w = m('largeur'), h = m('hauteur'), dw = +(w - f0.format_mm[0]).toFixed(2), dh = +(h - f0.format_mm[1]).toFixed(2);
+      const pc = S.categorie && PROFILS[profilDe(S.categorie)], fm = pc && pc.format ? pc.format : f0.format_mm, fnom = pc && pc.format ? `${S.categorie} standard size` : f0.format;
+      const w = m('largeur'), h = m('hauteur'), dw = +(w - fm[0]).toFixed(2), dh = +(h - fm[1]).toFixed(2);
       const verdict = Math.max(Math.abs(dw), Math.abs(dh)) > 4 ? 'non-standard' : (dw < -0.6 || dh < -0.6) ? (dw < -1.2 || dh < -1.2 ? 'trimmed' : 'maybe-trimmed') : (dw > 0.8 || dh > 0.8) ? 'larger' : 'standard';
-      taille = { largeur: w, hauteur: h, format: f0.format, format_mm: f0.format_mm, ecart_mm: [dw, dh], conicite: Math.max(...tailles.map(f => f.conicite)), verdict, faces: tailles.length }; }
+      taille = { largeur: w, hauteur: h, format: fnom, format_mm: fm, ecart_mm: [dw, dh], conicite: Math.max(...tailles.map(f => f.conicite)), verdict, faces: tailles.length }; }
     const bomb = res.map(r => r.bombement).filter(b => b && b.hauteur_mm != null), pireBomb = bomb.sort((a, b) => b.hauteur_mm - a.hauteur_mm)[0] || null;
     const etui = faces.some(F => F.etui && F.etui.detecte && !F.etui.ignore), etuiIgnore = faces.some(F => F.etui && F.etui.detecte && F.etui.ignore);
     if (taille && (etui || etuiIgnore)) taille.verdict = 'unreliable'; // the outline measured may be the sleeve's
-    mesures = { feuille: faces.map(F => F.feuille ? { ...F.feuille, H: undefined } : null), taille, bombement: res.map(r => r.bombement), etui: faces.map(F => F.etui), etui_suspect: etui || etuiIgnore, impression,
+    mesures = { feuille: faces.map(F => F.feuille ? { ...F.feuille, H: undefined } : null), taille, bombement: res.map(r => r.bombement), etui: faces.map(F => F.etui), fond: faces.map(F => F.fond), etui_suspect: etui || etuiIgnore, impression,
       couleur: faces.map(F => F.feuille && F.feuille.gains ? { gains: F.feuille.gains, lumiere_inegale: F.feuille.lumiereInegale } : null) };
     // warp: only a strong bow lowers the surface grade (PSA tolerates a slight one)
     if (notes.surface != null && pireBomb && pireBomb.niveau === 'strong') { notes.surface = Math.min(notes.surface, 7); notes.raisons && notes.raisons.surface.push(`Card not lying flat: bowed by about ${pireBomb.hauteur_mm.toFixed(1)} mm.`); }
@@ -685,7 +711,7 @@ async function assemblerTout2() {
     coins: (F.coins || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), note: +c.note.toFixed(2) } : null),
     bords: (F.bords || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), line: { a: +c.line.a.toFixed(4), b: +c.line.b.toFixed(1) } } : null),
     rasants: (F.rasants || []).map(c => c ? { quad: c.quad.map(p => p.map(Math.round)), tilt: c.tilt, dir: c.dir, net: Math.round(c.net) } : null), echecs: (F.echecs || []).map(e => e.raison) })) };
-  S.resultat = { images, minis, surfaces, coins, bords, centrage, notes, faces: faces.map(f => f.nom), capture, incomplet, brut, diag, annotes, mesures, empreinte: faces[0] && faces[0].empreinte ? faces[0].empreinte.map(v => Math.round(v)) : null };
+  S.resultat = { categorie: S.categorie || '', images, minis, surfaces, coins, bords, centrage, notes, faces: faces.map(f => f.nom), capture, incomplet, brut, diag, annotes, mesures, empreinte: faces[0] && faces[0].empreinte ? faces[0].empreinte.map(v => Math.round(v)) : null };
   window.__resultat = capture.concat([{ centrage, notes }]);
   S.assemble = true;
   try { await DB.put(enregistrement({})); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
@@ -748,6 +774,8 @@ function afficherFiche() {
     const alertes = [];
     if (M.etui_suspect) alertes.push('A sleeve or toploader edge was seen around the card: corners, edges and surface are less reliable.');
     if (T && T.verdict !== 'standard') alertes.push(tailleTxt);
+    if (N.nonMesure) alertes.push(`Corners, edges and surface could not be graded: ${N.nonMesure} Scan again on the reference sheet or a plain background of a clearly different colour from the card border.`);
+    if (M.fond && M.fond.some(f => f && f.faibles.length >= 3)) alertes.push('The background was close to the card border colour on part of the outline: measures there are left out.');
     if (C.refaire && C.refaire.length) alertes.push('For a more reliable result, scan again paying attention to: ' + C.refaire.join(' '));
     $('#sousNotes').innerHTML = `<h2>Condition summary</h2>
       <div class="globale"><b id="gNote">—</b><span id="gLib"></span><small>Estimated grade on our scale${no && no.partiel ? ' (partial)' : ''}${no && no.qualifs.length ? ' · ' + no.qualifs.map(esc).join(' ') : ''}</small></div>
@@ -765,7 +793,7 @@ function afficherFiche() {
     $('#gNote').textContent = f == null ? '—' : String(f); $('#gLib').textContent = LIB(f);
     repetition(R2);
   } else $('#sousNotes').innerHTML = '';
-  $('#form').reset(); $('#refInfo').textContent = ''; $('#lectureInfo').textContent = ''; $('#lectureCands').innerHTML = ''; document.querySelectorAll('.suggere').forEach(e => e.classList.remove('suggere'));
+  $('#form').reset(); if (R2.categorie) $('#fCat').value = R2.categorie; appliquerProfil(R2.categorie || $('#fCat').value); $('#refInfo').textContent = ''; $('#lectureInfo').textContent = ''; $('#lectureCands').innerHTML = ''; document.querySelectorAll('.suggere').forEach(e => e.classList.remove('suggere'));
   $('#ficheTitre').textContent = (type === 'carte' ? 'Card scanned' : 'Slab scanned') + (R2.incomplet ? ' (partial)' : '');
   $('#ficheInfo').textContent = 'Already saved on the phone' + (R2.brut.length ? `, with ${R2.brut.length} raw images (diagnostic mode)` : '') + '. Fill in the details if you wish.';
   $('#vue').hidden = true; $('#fiche').hidden = false; scrollTo(0, 0);
@@ -787,12 +815,12 @@ async function lireCarte(canvases) {
   const S0 = S, info = $('#lectureInfo'), cands = $('#lectureCands');
   info.textContent = 'Reading the card… (name, number, year, set)'; cands.innerHTML = '';
   let r = null;
-  try { r = await Lecture.lire(canvases, Assemblage.MARGE, CAT); } catch (e) { console.error(e); info.textContent = 'Could not read the card automatically: please fill in.'; return; }
+  try { r = await Lecture.lire(canvases, Assemblage.MARGE, CAT, { categorie: S0.categorie || null }); } catch (e) { console.error(e); info.textContent = 'Could not read the card automatically: please fill in.'; return; }
   if (S !== S0 || !S || !S.resultat) return; // the user already left this card
   S.resultat.lecture = r;
   const mettre = (id, v) => { const el = $(id); if (v == null || v === '' || el.value.trim()) return false; if (el.tagName === 'SELECT') { const o = [...el.options].find(o => o.value === v || o.text === v); if (!o) return false; el.value = o.value; } else el.value = v; el.classList.add('suggere'); el.addEventListener('input', () => el.classList.remove('suggere'), { once: true }); return true; };
   let n = 0;
-  if (r.categorie) { $('#fCat').value = r.categorie; $('#fCat').classList.add('suggere'); n++; }
+  if (r.categorie && !S0.categorie) { $('#fCat').value = r.categorie; $('#fCat').classList.add('suggere'); appliquerProfil(r.categorie); n++; }
   n += mettre('#fJoueur', r.nom) ? 1 : 0;
   n += mettre('#fNumero', r.numero && r.total ? `${r.numero}/${r.total}` : r.numero) ? 1 : 0;
   n += mettre('#fSaison', r.saison || (r.annee ? String(r.annee) : null)) ? 1 : 0;

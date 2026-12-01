@@ -9,17 +9,26 @@
     const Wt = canvas.width, Ht = canvas.height, d = canvas.getContext('2d').getImageData(0, 0, Wt, Ht).data;
     let W = Math.round(Wt / (1 + 2 * marge)), H = Math.round(Ht / (1 + 2 * marge)), mx = Math.round((Wt - W) / 2), my = Math.round((Ht - H) / 2);
     const px = (x, y) => { const i = (y * Wt + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
-    // couleur du fond (bande extérieure) et seuil carte/fond
-    const fondEch = []; for (let x = 2; x < Wt - 2; x += 5) { fondEch.push(px(x, 2), px(x, Ht - 3)); } for (let y = 2; y < Ht - 2; y += 5) { fondEch.push(px(2, y), px(Wt - 3, y)); }
-    const fond = [0, 1, 2].map(c => stats(fondEch.map(p => p[c])).med);
-    const dist = p => Math.abs(p[0] - fond[0]) + Math.abs(p[1] - fond[1]) + Math.abs(p[2] - fond[2]);
-    // card side: colour of the border band (a little inside the expected edge), so a grey or silver border on a grey mat is still told apart
+    // background: taken LOCALLY in the margin next to each side (a table, a laptop lid or a shadow is rarely uniform
+    // over the whole photo), and the card side: colour of the border band a little inside the expected edge
+    const d2 = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]);
+    const medP = arr => [0, 1, 2].map(c => stats(arr.map(p => p[c])).med);
+    const e0 = 2, e1 = Math.max(e0 + 2, Math.floor(Math.min(mx, my) * 0.6));
+    const fondCote = k => { const L = k % 2 ? Ht : Wt, out = new Array(L), pas = 4, brut = [];
+      for (let t = 0; t < L; t += pas) { const ech = []; for (let q = e0; q < e1; q += 2) { const x = k === 0 || k === 2 ? t : (k === 1 ? Wt - 1 - q : q), y = k === 1 || k === 3 ? t : (k === 2 ? Ht - 1 - q : q); ech.push(px(Math.min(Wt - 1, x), Math.min(Ht - 1, y))); } brut.push(medP(ech)); }
+      for (let t = 0; t < L; t++) { const j = Math.min(brut.length - 1, Math.round(t / pas)), a = brut.slice(Math.max(0, j - 3), j + 4); out[t] = medP(a); } return out; };
+    const fonds = [0, 1, 2, 3].map(fondCote);
+    const fondEch = [], ecartsFond = [];
+    for (let k = 0; k < 4; k++) { const L = k % 2 ? Ht : Wt; for (let t = 0; t < L; t += 7) for (let q = e0; q < e1; q += 5) { const x = k === 0 || k === 2 ? t : (k === 1 ? Wt - 1 - q : q), y = k === 1 || k === 3 ? t : (k === 2 ? Ht - 1 - q : q), p = px(Math.min(Wt - 1, x), Math.min(Ht - 1, y)); fondEch.push(p); ecartsFond.push(d2(p, fonds[k][t])); } }
+    const fondLocal = (x, y) => { const dk = [y, Wt - 1 - x, Ht - 1 - y, x], k = dk.indexOf(Math.min(...dk)); return fonds[k][k % 2 ? y : x]; };
+    const dist = p => d2(p, medP(fondEch));
     const bordEch = []; for (let t = 0.3; t < 0.7; t += 0.02) { const xx = Math.round(mx + W * t), yy = Math.round(my + H * t), e = Math.round(Math.min(W, H) * 0.015);
       bordEch.push(px(xx, my + e), px(xx, my + H - 1 - e), px(mx + e, yy), px(mx + W - 1 - e, yy)); }
-    const carteRef = [0, 1, 2].map(c => stats(bordEch.map(p => p[c])).med);
-    const d2 = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]);
-    const bruitFond = stats(fondEch.map(dist)).p90, seuil = Math.max(30, bruitFond * 2);
-    const estCarte = (x, y) => { const p = px(x, y); return dist(p) > seuil && d2(p, carteRef) < dist(p) * 1.15; };
+    const carteRef = medP(bordEch);
+    // threshold from the local background noise, never so high that the card border itself would count as background
+    const contraste = stats([0, 1, 2, 3].map(k => d2(carteRef, fonds[k][Math.round((k % 2 ? Ht : Wt) / 2)]))).med;
+    const seuil = Math.max(30, Math.min(stats(ecartsFond).p90 * 2, contraste * 0.5));
+    const estCarte = (x, y) => { const p = px(x, y), df = d2(p, fondLocal(x, y)), dc = d2(p, carteRef); return df > seuil && (dc < df * 1.15 || dc < contraste * 0.35); };
     // position réelle des quatre bords : médiane sur plusieurs lignes au milieu de chaque côté
     const premier = (t, vertical, dir) => { const L = vertical ? Wt : Ht; for (let k = 0; k < L / 3; k++) { const v = dir > 0 ? k : L - 1 - k; if (vertical ? estCarte(v, t) : estCarte(t, v)) return v; } return null; };
     const med = a => { const b = a.filter(v => v != null).sort((x, y) => x - y); return b[b.length >> 1]; };
@@ -82,7 +91,7 @@
       const a = partBlanc(Math.round(x), Math.round(x + s), Math.round(y), Math.round(y + bande)) + partBlanc(Math.round(x), Math.round(x + bande), Math.round(y), Math.round(y + s));
       return Math.max(0, a / 2 - ref);
     });
-    return { coins, bords, usure, blancCoins, bordureClaire, ref, carteRef, refS, rect: { mx, my, W, H, Wt, Ht } };
+    return { coins, bords, usure, blancCoins, bordureClaire, ref, carteRef, refS, contraste, seuil, rect: { mx, my, W, H, Wt, Ht } };
   }
 
   /* Gros plan d'un coin : retrouve son échelle en le comparant au même coin sur l'image d'ensemble, puis le redresse.
@@ -196,29 +205,36 @@
       // edge close-ups, when taken, replace the overview measure of that edge
       a.zoomB = [false, false, false, false];
       for (let k = 0; k < 4; k++) { const b = (f.bordsZoom || [])[k]; if (b && b.ok) { a.bords[k] = b.entailles; a.usure[k] = b.usure; a.zoomB[k] = true; } }
+      // background too close to the card colour on this side: overview measures are left out, only close-ups count
+      a.fondFaible = !!f.fondFaible;
+      if (a.fondFaible) { for (let i = 0; i < 4; i++) if (!a.zoom[i]) { a.coins[i] = null; a.blancCoins[i] = 0; } for (let k = 0; k < 4; k++) if (!a.zoomB[k]) { a.bords[k] = null; a.usure[k] = 0; } }
       return a;
     }).filter(Boolean);
     if (!A.length) return null;
     const raisons = { coins: [], bords: [], surface: [] }, NOMS = ['top left', 'top right', 'bottom right', 'bottom left'], FACES = ['front', 'back'];
     // corners: the 8 corners share the same die-cut shape, so each is compared with the MEDIAN corner (not the sharpest one,
     // which would turn measurement noise into damage), plus whitening against the card's own border colour
-    const nZoom = A.reduce((t, a) => t + a.zoom.filter(Boolean).length, 0), garde = (a, i) => nZoom < 4 || a.zoom[i];
+    const nZoom = A.reduce((t, a) => t + a.zoom.filter(Boolean).length, 0), garde = (a, i) => a.coins[i] != null && (nZoom < 4 || a.zoom[i]);
     const toutes = A.flatMap(a => a.coins.filter((v, i) => garde(a, i))), medC = toutes.slice().sort((x, y) => x - y)[toutes.length >> 1];
     const ecarts = A.flatMap((a, f) => a.coins.map((v, i) => ({ f, i, e: garde(a, i) ? Math.max(0, v - medC - 0.04) + a.blancCoins[i] * 1.2 : 0 })));
     const tri = ecarts.slice().sort((x, y) => y.e - x.e), pireCoin = tri[0].e, nbAbimes = ecarts.filter(c => c.e > 0.06).length;
-    let coins = vers(pireCoin, [[0.02, 10], [0.05, 9.5], [0.09, 9], [0.14, 8.5], [0.2, 8], [0.28, 7], [0.38, 6], [0.5, 5]]);
+    let coins = toutes.length >= 2 ? vers(pireCoin, [[0.02, 10], [0.05, 9.5], [0.09, 9], [0.14, 8.5], [0.2, 8], [0.28, 7], [0.38, 6], [0.5, 5]]) : null;
     if (nbAbimes >= 3) coins = Math.min(coins, 8);
     for (const c of tri.filter(c => c.e > 0.05).slice(0, 3)) raisons.coins.push(`${FACES[A[c.f].fi]} ${NOMS[c.i]}: ${A[c.f].blancCoins[c.i] > 0.03 ? 'whitening' : 'soft or rounded tip'}`);
-    if (!raisons.coins.length) raisons.coins.push('All corners look sharp and even.');
+    if (coins == null) raisons.coins.push('Not graded: the corners could not be told apart from the background.');
+    else if (!raisons.coins.length) raisons.coins.push('All corners look sharp and even.');
+    const fondF = A.filter(a => a.fondFaible).map(a => FACES[a.fi]);
+    if (fondF.length) raisons.coins.push(`${fondF.join(' and ')}: background too close to the card colour, only the close-ups were used.`);
     const nonMesures = A.flatMap(a => a.zoom.map((z, i) => z ? null : `${FACES[a.fi]} ${NOMS[i]}`)).filter(Boolean);
     if (nZoom >= 4 && nonMesures.length) raisons.coins.push(`Not measured (close-up unusable): ${nonMesures.join(', ')}.`);
     // edges: notches in the outline + wear (lighter/paler than the border colour) along the edge
     const COTES = ['top', 'right', 'bottom', 'left'];
-    const parBord = A.flatMap((a, f) => a.bords.map((v, k) => ({ f, k, e: v + 2 * a.usure[k] })));
-    const triB = parBord.slice().sort((x, y) => y.e - x.e), pireBord = triB[0].e;
-    const bords = vers(pireBord, [[0.02, 10], [0.04, 9.5], [0.07, 9], [0.1, 8.5], [0.14, 8], [0.2, 7], [0.28, 6], [0.38, 5]]);
+    const parBord = A.flatMap((a, f) => a.bords.map((v, k) => v == null ? null : ({ f, k, e: v + 2 * a.usure[k] }))).filter(Boolean);
+    const triB = parBord.slice().sort((x, y) => y.e - x.e), pireBord = triB.length ? triB[0].e : 0;
+    const bords = triB.length < 2 ? null : vers(pireBord, [[0.02, 10], [0.04, 9.5], [0.07, 9], [0.1, 8.5], [0.14, 8], [0.2, 7], [0.28, 6], [0.38, 5]]);
     for (const b of triB.filter(b => b.e > 0.04).slice(0, 3)) raisons.bords.push(`${FACES[A[b.f].fi]} ${COTES[b.k]} edge: ${A[b.f].usure[b.k] * 2 > A[b.f].bords[b.k] ? 'whitening / wear' : 'small nicks'}`);
-    if (!raisons.bords.length) raisons.bords.push('Clean edges, no visible wear.');
+    if (bords == null) raisons.bords.push('Not graded: the edges could not be told apart from the background.');
+    else if (!raisons.bords.length) raisons.bords.push('Clean edges, no visible wear.');
     // surface: line-shaped marks on the lamp map (beta)
     let surface = null;
     const surf = faces.map(f => f.surfaceMesure).filter(Boolean);
@@ -234,7 +250,7 @@
     for (const b of triB.filter(b => b.e > 0.04).slice(0, 6)) { const a = A[b.f], r = a.rect, k = b.k, x = r.mx + (k === 1 ? r.W : k === 3 ? 0 : r.W / 2), y = r.my + (k === 0 ? 0 : k === 2 ? r.H : r.H / 2);
       defauts.push({ face: a.fi, type: 'edge', k, horiz: k % 2 === 0, x: x / r.Wt, y: y / r.Ht, grave: b.e > 0.1, texte: `${FACES[a.fi]} ${COTES[k]} edge: ${a.usure[k] * 2 > a.bords[k] ? 'whitening / wear' : 'small nicks'}` }); }
     faces.forEach((f, fi) => { for (const l of ((f.surfaceMesure && f.surfaceMesure.lignes) || []).filter(l => l.long >= 0.06).sort((x, y) => y.long - x.long).slice(0, 4)) defauts.push({ face: fi, type: 'surface', x: l.x, y: l.y, r: Math.min(0.1, Math.max(0.04, l.long * 0.4)), grave: l.long >= 0.08, texte: `${FACES[fi]} surface: line-shaped mark (${Math.round(l.long * 100)} % of the card height)` }); });
-    return { coins, bords, surface, raisons, defauts, rects: A.map(a => ({ face: a.fi, ...a.rect })), details: { pireCoin: +pireCoin.toFixed(3), pireBord: +pireBord.toFixed(3), coinsParFace: A.map(a => a.coins.map(v => +v.toFixed(3))), blancCoins: A.map(a => a.blancCoins.map(v => +v.toFixed(3))), usure: A.map(a => a.usure.map(v => +v.toFixed(3))), bords: A.map(a => a.bords.map(v => +v.toFixed(3))), grosPlans: A.map(a => a.zoom), grosPlansBords: A.map(a => a.zoomB) } };
+    return { coins, bords, surface, raisons, defauts, rects: A.map(a => ({ face: a.fi, ...a.rect })), details: { pireCoin: +pireCoin.toFixed(3), pireBord: +pireBord.toFixed(3), coinsParFace: A.map(a => a.coins.map(v => v == null ? null : +v.toFixed(3))), blancCoins: A.map(a => a.blancCoins.map(v => +v.toFixed(3))), usure: A.map(a => a.usure.map(v => +v.toFixed(3))), bords: A.map(a => a.bords.map(v => v == null ? null : +v.toFixed(3))), grosPlans: A.map(a => a.zoom), grosPlansBords: A.map(a => a.zoomB) } };
   }
   window.Grading = { analyser, estimer, zoomCoin, zoomBord };
 })();
