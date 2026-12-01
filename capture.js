@@ -2,14 +2,15 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v7';
+const APP_VERSION = 'v8';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
   carte: { nom: 'Card', ratio: 0.714, faces: ['recto', 'verso'], libFaces: ['Front', 'Back'], sortie: [1400, 1960] },
   boitier: { nom: 'PSA slab', ratio: 0.617, faces: ['face', 'dos'], libFaces: ['Front', 'Back'], sortie: [1400, 2270] }
 };
-const R = { taille: 720, periode: 120, stab: 0.012, stabCercle: 0.03, netMin: 22, plat: 0.018, tickMin: 0.022, tickMax: 0.13, ticks: 16, secteurs: 8, finTicks: 16, minTicks: 10, platRequis: 4, coinPlats: 3, bordPlats: 3 };
+const R = { taille: 720, periode: 120, stab: 0.012, stabCercle: 0.03, netMin: 22, plat: 0.018, tickMin: 0.022, tickMax: 0.13, ticks: 16, secteurs: 8, finTicks: 16, minTicks: 10, platRequis: 4, coinPlats: 3, bordPlats: 3, rasMin: 22, rasMax: 45, rasPlats: 2 };
+const RAS_DIRS = [Math.PI, 0, -Math.PI / 2, Math.PI / 2], NOMS_RAS = ['left', 'right', 'top', 'bottom']; // low-angle light: phone tilted toward each side
 const NOMS_COINS = ['top left', 'top right', 'bottom right', 'bottom left'];
 const NOMS_BORDS = ['top', 'right', 'bottom', 'left'];
 const SX = [1, -1, -1, 1], SY = [1, 1, -1, -1]; // card side seen from each corner
@@ -101,7 +102,7 @@ function fermerCamera() { clearInterval(boucle); boucle = null; if (flux) flux.g
 /* ---------- Scan flow: flat overview → 4 corners → 4 edges → circle with the lamp → flip ---------- */
 function nouvelleFace(i) {
   Object.assign(S, { face: i, phase: 'cadre', plats: 0, vues: {}, ticks: new Set(), hist: [], echecs: 0, coinIdx: 0, coinPlats: 0, coinPrev: null, coinVues: [], coinBloque: null,
-    bordIdx: 0, bordPlats: 0, bordPrev: null, bordVues: [], bordBloque: null, lampeCercle: false, echecsGardes: [] });
+    bordIdx: 0, bordPlats: 0, bordPrev: null, bordVues: [], bordBloque: null, rasIdx: 0, rasPlats: 0, rasVues: [], lampeCercle: false, echecsGardes: [] });
   $('#titre').textContent = `${TYPES[type].nom} · ${TYPES[type].libFaces[i]}`; $('#btnTerminer').disabled = true; $('#btnTerminer').textContent = 'Finish this side';
 }
 $('#btnScan').onclick = async () => {
@@ -121,7 +122,7 @@ $('#btnFermer').onclick = () => {
   if (S.phase !== 'retourner' && S.vues.centre && !S.faces[S.face]) { stockerFace(); sauverBrouillon(); }
   $('#retourne').hidden = true; clearInterval(boucle); boucle = null; setTimeout(assemblerTout, 30);
 };
-$('#btnTerminer').onclick = () => { if (S.phase === 'coins') return passerCoin(); if (S.phase === 'bords') return passerBord(); finFace(); };
+$('#btnTerminer').onclick = () => { if (S.phase === 'coins') return passerCoin(); if (S.phase === 'bords') return passerBord(); if (S.phase === 'cercle') return finCercle(); if (S.phase === 'rasant') return passerRasant(); finFace(); };
 
 /* Short step screen between stages: "analysing… / validated", no result shown (results come at the end). */
 let pauseJusqua = 0;
@@ -228,18 +229,28 @@ function analyser() {
       const bouge = prev ? Math.max(...det.quad.map((p, i) => Math.hypot(p[0] - prev[i][0], p[1] - prev[i][1]))) / diag : 1;
       const net = nettete(petit, det.quad), refl = reflets(petit, det.quad), dir = direction(det.quad);
       Object.assign(E, { dir, refl });
-      const cercle = S.phase === 'cercle', pl = placement(det.quad);
+      const cercle = S.phase === 'cercle' || S.phase === 'rasant', ras = S.phase === 'rasant', pl = placement(det.quad);
       E.place = pl;
-      if (det.touche || pl.taille > (cercle ? 1.25 : 1.12)) { E.msg = 'Move back a little'; E.detail = 'The card must fit inside the white frame.'; S.plats = 0; }
-      else if (pl.taille < (cercle ? 0.72 : 0.82)) { E.msg = 'Move closer'; E.detail = 'Let the card fill the white frame.'; S.plats = 0; }
-      else if (pl.decal > (cercle ? 0.24 : 0.12)) { E.msg = 'Centre the card in the frame'; E.detail = 'Move the phone without tilting it.'; S.plats = 0; }
-      else if (bouge > (cercle ? R.stabCercle : R.stab)) { E.msg = cercle ? 'Slower' : 'Hold still'; E.detail = cercle ? 'Take 5 to 10 seconds for the full circle.' : 'Keep the phone still for a moment.'; S.plats = 0; }
+      if (det.touche || pl.taille > (ras ? 1.45 : cercle ? 1.25 : 1.12)) { E.msg = 'Move back a little'; E.detail = 'The card must fit inside the white frame.'; S.plats = 0; }
+      else if (pl.taille < (ras ? 0.6 : cercle ? 0.72 : 0.82)) { E.msg = 'Move closer'; E.detail = 'Let the card fill the white frame.'; S.plats = 0; }
+      else if (pl.decal > (ras ? 0.34 : cercle ? 0.24 : 0.12)) { E.msg = 'Centre the card in the frame'; E.detail = 'Move the phone without tilting it.'; S.plats = 0; }
+      else if (bouge > (cercle ? R.stabCercle : R.stab)) { E.msg = cercle && !ras ? 'Slower' : 'Hold still'; E.detail = cercle && !ras ? 'Take 5 to 10 seconds for the full circle.' : 'Keep the phone still for a moment.'; S.plats = 0; S.rasPlats = 0; }
       else if (net < R.netMin) { E.msg = 'Focusing…'; E.detail = 'If the image stays blurry, move the phone back a little.'; }
       else if (S.phase === 'cadre') {
         if (dir.m > R.plat) { E.msg = 'Hold the phone flat'; E.detail = 'Right above the card, parallel to it.'; S.plats = 0; }
         else { E.ok = true; S.plats++; E.msg = 'Perfect, hold still'; E.detail = '';
           garder(S.vues, 'centre', det.quad, net, refl, k);
           if (S.plats >= R.platRequis) finCadre(det.quad); }
+      } else if (ras) {
+        // tilt estimated from the perspective of the card (frame at the usual distance)
+        const tilt = Math.asin(Math.min(1, Math.hypot(dir.dx / 0.21, dir.dy / 0.29))) * 180 / Math.PI, cible = RAS_DIRS[S.rasIdx];
+        let da = Math.abs(((dir.a - cible) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+        E.tilt = tilt;
+        if (tilt < R.rasMin) { E.msg = `Tilt much more, toward the ${NOMS_RAS[S.rasIdx]}`; E.detail = 'Like the frame: about 30°. The light then skims the card and shows creases and dents.'; S.rasPlats = 0; }
+        else if (tilt > R.rasMax) { E.msg = 'A little less tilt'; E.detail = 'About 30° is right.'; S.rasPlats = 0; }
+        else if (da > 0.55) { E.msg = `Tilt toward the ${NOMS_RAS[S.rasIdx]}`; E.detail = 'Follow the frame.'; S.rasPlats = 0; }
+        else { E.ok = true; S.rasPlats++; E.msg = 'Perfect, hold still'; E.detail = '';
+          if (S.rasPlats >= R.rasPlats) { garderRas(det.quad, net, refl, k, tilt); journal(`low-angle view ${S.rasIdx} taken (${Math.round(tilt)}°)`); suivantRasant(); } }
       } else {
         E.ok = true;
         const t = ((Math.round(((dir.a + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI) * R.ticks)) % R.ticks);
@@ -251,7 +262,7 @@ function analyser() {
         if (dir.m > R.tickMax) { E.msg = 'A little less tilt'; E.detail = 'A few degrees are enough.'; }
         else { E.msg = reste <= 3 && reste > 0 ? `Almost there: ${reste} more` : 'Tilt like the frame, turning around'; E.detail = `${S.ticks.size} / ${R.finTicks}${S.lampeCercle ? ' · the light reveals scratches, holo and parallels' : ' · follow the arrow'}`; }
         $('#btnTerminer').disabled = S.ticks.size < R.minTicks;
-        if (S.ticks.size >= R.finTicks) finFace();
+        if (S.ticks.size >= R.finTicks) finCercle();
       }
     }
     S.dernier = E; dessiner(E);
@@ -367,6 +378,21 @@ function debutCercle() {
   $('#btnTerminer').textContent = 'Finish this side'; $('#btnTerminer').disabled = true;
 }
 
+/* ---------- Low-angle light: phone tilted about 30° toward each side, light on ---------- */
+function finCercle() {
+  if (type !== 'carte' || !(lampeDispo || window.__forcerRasant)) return finFace();
+  S.phase = 'rasant'; S.rasIdx = 0; S.rasPlats = 0; S.hist = [];
+  $('#btnTerminer').textContent = 'Skip this view'; $('#btnTerminer').disabled = false;
+  etape('Surface', 'Captured · now low-angle light');
+}
+function garderRas(q, net, refl, k, tilt) {
+  const v = $('#video'), r = Math.min(1, 1800 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * r); c.height = Math.round(v.videoHeight * r); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  S.rasVues[S.rasIdx] = { canvas: c, quad: q.map(([x, y]) => [x / k * r, y / k * r]), net, refl, tilt: Math.round(tilt), dir: NOMS_RAS[S.rasIdx] };
+}
+function suivantRasant() { S.rasIdx++; S.rasPlats = 0; S.hist = []; if (S.rasIdx >= 4) finFace(); }
+function passerRasant() { journal(`low-angle view ${S.rasIdx} skipped`); suivantRasant(); }
+
 /* ---------- End of a side, flip ---------- */
 /* Raw images of finished sides are stored right away: if assembly fails (memory), nothing is lost. */
 let brouillonEnCours = Promise.resolve();
@@ -380,6 +406,7 @@ function sauverBrouillon() {
         for (const [id, vu] of Object.entries(F.vues)) b.push({ nom: `${F.nom}-${id}.jpg`, blob: await versBlob(vu.canvas, id === 'centre' ? 0.9 : 0.85) });
         for (const [j, c] of (F.coins || []).entries()) if (c) b.push({ nom: `${F.nom}-coin-${j + 1}.jpg`, blob: await versBlob(c.canvas, 0.9) });
         for (const [j, c] of (F.bords || []).entries()) if (c) b.push({ nom: `${F.nom}-bord-${j + 1}.jpg`, blob: await versBlob(c.canvas, 0.9) });
+        for (const [j, c] of (F.rasants || []).entries()) if (c) b.push({ nom: `${F.nom}-rasant-${j + 1}.jpg`, blob: await versBlob(c.canvas, 0.88) });
         for (const [j, e] of (F.echecs || []).entries()) b.push({ nom: `${F.nom}-echec-${j + 1}.jpg`, blob: await versBlob(e.canvas, 0.85) });
         F.brut = b; F.centreBlob = b[0].blob; F.miniBlob = await versBlob(mini(F.vues.centre.canvas), 0.8);
       }
@@ -391,10 +418,10 @@ function sauverBrouillon() {
   return brouillonEnCours;
 }
 function stockerFace() {
-  S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes };
+  S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, rasants: S.rasVues, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes };
 }
 function finFace() {
-  if (!S.vues.centre || (S.phase !== 'cercle' && S.phase !== 'cadre')) return;
+  if (!S.vues.centre || !['cercle', 'cadre', 'rasant'].includes(S.phase)) return;
   regleLampe(false); stockerFace(); journal(`side ${S.faces[S.face].nom} finished (${S.ticks.size} segments)`);
   sauverBrouillon();
   if (S.face + 1 < TYPES[type].faces.length) {
@@ -418,7 +445,7 @@ function dessiner(E) {
   const cv = $('#overlay'), v = $('#video'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, r.width, r.height);
-  $('#vue').dataset.phase = S ? S.phase : ''; $('#vue').dataset.coin = S ? S.coinIdx : ''; $('#vue').dataset.bord = S ? S.bordIdx : '';
+  $('#vue').dataset.phase = S ? S.phase : ''; $('#vue').dataset.coin = S ? S.coinIdx : ''; $('#vue').dataset.bord = S ? S.bordIdx : ''; $('#vue').dataset.ras = S ? S.rasIdx : '';
   $('#consigne').textContent = E.msg; $('#consigne').style.color = E.ok ? 'var(--ok)' : 'var(--ink)'; $('#detail').textContent = E.detail;
   if (!v.videoWidth || !S || S.phase === 'retourner') return;
   const { P } = projection(), g = cadreCible(r);
@@ -434,7 +461,7 @@ function dessiner(E) {
       S.derniereCible = cibleTick;
     }
   }
-  const C = cibleTick == null ? cadreIncline(g, 0, 0) : cadreIncline(g, cibleTick / R.ticks * 2 * Math.PI, 0.2);
+  const C = S.phase === 'rasant' ? cadreIncline(g, RAS_DIRS[S.rasIdx], 0.55) : cibleTick == null ? cadreIncline(g, 0, 0) : cadreIncline(g, cibleTick / R.ticks * 2 * Math.PI, 0.2);
   x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.rect(0, 0, r.width, r.height); C.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.fill('evenodd');
   x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round';
   for (let i = 0; i < 4; i++) {
@@ -448,6 +475,12 @@ function dessiner(E) {
   if (E.q) {
     const pts = E.q.map(P);
     x.strokeStyle = E.ok ? '#22d36b' : '#ffb020'; x.lineWidth = E.ok ? 4 : 3; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.stroke();
+  }
+  if (S.phase === 'rasant') { // big arrow toward the side to tilt to, and progress dots
+    const a = RAS_DIRS[S.rasIdx], ax = g.cx + Math.cos(a) * (g.w / 2 + 34), ay = g.cy + Math.sin(a) * (g.h / 2 + 34);
+    x.fillStyle = '#ffffff'; x.save(); x.translate(ax, ay); x.rotate(a); x.beginPath(); x.moveTo(22, 0); x.lineTo(-12, -16); x.lineTo(-12, 16); x.closePath(); x.fill(); x.restore();
+    for (let i = 0; i < 4; i++) { x.fillStyle = S.rasVues[i] ? '#ffb020' : i === S.rasIdx ? '#ffffff' : 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(g.cx - 33 + i * 22, g.cy + g.h / 2 + 22, 7, 0, 7); x.fill(); }
+    return;
   }
   if (S.phase !== 'cercle') return;
   const rx = Math.min(g.w / 2 + 30, r.width / 2 - 12), ry = Math.min(g.h / 2 + 30, r.height / 2 - 12);
@@ -469,20 +502,20 @@ function dessiner(E) {
 /* Small sketch top left: the card, corners/edges done (green) and the current target (orange), and the steps. */
 function croquis(x, r) {
   const w = 34, h = 48, x0 = 16, y0 = 20;
-  x.save(); x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.roundRect ? x.roundRect(x0 - 8, y0 - 6, w + 16 + 118, h + 12 + 17, 10) : x.rect(x0 - 8, y0 - 6, w + 134, h + 29); x.fill();
+  x.save(); x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.roundRect ? x.roundRect(x0 - 8, y0 - 6, w + 16 + 118, h + 12 + 34, 10) : x.rect(x0 - 8, y0 - 6, w + 134, h + 46); x.fill();
   x.strokeStyle = '#f3f4f6'; x.lineWidth = 2; x.strokeRect(x0, y0, w, h);
   const pts = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]];
-  if (['coins', 'bords', 'cercle'].includes(S.phase)) pts.forEach((p, i) => {
+  if (['coins', 'bords', 'cercle', 'rasant'].includes(S.phase)) pts.forEach((p, i) => {
     const fait = S.coinVues[i], cour = S.phase === 'coins' && i === S.coinIdx;
     if (!fait && !cour) return;
     x.fillStyle = cour ? '#ffb020' : '#22d36b'; x.beginPath(); x.arc(p[0], p[1], cour ? 6 + 2 * Math.sin(Date.now() / 150) : 5, 0, 7); x.fill();
   });
-  if (['bords', 'cercle'].includes(S.phase)) {
+  if (['bords', 'cercle', 'rasant'].includes(S.phase)) {
     const seg = [[[x0 + 8, y0], [x0 + w - 8, y0]], [[x0 + w, y0 + 10], [x0 + w, y0 + h - 10]], [[x0 + 8, y0 + h], [x0 + w - 8, y0 + h]], [[x0, y0 + 10], [x0, y0 + h - 10]]];
     seg.forEach((s, j) => { const fait = S.bordVues[j], cour = S.phase === 'bords' && j === S.bordIdx; if (!fait && !cour) return; x.strokeStyle = cour ? '#ffb020' : '#22d36b'; x.lineWidth = cour ? 5 : 4; x.beginPath(); x.moveTo(...s[0]); x.lineTo(...s[1]); x.stroke(); });
   }
-  const etapes = type === 'carte' ? ['1 · flat', '2 · 4 corners', '3 · 4 edges', '4 · circle'] : ['1 · flat', '2 · circle'];
-  const idx = S.phase === 'cadre' ? 0 : S.phase === 'coins' ? 1 : S.phase === 'bords' ? 2 : etapes.length - 1;
+  const etapes = type === 'carte' ? ['1 · flat', '2 · 4 corners', '3 · 4 edges', '4 · circle', '5 · low light'] : ['1 · flat', '2 · circle'];
+  const idx = S.phase === 'cadre' ? 0 : S.phase === 'coins' ? 1 : S.phase === 'bords' ? 2 : S.phase === 'cercle' ? 3 : etapes.length - 1;
   x.font = '600 13px Barlow, sans-serif'; x.textBaseline = 'top';
   etapes.forEach((t, i) => { x.fillStyle = i === idx ? '#ffffff' : i < idx ? '#22d36b' : 'rgba(255,255,255,.45)'; x.fillText(t, x0 + w + 12, y0 + i * 16 - 1); });
   x.restore();
@@ -535,7 +568,7 @@ async function assemblerTout() {
 async function assemblerTout2() {
   await brouillonEnCours;
   const faces = S.faces.filter(Boolean), res = [];
-  const liberer = F => { for (const v of Object.values(F.vues)) v.canvas.width = v.canvas.height = 0; for (const c of [...(F.coins || []), ...(F.bords || [])]) if (c) { c.canvas.width = c.canvas.height = 0; } for (const e of F.echecs || []) e.canvas.width = e.canvas.height = 0; };
+  const liberer = F => { for (const v of Object.values(F.vues)) v.canvas.width = v.canvas.height = 0; for (const c of [...(F.coins || []), ...(F.bords || []), ...(F.rasants || [])]) if (c) { c.canvas.width = c.canvas.height = 0; } for (const e of F.echecs || []) e.canvas.width = e.canvas.height = 0; };
   for (const F of faces) {
     $('#detail').textContent = `${F.nom === 'recto' || F.nom === 'face' ? 'Front' : 'Back'}…`; await new Promise(r => setTimeout(r, 20));
     const r = Assemblage.assemblerFace(F, { sortie: TYPES[type].sortie, zoomCoin: type === 'carte' ? Grading.zoomCoin : null });
@@ -566,7 +599,8 @@ async function assemblerTout2() {
   const brut = diagActif() ? faces.flatMap(F => F.brut || []) : [];
   const diag = { ...S.diag, duree_s: Math.round((Date.now() - S.debut) / 1000), faces: faces.map(F => ({ nom: F.nom, quads: Object.fromEntries(Object.entries(F.vues).map(([id, v]) => [id, v.quad.map(p => p.map(Math.round))])),
     coins: (F.coins || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), note: +c.note.toFixed(2) } : null),
-    bords: (F.bords || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), line: { a: +c.line.a.toFixed(4), b: +c.line.b.toFixed(1) } } : null), echecs: (F.echecs || []).map(e => e.raison) })) };
+    bords: (F.bords || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), line: { a: +c.line.a.toFixed(4), b: +c.line.b.toFixed(1) } } : null),
+    rasants: (F.rasants || []).map(c => c ? { quad: c.quad.map(p => p.map(Math.round)), tilt: c.tilt, dir: c.dir, net: Math.round(c.net) } : null), echecs: (F.echecs || []).map(e => e.raison) })) };
   S.resultat = { images, minis, surfaces, coins, bords, centrage, notes, faces: faces.map(f => f.nom), capture, incomplet, brut, diag };
   window.__resultat = capture.concat([{ centrage, notes }]);
   S.assemble = true;
