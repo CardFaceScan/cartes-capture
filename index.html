@@ -40,6 +40,7 @@ textarea{min-height:64px}
 .item img{width:62px;height:86px;object-fit:cover;border-radius:5px;background:#000}
 .item b{display:block;font-family:"Barlow Condensed";font-size:18px}
 .faces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.faces figure{margin:0}.faces img{width:100%;border-radius:8px;background:#000;display:block}.faces figcaption{font-size:13px;color:var(--mute);margin-top:3px}
+.coinsZoom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0}.coinsZoom figure{margin:0}.coinsZoom img{width:100%;border-radius:6px;display:block;background:#000}.coinsZoom figcaption{font-size:11px;color:var(--mute)}
 .notes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}.notes div{background:var(--panel);border-radius:10px;padding:8px 4px;text-align:center}.notes b{display:block;font:700 24px "Barlow Condensed"}.notes span{font-size:12px;color:var(--mute)}
 /* scan */
 #vue{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;background:#000}
@@ -59,22 +60,23 @@ textarea{min-height:64px}
 
 <section id="accueil" class="ecran bande">
  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h1>Capture de cartes</h1><span class="small" id="reseau"></span></div>
- <p>Scannez la carte comme un visage en 3D : un cadre, un cercle, puis « retournez la carte ». L'appli assemble un recto et un verso nets, sans reflets. Tout fonctionne sans réseau et reste dans le téléphone jusqu'au transfert.</p>
+ <p>Pour chaque face : une vue d'ensemble à plat, les 4 coins de près, puis un cercle lampe allumée. Ensuite « retournez la carte ». L'appli assemble un recto et un verso nets, sans reflets, et garde les coins agrandis. Tout fonctionne sans réseau et reste dans le téléphone jusqu'au transfert.</p>
  <div class="seg" id="choixType" role="group" aria-label="Type"><button type="button" data-type="carte" aria-pressed="true">Carte brute (sport, Pokémon…)</button><button type="button" data-type="boitier" aria-pressed="false">Boîtier PSA</button></div>
  <div style="margin:14px 0"><button type="button" class="prim" id="btnScan" style="width:100%;min-height:56px;font-size:19px">Scanner une carte</button></div>
  <p class="small err" id="errCam"></p>
+ <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="diag" style="width:22px;min-height:22px;margin:0"> Mode diagnostic : garder aussi les images brutes (pour les réglages, plus lourd)</label>
  <h2>Cartes scannées <span class="pill" id="nbLot">0</span> <span class="small" id="nbNouv"></span></h2>
  <div class="liste" id="liste"></div>
  <div class="barre"><button type="button" id="btnExport" disabled>Exporter les nouvelles</button><button type="button" id="btnExportTout" disabled>Tout réexporter</button></div>
  <p class="small">Toutes les cartes scannées restent dans le téléphone, même après l'export. Le fichier exporté s'importe dans le Scanner de cartes : Bibliothèque → « Importer un lot ». Enregistrez-le dans Fichiers, puis importez-le depuis la page du scanner.</p>
  <details class="small" style="margin-top:16px"><summary>Conseils de prise de vue</summary>
-  <p>Carte à plat sur un fond uni contrasté (tissu noir pour une bordure blanche ou argentée, feuille claire pour une bordure noire). Lumière douce, pas de lampe directe au-dessus. Téléphone à 15–25 cm. Pour un boîtier, essuyez le plastique.</p>
+  <p>Carte à plat sur un fond uni (tissu ou feuille), sans objet autour. Lumière douce. 1. Vue d'ensemble : la carte remplit le cadre blanc, téléphone à plat. 2. Coins : approchez-vous (environ 10 cm) et posez le coin indiqué par le petit croquis dans la grande équerre. 3. Cercle : la lampe s'allume, inclinez le téléphone comme le cadre et suivez la flèche. « Arrêter » garde ce qui est déjà fait.</p>
   <p>Installez l'appli : dans Safari, Partager → « Sur l'écran d'accueil ». Elle s'ouvre ensuite même sans réseau.</p>
  </details>
 </section>
 
 <section id="vue" hidden>
- <header><h3 id="titre" style="margin:0;text-transform:uppercase">Recto</h3><div class="barre" style="margin:0"><button type="button" id="btnLampe" hidden style="min-height:38px;padding:4px 12px">Lampe</button><button type="button" id="btnFermer" style="min-height:38px;padding:4px 12px">Annuler</button></div></header>
+ <header><h3 id="titre" style="margin:0;text-transform:uppercase">Recto</h3><div class="barre" style="margin:0"><button type="button" id="btnLampe" hidden style="min-height:38px;padding:4px 12px">Lampe</button><button type="button" id="btnFermer" style="min-height:38px;padding:4px 12px">Arrêter</button></div></header>
  <div id="scene"><video id="video" playsinline muted autoplay></video><canvas id="overlay"></canvas>
   <div id="retourne" hidden><div><svg viewBox="0 0 120 120" aria-hidden="true"><g class="c"><rect x="34" y="18" width="52" height="76" rx="5" fill="#f3f4f6"/><rect x="40" y="24" width="40" height="64" rx="2" fill="#d4202c"/></g><path d="M30 104c18 10 42 10 60 0" stroke="#22d36b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M84 96l8 8-11 3" stroke="#22d36b" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
    <div id="consigne2" style="font:700 30px 'Barlow Condensed'">Retournez la carte</div><div class="small" style="margin-top:6px">Reposez-la au même endroit, verso visible.</div></div></div>
@@ -86,7 +88,9 @@ textarea{min-height:64px}
 <section id="fiche" class="ecran bande" hidden>
  <h1 id="ficheTitre">Fiche rapide</h1>
  <div class="faces" id="faces"></div>
+ <div id="coinsZoom"></div>
  <div id="sousNotes"></div>
+ <p class="small ok" id="ficheInfo"></p>
  <form id="form" autocomplete="off">
   <p class="small">Tous les champs sont facultatifs : la carte est gardée et notée même sans identification.</p>
   <label for="fCat">Catégorie</label><select id="fCat"><option>Basket NBA</option><option>Pokémon</option><option>Autre sport</option><option>Autre jeu ou carte</option></select>
@@ -98,7 +102,7 @@ textarea{min-height:64px}
   <div class="g2"><div><label for="fStatut">Statut</label><select id="fStatut"><option>Vue en salon</option><option>Ma collection</option><option>Souhaitée</option></select></div><div><label for="fPrix">Prix demandé</label><input id="fPrix" placeholder="120 CHF"></div></div>
   <label for="fLieu">Lieu, vendeur</label><input id="fLieu">
   <label for="fNotes">Notes</label><textarea id="fNotes"></textarea>
-  <div class="barre" style="margin-top:16px"><button type="submit" class="prim">Ajouter au lot</button><button type="button" id="btnJeter">Abandonner ce scan</button></div>
+  <div class="barre" style="margin-top:16px"><button type="submit" class="prim">Enregistrer la fiche</button><button type="button" id="btnJeter">Supprimer ce scan</button></div>
  </form>
 </section>
 

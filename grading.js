@@ -60,10 +60,75 @@
     return { coins, bords, blancCoins, bordureClaire, ref };
   }
 
+  /* Gros plan d'un coin : retrouve son échelle en le comparant au même coin sur l'image d'ensemble, puis le redresse.
+     base : image assemblée ; rect : la carte dans cette image ; cv : { canvas, pt, v:{a,b} (x = a·y + b), h:{a,b} (y = a·x + b) } ;
+     i : 0 haut-gauche, 1 haut-droite, 2 bas-droite, 3 bas-gauche. */
+  const SX = [1, -1, -1, 1], SY = [1, 1, -1, -1];
+  function zoomCoin(base, rect, cv, i, N = 480) {
+    const unit = Math.min(rect.w, rect.h), sx = SX[i], sy = SY[i];
+    const O = [rect.x + (sx > 0 ? 0 : rect.w - 1), rect.y + (sy > 0 ? 0 : rect.h - 1)];
+    const bw = base.width, bh = base.height, bd = base.getContext('2d').getImageData(0, 0, bw, bh).data;
+    const zw = cv.canvas.width, zh = cv.canvas.height, zd = cv.canvas.getContext('2d').getImageData(0, 0, zw, zh).data;
+    const bil = (d, w, h, x, y, ch) => { if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) return null; const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, p = (y0 * w + x0) * 4 + ch;
+      return (d[p] * (1 - fx) + d[p + 4] * fx) * (1 - fy) + (d[p + w * 4] * (1 - fx) + d[p + w * 4 + 4] * fx) * fy; };
+    const lumA = (d, w, h, x, y) => { const r = bil(d, w, h, x, y, 0); if (r == null) return null; return 0.299 * r + 0.587 * bil(d, w, h, x, y, 1) + 0.114 * bil(d, w, h, x, y, 2); };
+    const u0 = [sx, cv.h.a * sx], v0 = [cv.v.a * sy, sy], nu = Math.hypot(...u0), nv = Math.hypot(...v0), u = [u0[0] / nu, u0[1] / nu], v = [v0[0] / nv, v0[1] / nv];
+    const Z = (ix, iy, sg) => [cv.pt[0] + sg * (ix * u[0] + iy * v[0]), cv.pt[1] + sg * (ix * u[1] + iy * v[1])];
+    // échelle : corrélation entre l'image d'ensemble et le gros plan, pour une série d'agrandissements
+    const p = unit * 0.16, G = 36, ref = [], pos = [];
+    for (let a = 0; a < G; a++) for (let b = 0; b < G; b++) {
+      const ix = p * (0.04 + 0.96 * a / (G - 1)), iy = p * (0.04 + 0.96 * b / (G - 1)), r = lumA(bd, bw, bh, O[0] + sx * ix, O[1] + sy * iy);
+      if (r != null) { ref.push(r); pos.push([ix, iy]); }
+    }
+    const ncc = sg => {
+      let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      for (let k = 0; k < ref.length; k++) { const [px, py] = Z(pos[k][0], pos[k][1], sg), z = lumA(zd, zw, zh, px, py); if (z == null) continue; const a = ref[k]; n++; sa += a; sb += z; saa += a * a; sbb += z * z; sab += a * z; }
+      if (n < ref.length * 0.6) return -1;
+      const va = saa - sa * sa / n, vb = sbb - sb * sb / n; return va > 1 && vb > 1 ? (sab - sa * sb / n) / Math.sqrt(va * vb) : -1;
+    };
+    let best = { sg: null, c: -1 };
+    for (let k = 0; k <= 48; k++) { const sg = 0.7 * Math.pow(6.5, k / 48), c = ncc(sg); if (c > best.c) best = { sg, c }; }
+    if (best.sg) for (let k = -6; k <= 6; k++) { const sg = best.sg * (1 + k * 0.006), c = ncc(sg); if (c > best.c) best = { sg, c }; }
+    const sigma = best.c >= 0.35 ? best.sg : null;
+    // image redressée : de 3,5 % de carte à l'extérieur à 14,5 % à l'intérieur, coin du côté où il est sur la carte
+    const Lr = unit * 0.18, ext = unit * 0.035, out = document.createElement('canvas'); out.width = out.height = N;
+    const oc = out.getContext('2d'), od = oc.createImageData(N, N);
+    for (let oy = 0; oy < N; oy++) for (let ox = 0; ox < N; ox++) {
+      const ix = (sx > 0 ? ox : N - 1 - ox) / N * Lr - ext, iy = (sy > 0 ? oy : N - 1 - oy) / N * Lr - ext, o = (oy * N + ox) * 4;
+      let src, w, h, X, Y;
+      if (sigma) { [X, Y] = Z(ix, iy, sigma); src = zd; w = zw; h = zh; } else { X = O[0] + sx * ix; Y = O[1] + sy * iy; src = bd; w = bw; h = bh; }
+      for (let ch = 0; ch < 3; ch++) { const val = bil(src, w, h, X, Y, ch); od.data[o + ch] = val == null ? 0 : val; }
+      od.data[o + 3] = 255;
+    }
+    oc.putImageData(od, 0, 0);
+    // mesures : part de fond dans le triangle du coin (5 % de la largeur), blanchiment le long des deux bords
+    const ppu = N / Lr, c0 = Math.round(ext * ppu), px = (ix, iy) => { ix = Math.max(0, Math.min(N - 1, ix)); iy = Math.max(0, Math.min(N - 1, iy)); const ox = sx > 0 ? ix : N - 1 - ix, oy = sy > 0 ? iy : N - 1 - iy, j = (oy * N + ox) * 4; return [od.data[j], od.data[j + 1], od.data[j + 2]]; };
+    const fondE = []; for (let a = 0; a < N; a += 6) for (let b = 0; b < c0 - Math.round(unit * 0.01 * ppu); b += 6) { fondE.push(px(a, b), px(b, a)); }
+    const fond = [0, 1, 2].map(c => stats(fondE.map(q => q[c])).med), dist = q => Math.abs(q[0] - fond[0]) + Math.abs(q[1] - fond[1]) + Math.abs(q[2] - fond[2]);
+    const seuil = Math.max(45, stats(fondE.map(dist)).p90 * 2.5), carte = (a, b) => dist(px(a, b)) > seuil;
+    // position réelle des deux bords, loin du coin (médiane), pour ne pas dépendre d'un décalage de quelques pixels
+    const premier = (fixe, col) => { for (let k = 0; k < N; k++) if (col ? carte(fixe, k) : carte(k, fixe)) return k; return null; };
+    const med = a => { const b = a.filter(v => v != null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
+    const loin = Array.from({ length: 15 }, (_, j) => c0 + Math.round((0.07 + 0.005 * j) * unit * ppu));
+    const xe = med(loin.map(y => premier(y, false))) ?? c0, ye = med(loin.map(x => premier(x, true))) ?? c0;
+    const s = Math.round(unit * 0.05 * ppu); let vide = 0, n = 0;
+    for (let b = 0; b < s; b += 2) for (let a = 0; a < s - b; a += 2) { n++; if (!carte(xe + a, ye + b)) vide++; }
+    const bande = Math.max(2, Math.round(unit * 0.012 * ppu)); let bl = 0, nb = 0;
+    const blanc = q => Math.max(...q) > 200 && Math.max(...q) - Math.min(...q) < 30;
+    for (let a = 0; a < s; a += 2) for (let b = 0; b < bande; b += 2) { nb += 2; if (blanc(px(xe + a, ye + b))) bl++; if (blanc(px(xe + b, ye + a))) bl++; }
+    return { canvas: out, sigma: sigma && +sigma.toFixed(3), correlation: +best.c.toFixed(2), vide: n ? vide / n : null, blanc: nb ? bl / nb : 0 };
+  }
+
   const vers = (x, bar) => { for (const [lim, n] of bar) if (x <= lim) return n; return bar[bar.length - 1][1] - 1; };
   /* faces : [{ canvas, marge, surface? (canvas de la carte de surface) }] */
   function estimer(faces) {
-    const A = faces.map(f => analyser(f.canvas, f.marge)).filter(Boolean);
+    const A = faces.map(f => {
+      const a = analyser(f.canvas, f.marge); if (!a) return null;
+      // gros plans des 4 coins (si tous ont trouvé leur échelle) : ils remplacent la mesure faite sur l'image d'ensemble
+      const z = f.coinsZoom || [];
+      if (z.length === 4 && z.every(c => c && c.sigma && c.vide != null)) { a.coins = z.map(c => c.vide); a.blancCoins = a.bordureClaire ? [0, 0, 0, 0] : z.map(c => Math.max(0, c.blanc - a.ref)); a.zoom = true; }
+      return a;
+    }).filter(Boolean);
     if (!A.length) return null;
     // coins : écart de chaque coin au coin le plus net (le dessin d'origine est le même pour les 4), plus blanchiment
     const ecartsCoins = A.flatMap(a => { const m = Math.min(...a.coins); return a.coins.map((v, i) => (v - m) + a.blancCoins[i] * 0.6); });
@@ -84,7 +149,7 @@
       }
       surface = vers(pire, [[0.002, 10], [0.006, 9.5], [0.012, 9], [0.02, 8.5], [0.035, 8], [0.06, 7], [0.1, 6]]);
     }
-    return { coins, bords, surface, details: { pireCoin: +pireCoin.toFixed(3), pireBord: +pireBord.toFixed(3), bordureClaire: A.map(a => a.bordureClaire), coinsParFace: A.map(a => a.coins.map(v => +v.toFixed(3))) } };
+    return { coins, bords, surface, details: { pireCoin: +pireCoin.toFixed(3), pireBord: +pireBord.toFixed(3), bordureClaire: A.map(a => a.bordureClaire), coinsParFace: A.map(a => a.coins.map(v => +v.toFixed(3))), grosPlans: A.map(a => !!a.zoom) } };
   }
-  window.Grading = { analyser, estimer };
+  window.Grading = { analyser, estimer, zoomCoin };
 })();

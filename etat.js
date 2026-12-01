@@ -5,11 +5,12 @@
   const CARD_W = 700, CARD_H = 980;
 
   function flou(g, w, h) {
-    for (let pass = 0; pass < 3; pass++) { // flou boîte 5x5, trois passes
+    const cl = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v;
+    for (let pass = 0; pass < 3; pass++) { // flou boîte 5x5, trois passes (fenêtre initialisée, bords répétés)
       const t = new Float32Array(w * h);
-      for (let y = 0; y < h; y++) { let s = 0; for (let x = -2; x < w + 2; x++) { s += g[y * w + Math.min(w - 1, Math.max(0, x + 2))] - g[y * w + Math.min(w - 1, Math.max(0, x - 3))]; if (x >= 0 && x < w) t[y * w + x] = s / 5; } }
+      for (let y = 0; y < h; y++) { const o = y * w; let s = 0; for (let k = -2; k <= 2; k++) s += g[o + cl(k, w)]; t[o] = s / 5; for (let x = 1; x < w; x++) { s += g[o + cl(x + 2, w)] - g[o + cl(x - 3, w)]; t[o + x] = s / 5; } }
       const u = new Float32Array(w * h);
-      for (let x = 0; x < w; x++) { let s = 0; for (let y = -2; y < h + 2; y++) { s += t[Math.min(h - 1, Math.max(0, y + 2)) * w + x] - t[Math.min(h - 1, Math.max(0, y - 3)) * w + x]; if (y >= 0 && y < h) u[y * w + x] = s / 5; } }
+      for (let x = 0; x < w; x++) { let s = 0; for (let k = -2; k <= 2; k++) s += t[cl(k, h) * w + x]; u[x] = s / 5; for (let y = 1; y < h; y++) { s += t[cl(y + 2, h) * w + x] - t[cl(y - 3, h) * w + x]; u[y * w + x] = s / 5; } }
       g = u;
     }
     return g;
@@ -64,13 +65,15 @@
         prof[s] = vertical ? grad(t * w + p + 1, t * w + p) : grad((p + 1) * w + t, p * w + t);
         if (prof[s] > mx) mx = prof[s];
       }
-      const seuil = Math.max(6, mx * 0.25), cand = [];
+      const seuil = Math.max(3, mx * 0.15), cand = [];
       for (let s = 1; s < lim - 1; s++) if (prof[s] >= seuil && prof[s] >= prof[s - 1] && prof[s] >= prof[s + 1]) cand.push([prof[s], s]);
       cand.sort((a, b) => b[0] - a[0]);
-      for (const [f, s] of cand.slice(0, 10)) pts.push([t, dir > 0 ? s : L - 2 - s, f]);
+      const garde = new Set(cand.slice(0, 10));
+      for (const c of cand.slice().sort((a, b) => a[1] - b[1]).slice(0, 6)) garde.add(c); // les plus extérieurs, même moins contrastés
+      for (const [f, s] of garde) pts.push([t, dir > 0 ? s : L - 2 - s, f]);
     }
     const lignes = []; let reste = pts;
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 10; k++) {
       const r = ransac(reste, nT); if (!r || r.n < Math.max(10, nT * 0.15)) break;
       lignes.push(r); reste = reste.filter(p => Math.abs(p[1] - (r.a * p[0] + r.b)) >= 4);
     }
@@ -79,15 +82,65 @@
     const nMax = Math.max(...lignes.map(l => l.n)), fMax = Math.max(...lignes.map(l => l.force));
     const bonnes = lignes.filter(l => l.n >= nMax * 0.5 && l.densite >= 0.55 && l.force >= fMax * 0.35);
     const tri = l => l.slice().sort((x, y) => dir * (pos(x) - pos(y)));
-    const liste = [...tri(bonnes), ...tri(lignes.filter(l => !bonnes.includes(l)))].slice(0, 3).map(l => ({ ...l, part: l.densite }));
-    const choix = liste[0];
-    return { ...choix, autres: liste };
+    // note de chaque droite : régularité × « fond à l'extérieur, carte à l'intérieur » (une bande de couleur en bordure
+    // de carte donne sinon une ligne intérieure plus contrastée que le vrai bord)
+    for (const l of lignes) {
+      if (G.fond !== undefined) { const c = cotes(G, l, vertical, dir); l.dehors = c.dehors; l.dedans = c.dedans; l.fondOk = c.dehors * Math.min(1, c.dedans / 0.5); }
+      else l.fondOk = 0.5;
+      l.note = Math.min(1, l.densite) * l.fondOk;
+    }
+    const liste = [...tri(bonnes), ...tri(lignes.filter(l => !bonnes.includes(l)))].map(l => ({ ...l, part: l.densite }));
+    const parNote = lignes.filter(l => l.densite >= 0.45).sort((x, y) => y.note - x.note);
+    return { ...liste[0], toutes: lignes, autres: liste.slice(0, 3), candidats: tri(parNote.slice(0, 5)).map(l => ({ ...l, part: l.densite })) };
+  }
+  /* Modèle de fond : couleur médiane de la bande extérieure de l'image (ou de bandes choisies). */
+  function modeleFond(G, zones) {
+    const { g, c1, c2, w, h } = G, e = [], pas = 3;
+    for (const [x0, x1, y0, y1] of zones) for (let y = Math.max(0, Math.round(y0)); y < Math.min(h, Math.round(y1)); y += pas) for (let x = Math.max(0, Math.round(x0)); x < Math.min(w, Math.round(x1)); x += pas) { const i = y * w + x; e.push([g[i], c1[i], c2[i]]); }
+    if (e.length < 20) return null;
+    const med = k => { const a = e.map(v => v[k]).sort((x, y) => x - y); return a[a.length >> 1]; };
+    const m = [med(0), med(1), med(2)];
+    const d = e.map(v => 0.5 * Math.abs(v[0] - m[0]) + Math.abs(v[1] - m[1]) + Math.abs(v[2] - m[2])).sort((x, y) => x - y);
+    return { m, seuil: Math.max(12, 2 * d[Math.floor(d.length * 0.8)]) };
+  }
+  const estFond = (G, i) => { const f = G.fond, m = f.m; return 0.5 * Math.abs(G.g[i] - m[0]) + Math.abs(G.c1[i] - m[1]) + Math.abs(G.c2[i] - m[2]) < f.seuil; };
+  /* Côtés d'une droite, comparés localement : juste à l'extérieur, ça doit ressembler au fond plus loin dehors
+     (sinon c'est une bande imprimée de la carte) ; juste à l'intérieur, ça doit en différer. */
+  function cotes(G, l, vertical, dir) {
+    const { g, c1, c2, w, h } = G, lim = vertical ? w : h, [k1, k2] = G.fars || [0.05, 0.08], f1 = Math.round(Math.min(w, h) * k1), f2 = Math.round(Math.min(w, h) * k2);
+    const at = (t, v) => vertical ? t * w + v : v * w + t;
+    const d = (i, j) => 0.35 * Math.abs(g[i] - g[j]) + Math.abs(c1[i] - c1[j]) + Math.abs(c2[i] - c2[j]); // l'ombre de la carte assombrit sans changer la couleur
+    let n = 0, dh = 0, dd = 0;
+    for (let t = l.t0; t <= l.t1; t += 3) {
+      const v = l.a * t + l.b, tt = Math.round(t);
+      const vo = Math.round(v - dir * 8), vi = Math.round(v + dir * 8);
+      const fars = [Math.round(v - dir * f1), Math.round(v - dir * f2)].filter(x => x >= 0 && x < lim);
+      if (vo < 0 || vo >= lim || vi < 0 || vi >= lim) continue;
+      n++;
+      if (!fars.length) continue; // droite collée au bord de l'image : pas une carte entière
+      const io = at(tt, vo), ii = at(tt, vi);
+      if (fars.every(x => d(io, at(tt, x)) < 12)) dh++;
+      if (fars.every(x => d(ii, at(tt, x)) >= 12)) dd++;
+    }
+    return n ? { dehors: dh / n, dedans: dd / n } : { dehors: 0, dedans: 0 };
+  }
+  /* Format réel d'un quadrilatère vu en perspective (méthode du tableau blanc, focale supposée ≈ 0,75 × grand côté de l'image). */
+  function formatReel(q, W0, H0) {
+    const f = 0.75 * Math.max(W0, H0), u0 = W0 / 2, v0 = H0 / 2;
+    const P = p => [p[0] - u0, p[1] - v0, 1];
+    const X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], D = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const m1 = P(q[0]), m2 = P(q[1]), m3 = P(q[3]), m4 = P(q[2]);
+    const k2 = D(X(m1, m4), m3) / D(X(m2, m4), m3), k3 = D(X(m1, m4), m2) / D(X(m3, m4), m2);
+    const n2 = m2.map((v, i) => k2 * v - m1[i]), n3 = m3.map((v, i) => k3 * v - m1[i]);
+    const N = n => (n[0] * n[0] + n[1] * n[1]) / (f * f) + n[2] * n[2];
+    const r = Math.sqrt(N(n2) / N(n3));
+    return isFinite(r) && r > 0 ? Math.min(r, 1 / r) : null;
   }
   const inter = (v, hz) => { const y = (hz.a * v.b + hz.b) / (1 - v.a * hz.a); return [v.a * y + v.b, y]; };
 
   function detecter(img, opts = {}) {
     const cible = opts.ratio || 0.714, tol = opts.tolerance || 0.025;
-    const G = grisFlou(img, opts.taille || 1000);
+    const G = grisFlou(img, opts.taille || 1000); G.fond = true;
     const L = { l: bord(G, 'l'), r: bord(G, 'r'), t: bord(G, 't'), b: bord(G, 'b') };
     if (Object.values(L).some(v => !v)) return { ok: false, raison: 'Bords de la carte introuvables.' };
     const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -95,11 +148,31 @@
     const dims = q => [(dist(q[0], q[1]) + dist(q[3], q[2])) / 2, (dist(q[0], q[3]) + dist(q[1], q[2])) / 2];
     // si le contour le plus extérieur n'a pas le bon format, essayer les autres droites candidates (cadre imprimé, ombre…)
     let q = quad(L.l, L.r, L.t, L.b), meilleur = null;
-    const fmt = qq => { const [a, b] = dims(qq); return Math.min(a, b) / Math.max(a, b); };
+    const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+    const fmt = qq => formatReel(qq, W0, H0) ?? (([a, b]) => Math.min(a, b) / Math.max(a, b))(dims(qq));
+    // combinaisons des meilleures droites de chaque côté : bon format, puis meilleure note « fond dehors / carte dedans »
+    G.cands = Object.fromEntries(Object.entries(L).map(([k, v]) => [k, v.candidats]));
+    {
+      const C = k => L[k].candidats.length ? L[k].candidats : [L[k]];
+      for (const l of C('l')) for (const r of C('r')) for (const t of C('t')) for (const b of C('b')) {
+        const qq = quad(l, r, t, b), [a, c] = dims(qq);
+        if (a < 20 || c < 20 || Math.abs(fmt(qq) - cible) >= tol) continue;
+        let note = l.note + r.note + t.note + b.note + 1e-6 * a * c - 10 * Math.abs(fmt(qq) - cible);
+        if (opts.attendu) { // la carte est guidée vers le cadre : taille et position attendues
+          const A = opts.attendu, taille = Math.max(a, c) / A.h, cx = qq.reduce((s, p) => s + p[0], 0) / 4, cy = qq.reduce((s, p) => s + p[1], 0) / 4;
+          if (taille < 0.5 || taille > 1.5) continue;
+          note -= 2 * Math.abs(Math.log(taille)) + 2 * Math.hypot(cx - A.cx, cy - A.cy) / A.h;
+        }
+        if (!meilleur || note > meilleur.note) meilleur = { note, q: qq, sel: { l, r, t, b } };
+      }
+      G.combi = meilleur ? +meilleur.note.toFixed(2) : null;
+      if (meilleur && meilleur.note > (opts.attendu ? 1.2 : 1.6)) { q = meilleur.q; Object.assign(L, meilleur.sel); }
+      meilleur = null;
+    }
     if (Math.abs(fmt(q) - cible) >= tol) {
       const A = k => L[k].autres || [L[k]];
       for (const [il, l] of A('l').entries()) for (const [ir, r] of A('r').entries()) for (const [it, t] of A('t').entries()) for (const [ib, b] of A('b').entries()) {
-        const qq = quad(l, r, t, b), [a, c] = dims(qq), f = Math.min(a, c) / Math.max(a, c);
+        const qq = quad(l, r, t, b), [a, c] = dims(qq), f = fmt(qq);
         if (Math.abs(f - cible) >= tol || a < 20 || c < 20) continue;
         const rang = il + ir + it + ib;
         if (!meilleur || rang < meilleur.rang || (rang === meilleur.rang && a * c > meilleur.aire)) meilleur = { rang, q: qq, aire: a * c, sel: { l, r, t, b } };
@@ -107,15 +180,43 @@
       if (meilleur) { q = meilleur.q; Object.assign(L, meilleur.sel); }
     }
     const [ww, hh] = dims(q);
-    const ratio = Math.min(ww, hh) / Math.max(ww, hh), confiance = Math.min(...Object.values(L).map(v => v.part));
-    const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height, m = Math.min(W0, H0) * 0.008;
+    const ratio = fmt(q), confiance = Math.min(...Object.values(L).map(v => v.part)), m = Math.min(W0, H0) * 0.008;
     const touche = q.some(([x, y]) => x < m || y < m || x > W0 - m || y > H0 - m);
     const formatOk = Math.abs(ratio - cible) < tol;
     let raison = '';
     if (!formatOk) raison = `Contour incohérent (format ${ratio.toFixed(2)} au lieu de ${cible.toFixed(2).replace('.', ',')}) : un bord se confond avec le fond, ou la carte est coupée par le cadre de la photo.`;
     else if (confiance < 0.55) raison = 'Bords peu nets : un bord se confond avec le fond ou un reflet.';
     else if (touche) raison = 'La carte touche le bord de la photo.';
-    return { ok: formatOk && confiance >= 0.55 && !touche, quad: q, ratio, confiance, paysage: ww > hh, raison, formatOk, touche, ww, hh, lignes: L };
+    return { ok: formatOk && confiance >= 0.55 && !touche, quad: q, ratio, confiance, paysage: ww > hh, raison, formatOk, touche, ww, hh, lignes: L, combi: G.combi, cands: G.cands };
+  }
+
+  /* Gros plan sur un coin : les deux bords qui se rejoignent près du point visé (opts.cible, coordonnées de l'image).
+     quel : 0 haut-gauche, 1 haut-droite, 2 bas-droite, 3 bas-gauche (tel que vu à l'écran). */
+  function coin(img, quel, opts = {}) {
+    const G = grisFlou(img, opts.taille || 720); G.fond = true; G.fars = [0.09, 0.15]; // de près, la bordure imprimée est large
+    const [sv, sh] = [['l', 't'], ['r', 't'], ['r', 'b'], ['l', 'b']][quel];
+    const V = bord(G, sv), H = bord(G, sh);
+    if (!V || !H) return { ok: false };
+    const m = Math.min(G.w, G.h), cx = (opts.cible ? opts.cible[0] : G.w / 2) * G.k, cy = (opts.cible ? opts.cible[1] : G.h / 2) * G.k;
+    const paires = [];
+    for (const v of (V.candidats.length ? V.candidats : [V])) for (const h of (H.candidats.length ? H.candidats : [H])) {
+      const p = inter(v, h); if (!isFinite(p[0]) || !isFinite(p[1])) continue;
+      const d = Math.hypot(p[0] - cx, p[1] - cy) / m;
+      if (d > 0.22) continue;
+      // les bords doivent partir du sommet vers l'intérieur de la carte
+      const versBas = sh === 't', versDroite = sv === 'l';
+      const okV = versBas ? v.t1 > p[1] + m * 0.15 : v.t0 < p[1] - m * 0.15, okH = versDroite ? h.t1 > p[0] + m * 0.15 : h.t0 < p[0] - m * 0.15;
+      if (!okV || !okH) continue;
+      const note = (v.note ?? 0.5) + (h.note ?? 0.5) - 2 * d;
+      paires.push({ note, p, v, h, d });
+    }
+    if (!paires.length) return { ok: false };
+    // parmi les bonnes paires, le sommet le plus à l'extérieur : le coin de la carte, pas celui du cadre imprimé
+    const top = Math.max(...paires.map(q => q.note)), sxc = sv === 'l' ? 1 : -1, syc = sh === 't' ? 1 : -1;
+    const best = paires.filter(q => q.note >= top - 0.35).sort((a, b) => (sxc * a.p[0] + syc * a.p[1]) - (sxc * b.p[0] + syc * b.p[1]))[0];
+    const k = G.k;
+    return { ok: best.note > 0.6 && best.d < 0.12, note: best.note, ecart: best.d, pt: [best.p[0] / k, best.p[1] / k],
+      v: { a: best.v.a, b: best.v.b / k }, h: { a: best.h.a, b: best.h.b / k }, confiance: Math.min(best.v.densite, best.h.densite) };
   }
 
   /* Homographie carré unité -> quadrilatère, puis échantillonnage bilinéaire. */
@@ -210,5 +311,5 @@
     return { gd: part(g, d), hb: part(h, b), g, d, h, b, cote_gd: g >= d ? 'gauche' : 'droite', cote_hb: h >= b ? 'haut' : 'bas' };
   }
 
-  window.Etat = { homographie, detecter, redresser, proposerInterieur, coins, plafondRecto, plafondVerso, ratios };
+  window.Etat = { homographie, detecter, coin, formatReel, _bord: bord, _gris: grisFlou, redresser, proposerInterieur, coins, plafondRecto, plafondVerso, ratios };
 })();
