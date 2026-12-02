@@ -1,0 +1,48 @@
+{
+ "catalogues": [
+  {
+   "source": "pokemon",
+   "nom": "Pokémon",
+   "fichier": "catalogue-pokemon.json",
+   "cartes": 40201,
+   "series": 383,
+   "mo": 2.4,
+   "date": "2026-12-02",
+   "origine": "TCGdex cards-database",
+   "url": "https://github.com/tcgdex/cards-database"
+  },
+  {
+   "source": "magic",
+   "nom": "Magic: The Gathering",
+   "fichier": "catalogue-magic.json",
+   "cartes": 103966,
+   "series": 665,
+   "mo": 14.3,
+   "date": "2026-12-02",
+   "origine": "MTGJSON",
+   "url": "https://github.com/mtgjson/mtgjson"
+  },
+  {
+   "source": "yugioh",
+   "nom": "Yu-Gi-Oh!",
+   "fichier": "catalogue-yugioh.json",
+   "cartes": 98974,
+   "series": 2863,
+   "mo": 9.7,
+   "date": "2026-12-02",
+   "origine": "YGOJSON",
+   "url": "https://github.com/iconmaster5326/YGOJSON"
+  },
+  {
+   "source": "lorcana",
+   "nom": "Disney Lorcana",
+   "fichier": "catalogue-lorcana.json",
+   "cartes": 2983,
+   "series": 13,
+   "mo": 0.5,
+   "date": "2026-12-02",
+   "origine": "lorcana-data (great-illuminary)",
+   "url": "https://github.com/great-illuminary/lorcana-data"
+  }
+ ]
+}

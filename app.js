@@ -320,6 +320,7 @@ function renderCatalogue() {
   }
   const nSeries = new Set(catIndex.map(x => x.c.serie_id)).size + prods.length;
   $('#catInfo').textContent = `${(catIndex.length + nbFichiers()).toLocaleString('en')} cards, ${nSeries.toLocaleString('en')} sets so far. The catalogue grows with the cards you scan.`;
+  if (!FICHIERS.some(d => d.source !== 'topps')) { $('#kJeux').hidden = false; if (!$('#kJeux').dataset.fait) { $('#kJeux').dataset.fait = 1; renderJeux($('#kJeuxListe')); } } else $('#kJeux').hidden = true;
   const q = $('#kRech').value, cat = $('#kCat').value, fab = $('#kFab').value, an = +$('#kAn').value || 0, rar = $('#kRar').value;
   const okP = (c, f, a) => (!cat || c === cat) && (!fab || f === fab) && (!an || a === an);
   let L;
@@ -446,6 +447,29 @@ $('#btnVerif').onclick = async () => {
   out.textContent = `For ${org}, check the number on the company's website. Fake-slab checks come with the graded-card scan.`;
 };
 
+/* ---------- Game catalogues to download (open data, see catalogues/LICENCES.md) ---------- */
+let LISTE_CAT = null;
+async function listeCatalogues() { if (!LISTE_CAT) { try { LISTE_CAT = (await (await fetch('catalogues/index.json', { cache: 'no-cache' })).json()).catalogues; } catch (e) { LISTE_CAT = []; } } return LISTE_CAT; }
+async function renderJeux(el) {
+  const L = await listeCatalogues(), charges = new Map(FICHIERS.map(d => [d.source, d]));
+  if (!L.length) { el.innerHTML = '<p class="small">The game catalogues can be downloaded when the phone is online.</p>'; return; }
+  el.innerHTML = '<p class="small">Choose the games you collect: each catalogue is downloaded once and then works offline. Load only what you need, it saves memory.</p>' + L.map(c => {
+    const d = charges.get(c.source), aJour = d && d.genere >= c.date;
+    return `<div class="item"><span></span><div><b>${esc(c.nom)}</b><span class="small">${c.cartes.toLocaleString('en')} cards, ${c.series.toLocaleString('en')} sets · ${c.mo} MB · source ${esc(c.origine)}${d ? ` · <span class="ok">on this phone</span>` : ''}</span></div>
+      <span>${!d || !aJour ? `<button type="button" data-tele="${esc(c.source)}" style="min-height:38px;padding:4px 10px">${d ? 'Update' : 'Download'}</button>` : ''}${d ? ` <button type="button" data-retire="${esc(c.source)}" style="min-height:38px;padding:4px 10px">Remove</button>` : ''}</span></div>`;
+  }).join('');
+  el.querySelectorAll('[data-tele]').forEach(b => b.onclick = async () => {
+    const c = L.find(x => x.source === b.dataset.tele); b.disabled = true; b.textContent = 'Downloading…';
+    try {
+      const t = await (await fetch('catalogues/' + c.fichier, { cache: 'no-cache' })).text(), d = JSON.parse(t);
+      if (!d.produits || !d.cartes) throw new Error('not a catalogue file');
+      await DB.put({ id: 'catalogue-' + c.source, json: t, charge: new Date().toISOString(), nom: c.nom }, 'donnees');
+      await chargerTopps(); indexer(); renderJeux(el); if ($('#catalogue').hidden === false) renderCatalogue();
+    } catch (e) { b.textContent = 'Failed: try again online'; b.disabled = false; }
+  });
+  el.querySelectorAll('[data-retire]').forEach(b => b.onclick = async () => { await DB.suppr('catalogue-' + b.dataset.retire, 'donnees'); await chargerTopps(); indexer(); renderJeux(el); if ($('#catalogue').hidden === false) renderCatalogue(); });
+}
+
 /* ---------- Account ---------- */
 $('#catFichier').addEventListener('change', async () => {
   const f = $('#catFichier').files[0]; if (!f) return; const out = $('#catDonnees');
@@ -459,6 +483,7 @@ $('#catFichier').addEventListener('change', async () => {
 });
 async function renderCompte() {
   $('#catDonnees').textContent = FICHIERS.length ? 'Loaded on this phone: ' + FICHIERS.map(d => `${d.nom || (d.source === 'topps' ? 'Topps checklists' : d.source)}: ${d.produits.length} sets, ${d.cartes.length.toLocaleString('en')} cards (${String(d.charge || '').slice(0, 10)})`).join(' · ') + '. Load a newer file of the same kind to replace it.' : 'Extra checklists can be loaded from a file on this phone (kept on the phone only).';
+  renderJeux($('#jeuxCompte'));
   if (window.Capture) { Capture.renderListe(); $('#versionApp').textContent = 'App version ' + Capture.version; }
   try { const e = await navigator.storage.estimate(); $('#stockage').textContent = `Space used on this phone: ${(e.usage / 1048576).toFixed(0)} MB.`; } catch (e) {}
 }

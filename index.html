@@ -148,6 +148,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
 <section id="catalogue" class="ecran bande onglet" data-onglet="catalogue" hidden>
  <div class="tete"><h1>Catalogue</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
  <p class="small" id="catInfo"></p>
+ <div id="kJeux" hidden><h2>Add game catalogues</h2><div id="kJeuxListe" class="liste"></div></div>
  <input id="kRech" type="search" placeholder="Search: player, set, year, number" aria-label="Search the catalogue">
  <div class="g3"><div><label for="kCat">Category</label><select id="kCat"><option value="">All</option></select></div><div><label for="kFab">Maker</label><select id="kFab"><option value="">All</option></select></div><div><label for="kAn">Year</label><select id="kAn"><option value="">All</option></select></div></div>
  <div class="g3"><div><label for="kRar">Rarity</label><select id="kRar"><option value="">All</option></select></div></div>
@@ -176,7 +177,9 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  <h2>Settings</h2>
  <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="diag" style="width:22px;min-height:22px;margin:0"> Diagnostic mode: also keep all the raw photos of each scan, to improve the grading (heavier)</label>
  <p class="small" id="stockage"></p>
- <h2>Catalogue data</h2>
+ <h2>Game catalogues</h2>
+ <div id="jeuxCompte" class="liste"></div>
+ <h2>Catalogue data from a file</h2>
  <p class="small" id="catDonnees">Extra checklists can be loaded from a file on this phone (kept on the phone only).</p>
  <label for="catFichier">Load a catalogue file (.json)</label><input id="catFichier" type="file" accept=".json,application/json">
  <h2>Transfer scans <span class="pill" id="nbLot">0</span> <span class="small" id="nbNouv"></span></h2>
