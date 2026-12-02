@@ -76,13 +76,36 @@ textarea{min-height:64px}
 #retourne{position:absolute;inset:0;display:grid;place-items:center;background:#000b;z-index:3;text-align:center;padding:20px}
 #retourne svg{width:120px;height:120px}
 @media(prefers-reduced-motion:no-preference){#retourne svg .c{transform-origin:60px 60px;animation:flip 1.6s ease-in-out infinite}@keyframes flip{0%,20%{transform:scaleX(1)}50%{transform:scaleX(.05)}80%,100%{transform:scaleX(1)}}}
+
+/* tabs and library */
+body{padding-bottom:calc(env(safe-area-inset-bottom) + 74px)}
+body:has(#vue:not([hidden])),body:has(#fiche:not([hidden])){padding-bottom:0}
+body:has(#vue:not([hidden])) #tabs,body:has(#fiche:not([hidden])) #tabs{display:none}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);background:#0c0d0fee;backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:6px 6px calc(env(safe-area-inset-bottom) + 6px)}
+#tabs button{border:0;min-height:54px;flex-direction:column;gap:2px;font-size:12px;font-weight:600;color:var(--mute);padding:4px 2px;border-radius:10px}
+#tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#tabs button[aria-current=page]{color:var(--ink)}#tabs button.centre[aria-current=page]{color:var(--red)}
+.tete{display:flex;align-items:center;gap:10px;margin-bottom:8px}.tete h1{flex:1}.tete .reseau{white-space:nowrap}
+.btnCompte{min-height:40px;width:40px;padding:0;border-radius:50%;border-color:var(--line)}
+.retour{min-height:38px;padding:4px 12px;border-color:var(--line)}
+.menu{display:grid;gap:8px;margin-top:10px}.menu button{display:block;text-align:left;border-color:var(--line);padding:10px 14px}.menu b{display:block}.menu span{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.nb{font-size:12px;opacity:.7}
+.carte{display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:center;background:var(--panel);border-radius:12px;padding:8px 10px;border:0;text-align:left;min-height:64px;width:100%;color:var(--ink);font:inherit;cursor:pointer}
+.carte .vign{width:54px;height:76px;border-radius:5px;object-fit:cover;background:#26292e;display:grid;place-items:center;color:var(--mute);font-size:11px}
+.carte b{display:block;font:600 18px/1.1 "Barlow Condensed"}.carte .sous{font-size:13px;color:var(--mute)}
+.carte .note{font:700 26px "Barlow Condensed";text-align:center;min-width:42px}.carte .note small{display:block;font:500 11px Barlow;color:var(--mute)}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;padding:1px 7px;border-radius:99px;margin:3px 4px 0 0;border:1px solid currentColor;text-transform:uppercase}
+.b-cert{color:var(--ok)}.b-noncert{color:var(--mute)}.b-ident{color:var(--wait)}.b-graded{color:#7fb3ff}.b-watch{color:#ff9fb0}
+dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}dl.faits dt{color:var(--mute);font-size:14px}dl.faits dd{margin:0}
+.apprendre p{margin:4px 0 10px;color:#d5d8dd}
 </style>
 </head>
 <body>
 
-<section id="accueil" class="ecran bande">
- <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h1>Card scan</h1><span class="small" id="reseau"></span></div>
- <p>For each side: a flat overview, the 4 corners close up, the 4 edges close up, then a circle with the light on, and 4 views with the phone tilted about 30°. Then flip the card. The app builds a sharp front and back without glare, keeps the close-ups and gives a condition summary. Everything works offline and stays on the phone until you transfer it.</p>
+<section id="accueil" class="ecran bande onglet" data-onglet="scan">
+ <div class="tete"><h1>Scan</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+ <p id="bandeauCertif" class="alerte" hidden></p>
+ <p>Each side: a flat overview, the 4 corners and 4 edges close up, a circle with the light on, and 4 views with the phone tilted. Then flip the card. You get a sharp front and back and a detailed condition report. Works offline.</p>
  <label for="hCat" style="margin-top:0">What are you scanning?</label><select id="hCat"><option value="">Not sure: detect it</option>
    <optgroup label="Sports"><option>American football</option><option>Baseball</option><option>Basketball</option><option>Boxing</option><option>Cycling</option><option>Golf</option><option>Ice hockey</option><option>MMA / UFC</option><option>Racing</option><option>Soccer</option><option>Tennis</option><option>Wrestling</option><option>Other sport</option></optgroup>
    <optgroup label="Trading card games"><option>Digimon</option><option>Disney</option><option>Dragon Ball</option><option>Flesh and Blood</option><option>Magic: The Gathering</option><option>One Piece</option><option>Pokémon</option><option>Weiss Schwarz</option><option>Yu-Gi-Oh!</option><option>Other TCG</option></optgroup>
@@ -90,18 +113,97 @@ textarea{min-height:64px}
   </select>
  <div class="seg" id="choixType" role="group" aria-label="Type"><button type="button" data-type="carte" aria-pressed="true">Raw card</button><button type="button" data-type="boitier" aria-pressed="false">Graded</button></div>
  <div style="margin:14px 0"><button type="button" class="prim" id="btnScan" style="width:100%;min-height:56px;font-size:19px">Scan a card</button></div>
- <p class="small"><a href="#" id="lienFeuille" style="color:var(--ink)">Print the reference sheet (PDF, A4, at 100 %)</a>: scan the card on it to measure its true size (trimmed cards) and correct the colours. Optional.</p>
  <p class="small err" id="errCam"></p>
- <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="diag" style="width:22px;min-height:22px;margin:0"> Diagnostic mode: also keep the raw images (for tuning, heavier)</label>
- <h2>Scanned cards <span class="pill" id="nbLot">0</span> <span class="small" id="nbNouv"></span></h2>
- <div class="liste" id="liste"></div>
- <div class="barre"><button type="button" id="btnExport" disabled>Export new ones</button><button type="button" id="btnExportTout" disabled>Export all again</button></div>
- <p class="small">Scanned cards stay on the phone, even after export. Save the exported file in Files (or OneDrive), then import it in the card library.</p>
+ <h2>Certificate</h2>
+ <p class="small">Check a grading certificate: ours, or the certificate number of a graded slab.</p>
+ <div class="g2"><div><label for="cOrg">Company</label><select id="cOrg"><option value="app">This app</option><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option></select></div><div><label for="cNum">Certificate number</label><input id="cNum" inputmode="text" autocomplete="off"></div></div>
+ <div class="barre"><button type="button" id="btnVerif">Verify</button></div><p class="small" id="verifRes" aria-live="polite"></p>
+ <p class="small" style="margin-top:18px"><a href="#" id="lienFeuille" style="color:var(--ink)">Print the reference sheet (PDF, A4, at 100 %)</a>: scan the card on it to measure its true size (trimmed cards) and correct the colours. Optional.</p>
  <details class="small" style="margin-top:16px"><summary>Shooting tips</summary>
   <p>Best: the card on the printed reference sheet, on the dark area, the 4 black squares in view. Otherwise a plain dark background (cloth), nothing around it, soft light. Take the card out of its sleeve or toploader. 1. Overview: the card fills the white frame, phone flat. 2. Corners: come close (about 10 cm) and set the corner shown in the small sketch in the large bracket. 3. Edges: lay the middle of the edge shown on the white line. 4. Circle: the light turns on, tilt the phone like the frame and follow the arrow all the way round. 5. Low-angle light: tilt the phone much more (about 30°) toward each side shown by the arrow; the light then skims the card and shows creases and dents. "Stop" keeps what is already done.</p>
   <p>Install the app: in Safari, Share → "Add to Home Screen". It then opens even offline.</p>
  </details>
 </section>
+
+<section id="biblio" class="ecran bande onglet" data-onglet="library" hidden>
+ <div class="tete"><h1>Library</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+ <div class="seg" id="bVue" role="group" aria-label="View"><button type="button" data-v="mine" aria-pressed="true">My cards <span class="nb" id="nbMine"></span></button><button type="button" data-v="watch" aria-pressed="false">Watchlist <span class="nb" id="nbWatch"></span></button></div>
+ <div class="barre"><button type="button" class="prim" id="btnAjout">+ Add a card</button></div>
+ <div id="menuAjout" class="menu" hidden>
+  <button type="button" data-a="rapide"><b>Quick add</b><span>Two photos, front and back. No grade: the card is “Not certified”.</span></button>
+  <button type="button" data-a="catalogue"><b>From the catalogue</b><span>Search the card, no photo needed.</span></button>
+  <button type="button" data-a="scan"><b>Certified scan</b><span>The full guided scan, with the condition report and our certification.</span></button>
+ </div>
+ <input id="bRech" type="search" placeholder="Search: player, set, year, number" aria-label="Search the library" style="margin-top:12px">
+ <div class="g2"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="note">Grade</option><option value="nom">Name</option></select></div></div>
+ <div class="seg" id="bStatut" role="group" aria-label="Status" style="margin-top:10px"><button type="button" data-s="" aria-pressed="true">All</button><button type="button" data-s="certified" aria-pressed="false">Certified</button><button type="button" data-s="not_certified" aria-pressed="false">Not certified</button><button type="button" data-s="to_identify" aria-pressed="false">To identify</button></div>
+ <div class="liste" id="bListe"></div>
+</section>
+
+<section id="catalogue" class="ecran bande onglet" data-onglet="catalogue" hidden>
+ <div class="tete"><h1>Catalogue</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+ <p class="small" id="catInfo"></p>
+ <input id="kRech" type="search" placeholder="Search: player, set, year, number" aria-label="Search the catalogue">
+ <div class="g2"><div><label for="kCat">Category</label><select id="kCat"><option value="">All</option></select></div><div><label for="kDec">Decade</label><select id="kDec"><option value="">All</option></select></div></div>
+ <div class="liste" id="kListe"></div>
+ <div class="barre"><button type="button" id="kPlus" hidden>Show more</button></div>
+</section>
+
+<section id="learn" class="ecran bande onglet" data-onglet="learn" hidden>
+ <div class="tete"><h1>Learn</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+ <h2>Grading game</h2>
+ <p>Coming soon: grade real scanned cards yourself (centering, corners, edges, surface), then compare with the certified result. Your answers will also help the app grade better.</p>
+ <h2>How a card is graded</h2>
+ <div class="apprendre">
+  <h3>Centering</h3><p>Compare the border widths left/right and top/bottom. A card is about 55/45 or better on the front for a top grade; the back is judged more loosely.</p>
+  <h3>Corners</h3><p>Look for rounding, white dots where the colour is worn, and soft or dinged tips. Each corner counts: one weak corner limits the grade.</p>
+  <h3>Edges</h3><p>Look for white chipping along coloured borders, rough cuts and dents. Full-colour and dark borders show wear first.</p>
+  <h3>Surface</h3><p>Tilt the card under a light: scratches, print lines, dents, stains and creases appear. A crease is one of the most serious defects.</p>
+  <h3>The final grade</h3><p>Graders start from the weakest area: a card is rarely more than one point above its worst sub-grade.</p>
+ </div>
+</section>
+
+<section id="compte" class="ecran bande onglet" data-onglet="compte" hidden>
+ <div class="tete"><button type="button" class="retour" data-retour>← Back</button></div>
+ <h1>Account</h1>
+ <p>Sign-in and online sync come with the online library. Until then, everything stays on this phone.</p>
+ <h2>Settings</h2>
+ <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="diag" style="width:22px;min-height:22px;margin:0"> Diagnostic mode: also keep all the raw photos of each scan, to improve the grading (heavier)</label>
+ <p class="small" id="stockage"></p>
+ <h2>Transfer scans <span class="pill" id="nbLot">0</span> <span class="small" id="nbNouv"></span></h2>
+ <div class="barre"><button type="button" id="btnExport" disabled>Export new ones</button><button type="button" id="btnExportTout" disabled>Export all again</button></div>
+ <p class="small">Scans stay on the phone after export. Save the exported file in Files (or OneDrive).</p>
+ <details class="small"><summary>All scans on this phone</summary><div class="liste" id="liste"></div></details>
+ <p class="small" id="versionApp" style="margin-top:20px"></p>
+</section>
+
+<section id="copie" class="ecran bande onglet" data-onglet="copie" hidden></section>
+<section id="refFiche" class="ecran bande onglet" data-onglet="ref" hidden></section>
+<section id="ajout" class="ecran bande onglet" data-onglet="ajout" hidden>
+ <div class="tete"><button type="button" class="retour" data-retour>← Back</button></div>
+ <h1>Quick add</h1>
+ <p class="small">Two simple photos are enough to keep the card in your library. For a grade and our certification, use the certified scan instead.</p>
+ <div class="g2"><div><label for="aRecto">Front photo</label><input id="aRecto" type="file" accept="image/*" capture="environment"></div><div><label for="aVerso">Back photo</label><input id="aVerso" type="file" accept="image/*" capture="environment"></div></div>
+ <div class="faces" id="aApercu"></div>
+ <label for="aCat">Category</label><select id="aCat"><option value="">Choose</option><optgroup label="Sports"><option>American football</option><option>Baseball</option><option>Basketball</option><option>Boxing</option><option>Cycling</option><option>Golf</option><option>Ice hockey</option><option>MMA / UFC</option><option>Racing</option><option>Soccer</option><option>Tennis</option><option>Wrestling</option><option>Other sport</option></optgroup>
+   <optgroup label="Trading card games"><option>Digimon</option><option>Disney</option><option>Dragon Ball</option><option>Flesh and Blood</option><option>Magic: The Gathering</option><option>One Piece</option><option>Pokémon</option><option>Weiss Schwarz</option><option>Yu-Gi-Oh!</option><option>Other TCG</option></optgroup>
+   <optgroup label="Non-sport"><option>Marvel / comics</option><option>Movies and TV</option><option>Star Wars</option><option>Other non-sport</option></optgroup></select>
+ <label for="aNom">Player or character</label><input id="aNom" list="dlJoueurs">
+ <div class="g2"><div><label for="aAn">Season / year</label><input id="aAn"></div><div><label for="aNum">Number</label><input id="aNum"></div></div>
+ <label for="aSerie">Set</label><input id="aSerie" list="dlSeries">
+ <label for="aVar">Variant</label><input id="aVar">
+ <div id="aCands"></div>
+ <label for="aPoss">This card is</label><select id="aPoss"><option value="1">In my cards</option><option value="0">Watchlist (not mine)</option></select>
+ <div class="barre" style="margin-top:16px"><button type="button" class="prim" id="aOk">Add to library</button></div>
+ <p class="small err" id="aErr"></p>
+</section>
+
+<nav id="tabs" aria-label="Main">
+ <button type="button" data-tab="library"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="6" height="16" rx="1"/><rect x="11" y="4" width="4" height="16" rx="1"/><path d="M17 5l3 .8-3.2 14.4-3-.8z"/></svg>Library</button>
+ <button type="button" data-tab="catalogue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>Catalogue</button>
+ <button type="button" data-tab="scan" class="centre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8.5" y="7.5" width="7" height="9" rx="1"/></svg>Scan</button>
+ <button type="button" data-tab="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.5V16c3 2 7 2 10 0v-4.5"/></svg>Learn</button>
+</nav>
 
 <section id="vue" hidden>
  <header><h3 id="titre" style="margin:0;text-transform:uppercase">Front</h3><div class="barre" style="margin:0"><button type="button" id="btnLampe" hidden style="min-height:38px;padding:4px 12px">Light</button><button type="button" id="btnFermer" style="min-height:38px;padding:4px 12px">Stop</button></div></header>
@@ -136,7 +238,7 @@ textarea{min-height:64px}
   <label for="fSerie" id="lSerie">Set</label><input id="fSerie" list="dlSeries" placeholder="Panini Prizm">
   <div class="g2"><div><label for="fVariante" id="lVariante">Variant</label><input id="fVariante" placeholder="Base"></div><div id="bTirage"><label for="fTirage">Print run</label><input id="fTirage" placeholder="15/25"></div></div>
   <label for="fStock">Card stock</label><select id="fStock"><option value="">Normal card</option><option value="decoupe">Die-cut (not a rectangle)</option><option value="transparent">Clear (acetate, plastic)</option><option value="metal">Metal</option></select>
-  <div class="g2"><div><label for="fStatut">Status</label><select id="fStatut"><option>Seen at a show</option><option>My collection</option><option>Wanted</option></select></div><div><label for="fPrix">Asking price</label><input id="fPrix" placeholder="120 CHF"></div></div>
+  <div class="g2"><div><label for="fStatut">This card is</label><select id="fStatut"><option>In my cards</option><option>Watchlist (not mine)</option></select></div><div><label for="fPrix">Asking or paid price</label><input id="fPrix" placeholder="120 CHF"></div></div>
   <label for="fLieu">Place, seller</label><input id="fLieu">
   <fieldset style="border:1px solid var(--line);border-radius:10px;margin:14px 0 0;padding:4px 12px 12px"><legend class="small" style="padding:0 6px">Reference card: official grade, if graded or once returned</legend>
    <div class="g2"><div><label for="fOrg">Company</label><select id="fOrg"><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option><option>TAG</option><option>Other</option></select></div><div><label for="fNote">Grade</label><input id="fNote" inputmode="decimal" placeholder="9"></div></div>
@@ -157,6 +259,7 @@ textarea{min-height:64px}
 <script src="lecture.js"></script>
 <script src="zip.js"></script>
 <script src="noter.js"></script>
+<script src="app.js"></script>
 <script src="capture.js"></script>
 </body>
 </html>

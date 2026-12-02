@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v9.6';
+const APP_VERSION = 'v10.0';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -21,11 +21,13 @@ let S = null; // scan in progress
 /* ---------- Local storage (IndexedDB) ---------- */
 const DB = {
   db: null,
-  async ouvrir() { if (this.db) return this.db; this.db = await new Promise((ok, ko) => { const r = indexedDB.open('capture-cartes', 1); r.onupgradeneeded = () => r.result.createObjectStore('cartes', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); return this.db; },
-  async tx(mode, fn) { const db = await this.ouvrir(); return new Promise((ok, ko) => { const t = db.transaction('cartes', mode), r = fn(t.objectStore('cartes')); t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error); }); },
-  put(o) { return this.tx('readwrite', s => s.put(o)); }, tout() { return this.tx('readonly', s => s.getAll()); },
-  suppr(id) { return this.tx('readwrite', s => s.delete(id)); }
+  /* v2 stores: cartes = scans (unchanged), exemplaires = the user's physical cards, suivis = watchlist, prix = market prices (empty until a price source is chosen) */
+  async ouvrir() { if (this.db) return this.db; this.db = await new Promise((ok, ko) => { const r = indexedDB.open('capture-cartes', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('cartes')) d.createObjectStore('cartes', { keyPath: 'id' }); if (!d.objectStoreNames.contains('exemplaires')) d.createObjectStore('exemplaires', { keyPath: 'id' }); if (!d.objectStoreNames.contains('suivis')) d.createObjectStore('suivis', { keyPath: 'id' }); if (!d.objectStoreNames.contains('prix')) d.createObjectStore('prix', { keyPath: 'id' }); }; r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); return this.db; },
+  async tx(mode, fn, magasin = 'cartes') { const db = await this.ouvrir(); return new Promise((ok, ko) => { const t = db.transaction(magasin, mode), r = fn(t.objectStore(magasin)); t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error); }); },
+  put(o, m) { return this.tx('readwrite', s => s.put(o), m); }, tout(m) { return this.tx('readonly', s => s.getAll(), m); },
+  get(id, m) { return this.tx('readonly', s => s.get(id), m); }, suppr(id, m) { return this.tx('readwrite', s => s.delete(id), m); }
 };
+window.DB = DB;
 
 /* ---------- Catalogue (offline) ---------- */
 let CAT = { joueurs: [], series: [] }, joueurParNom = {};
@@ -37,7 +39,7 @@ fetch('catalogue.json').then(r => r.json()).then(c => {
 
 /* ---------- Home and batch ---------- */
 const fmt = v => v == null ? '—' : String(v);
-const reseau = () => { $('#reseau').innerHTML = navigator.onLine ? '<span class="ok">online</span>' : '<span class="wait">offline: everything still works</span>'; };
+const reseau = () => { document.querySelectorAll('.reseau').forEach(e => { e.innerHTML = navigator.onLine ? '' : '<span class="wait">offline</span>'; }); };
 addEventListener('online', reseau); addEventListener('offline', reseau); reseau();
 /* Category chosen on the home screen (remembered): it guides the card reading, the expected size and the form. */
 const PROFILS = {
@@ -130,16 +132,16 @@ function nouvelleFace(i) {
 }
 $('#btnScan').onclick = async () => {
   if (!(await ouvrirCamera())) return;
-  S = { categorie: type === 'carte' ? categorieAccueil() : '', faces: [], debut: Date.now(), idFiche: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, version_app: APP_VERSION, journal: [] } };
+  S = { exemplaire: App.aCertifier || null, categorie: type === 'carte' ? categorieAccueil() : '', faces: [], debut: Date.now(), idFiche: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, version_app: APP_VERSION, journal: [] } };
   nouvelleFace(0);
-  $('#accueil').hidden = true; $('#fiche').hidden = true; $('#vue').hidden = false;
+  document.querySelectorAll('.onglet').forEach(x => x.hidden = true); $('#fiche').hidden = true; $('#vue').hidden = false;
   clearInterval(boucle); boucle = setInterval(analyser, R.periode);
 };
 const journal = m => { if (S && S.diag) { S.diag.journal.push(`${((Date.now() - S.debut) / 1000).toFixed(1)} s · ${m}`); if (S.diag.journal.length > 200) S.diag.journal.shift(); } };
 /* "Stop": keeps everything already captured. */
 $('#btnFermer').onclick = () => {
   const aDeja = S && (S.faces.some(Boolean) || (S.vues && S.vues.centre));
-  if (!aDeja) { fermerCamera(); S = null; $('#vue').hidden = true; $('#accueil').hidden = false; renderListe(); return; }
+  if (!aDeja) { fermerCamera(); S = null; $('#vue').hidden = true; App.onglet('scan'); renderListe(); return; }
   journal('stop requested');
   regleLampe(false);
   if (S.phase !== 'retourner' && S.vues.centre && !S.faces[S.face]) { stockerFace(); sauverBrouillon(); }
@@ -622,7 +624,7 @@ async function assemblerTout() {
   catch (e) {
     console.error(e); journal('assembly: ' + (e.message || e)); await brouillonEnCours;
     try { localStorage.removeItem('assemblage'); } catch (x) {}
-    S = null; $('#vue').hidden = true; $('#fiche').hidden = true; $('#accueil').hidden = false;
+    S = null; $('#vue').hidden = true; $('#fiche').hidden = true; App.onglet('scan');
     $('#errCam').textContent = `Assembly failed (${e.message || e}). The scan is kept with its raw images: export it so it can be analysed.`;
     renderListe();
   }
@@ -767,6 +769,7 @@ async function renoter(sp, source) {
   try { await DB.put(enregistrement({})); } catch (e) { console.error(e); }
 }
 async function lireCarte(canvases) {
+  if (S && S.exemplaire) { try { await App.preremplir(S.exemplaire); } catch (e) { console.error(e); } }
   const S0 = S, info = $('#lectureInfo'), cands = $('#lectureCands');
   info.textContent = 'Reading the card… (name, number, year, set)'; cands.innerHTML = '';
   let r = null;
@@ -800,16 +803,17 @@ $('#form').addEventListener('submit', async ev => {
   ev.preventDefault();
   const v = id => $(id).value.trim();
   const off = [v('#fOrg'), v('#fNote'), v('#fCert') && 'cert ' + v('#fCert')].filter(Boolean).join(' ');
-  const champs = { categorie: v('#fCat'), joueur: v('#fJoueur'), saison: v('#fSaison'), serie: v('#fSerie'), numero: v('#fNumero'), variante: v('#fVariante'), stock: v('#fStock'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
+  const champs = { possede: v('#fStatut') !== 'Watchlist (not mine)', categorie: v('#fCat'), joueur: v('#fJoueur'), saison: v('#fSaison'), serie: v('#fSerie'), numero: v('#fNumero'), variante: v('#fVariante'), stock: v('#fStock'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
     suggestions_gardees: [...document.querySelectorAll('#form .suggere')].map(e => e.id), officiel: v('#fNote') ? off : '', officiel_organisme: v('#fNote') ? v('#fOrg') : '', officiel_note: v('#fNote'), officiel_certificat: v('#fCert') };
-  try { await DB.put(enregistrement(champs)); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
-  S = null; $('#fiche').hidden = true; $('#accueil').hidden = false; renderListe();
+  let rec = null; try { rec = enregistrement(champs); await DB.put(rec); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
+  const ex = S.exemplaire; S = null; $('#fiche').hidden = true; renderListe();
+  if (rec) await App.scanEnregistre(rec, ex); else App.onglet('scan');
 });
 $('#btnJeter').onclick = async () => {
   const b = $('#btnJeter'); if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirm: delete this scan'; return; }
   b.dataset.ok = ''; b.textContent = 'Delete this scan';
   if (S && S.idFiche) { try { await DB.suppr(S.idFiche); } catch (e) {} }
-  S = null; $('#fiche').hidden = true; $('#accueil').hidden = false; renderListe();
+  S = null; $('#fiche').hidden = true; App.aCertifier = null; App.onglet('scan'); renderListe();
 };
 try { if (localStorage.getItem('assemblage')) { localStorage.removeItem('assemblage'); $('#errCam').textContent = 'The last assembly did not finish (phone memory?). The scan is kept with its raw images in the list: export it for analysis.'; } } catch (e) {}
 $('#diag').checked = diagActif();
@@ -817,6 +821,7 @@ $('#fStock').onchange = () => { const v = $('#fStock').value; renoter(v ? [v] : 
 $('#diag').onchange = () => { try { localStorage.setItem('diag', $('#diag').checked ? '1' : '0'); } catch (e) {} };
 addEventListener('pagehide', fermerCamera);
 
+window.Capture = { renderListe, exporter, esc, TYPES, cat: () => CAT, joueurs: () => joueurParNom, version: APP_VERSION, profilDe, PROFILS };
 renderListe();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
