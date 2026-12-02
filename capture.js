@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.4';
+const APP_VERSION = 'v10.5';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -50,8 +50,10 @@ const PROFILS = {
   sport: { nom: ['Player', 'Victor Wembanyama'], an: ['Season / year', '2023-24'], num: ['Card number', '136'], serie: ['Maker and set', 'Panini Prizm'], variante: ['Parallel / insert', 'Silver, Rookie, Autograph'], tirage: true, format: [63.5, 88.9] },
   autre: { nom: ['Character or subject', 'Spider-Man'], an: ['Year', '1990'], num: ['Card number', '12'], serie: ['Maker and set', 'Marvel Universe'], variante: ['Variant', 'Hologram'], tirage: true, format: null }
 };
+/* Card games other than Pokémon, Magic and Yu-Gi-Oh! ('Disney' kept for cards saved before it became 'Disney Lorcana'). */
+const TCG = ['Digimon', 'Disney', 'Disney Lorcana', 'Dragon Ball', 'Flesh and Blood', 'Gundam', 'Naruto (Kayou)', 'One Piece', 'Riftbound', 'Saint Seiya', 'Star Wars: Unlimited', 'Union Arena', 'Weiss Schwarz', 'Other TCG'];
 const profilDe = c => !c ? null : c === 'Pokémon' ? 'pokemon' : c.startsWith('Magic') ? 'magic' : c.startsWith('Yu-Gi-Oh') ? 'yugioh'
-  : ['One Piece', 'Disney', 'Dragon Ball', 'Digimon', 'Flesh and Blood', 'Weiss Schwarz', 'Other TCG'].includes(c) ? 'tcg'
+  : TCG.includes(c) ? 'tcg'
   : ['Marvel / comics', 'Star Wars', 'Movies and TV', 'Other non-sport'].includes(c) ? 'autre' : 'sport';
 function appliquerProfil(c) {
   const P = PROFILS[profilDe(c) || 'sport'];
@@ -821,7 +823,7 @@ $('#fStock').onchange = () => { const v = $('#fStock').value; renoter(v ? [v] : 
 $('#diag').onchange = () => { try { localStorage.setItem('diag', $('#diag').checked ? '1' : '0'); } catch (e) {} };
 addEventListener('pagehide', fermerCamera);
 
-window.Capture = { renderListe, exporter, esc, TYPES, cat: () => CAT, joueurs: () => joueurParNom, version: APP_VERSION, profilDe, PROFILS };
+window.Capture = { renderListe, exporter, esc, TYPES, cat: () => CAT, joueurs: () => joueurParNom, version: APP_VERSION, profilDe, PROFILS, TCG };
 renderListe();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
