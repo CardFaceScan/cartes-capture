@@ -835,7 +835,61 @@
    "pieges": "Faux certificats et hologrammes UDA",
    "sources": [
     "https://allvintagecards.com/a-guide-to-authenticating-michael-jordan-autographs/",
-    "https://airshow23.com/authentication/"
+    "https://airshow23.com/authentication/",
+    "https://allvintagecards.com/a-guide-to-authenticating-michael-jordan-autographs/"
+   ],
+   "periodes": [
+    {
+     "periode": "université (UNC)",
+     "forme": "lisible, « Michael Jordan » se lit en entier"
+    },
+    {
+     "periode": "carrière pro",
+     "forme": "M et J en « 8 » bouclé"
+    },
+    {
+     "periode": "années 2000-2010",
+     "forme": "simplifiée, M et J conservés, boucle basse du 8 moins marquée"
+    }
+   ],
+   "points": [
+    {
+     "zone": "M",
+     "point": "Inclinaison et exécution du M",
+     "vrai": "Inclinaison habituelle, 8 bouclé en fin de M",
+     "faux": "M trop droit ou trop penché, sommets trop hauts, dernier jambage trop court"
+    },
+    {
+     "zone": "bas du M et du J",
+     "point": "Boucle du 8",
+     "vrai": "Boucle arrondie",
+     "faux": "Bas plat, boucle trop large, pointes"
+    },
+    {
+     "zone": "« ichael »",
+     "point": "Lettres I, C, H, L",
+     "vrai": "Peu lisibles, espacées du M",
+     "faux": "H et L collés au M, « doubles sommets » trop hauts"
+    },
+    {
+     "zone": "J",
+     "point": "Continuité du trait",
+     "vrai": "Trait continu",
+     "faux": "Arrêts et reprises, trait inégal (signature dessinée)"
+    },
+    {
+     "zone": "D de Jordan",
+     "point": "Boucle du D",
+     "vrai": "Boucle qui croise souvent le J",
+     "faux": "Trait trop long, mauvaise direction, nouveau trait plat"
+    }
+   ],
+   "certificateurs_a_eviter": [
+    "Global Authentics (GAI)",
+    "Sports Authority / Steve Klimek",
+    "Field Of Dreams",
+    "Authentication Direct",
+    "In Person Authentics"
    ]
   },
   {
