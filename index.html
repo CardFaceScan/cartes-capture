@@ -135,6 +135,7 @@ textarea{min-height:64px}
   <div class="g2"><div><label for="fSaison" id="lSaison">Season / year</label><input id="fSaison" placeholder="2023-24"></div><div><label for="fNumero" id="lNumero">Number</label><input id="fNumero" placeholder="136"></div></div>
   <label for="fSerie" id="lSerie">Set</label><input id="fSerie" list="dlSeries" placeholder="Panini Prizm">
   <div class="g2"><div><label for="fVariante" id="lVariante">Variant</label><input id="fVariante" placeholder="Base"></div><div id="bTirage"><label for="fTirage">Print run</label><input id="fTirage" placeholder="15/25"></div></div>
+  <label for="fStock">Card stock</label><select id="fStock"><option value="">Normal card</option><option value="decoupe">Die-cut (not a rectangle)</option><option value="transparent">Clear (acetate, plastic)</option><option value="metal">Metal</option></select>
   <div class="g2"><div><label for="fStatut">Status</label><select id="fStatut"><option>Seen at a show</option><option>My collection</option><option>Wanted</option></select></div><div><label for="fPrix">Asking price</label><input id="fPrix" placeholder="120 CHF"></div></div>
   <label for="fLieu">Place, seller</label><input id="fLieu">
   <fieldset style="border:1px solid var(--line);border-radius:10px;margin:14px 0 0;padding:4px 12px 12px"><legend class="small" style="padding:0 6px">Reference card: official grade, if graded or once returned</legend>
@@ -155,6 +156,7 @@ textarea{min-height:64px}
 <script src="vendor/tesseract.min.js"></script>
 <script src="lecture.js"></script>
 <script src="zip.js"></script>
+<script src="noter.js"></script>
 <script src="capture.js"></script>
 </body>
 </html>

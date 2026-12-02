@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v9.5';
+const APP_VERSION = 'v9.6';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -652,55 +652,13 @@ async function assemblerTout2() {
   }
   let centrage = null, notes = null, mesures = null; const annotes = {};
   if (type === 'carte') {
-    const cr = Assemblage.centrage(res[0].canvas, TYPES[type].ratio), cv = res[1] ? Assemblage.centrage(res[1].canvas, TYPES[type].ratio) : null;
-    const okR = cr && !cr.incomplet, okV = cv && !cv.incomplet;
-    centrage = { recto: cr, verso: cv, beckett: okR ? Notes.centrageBeckett(cr, okV ? cv : null) : okV ? Notes.centrageBeckett(cv, null) : null };
-    let g = null, erreurNotes = null; try { g = Grading.estimer(res.map((r, i) => ({ canvas: r.canvas, marge: Assemblage.MARGE, surfaceMesure: r.surfaceMesure, coinsZoom: r.coinsZoom, bordsZoom: r.bordsZoom, fondFaible: !!(faces[i].fond && faces[i].fond.faibles.length >= 3) }))); } catch (e) { console.error(e); erreurNotes = String(e && e.message || e); journal('grading error: ' + erreurNotes); }
-    notes = { centrage: centrage.beckett, coins: g?.coins ?? null, bords: g?.bords ?? null, surface: g?.surface ?? null, source: 'automatic estimate, offline', raisons: g?.raisons || null, details: g?.details || null, erreur: erreurNotes, nonMesure: g ? null : 'The card outline could not be told apart from the background on either side.' };
-    // factory print lines: a thin line at the same place in both opposite plain borders (shown as possible, no grade impact yet)
-    const impression = [];
+    const oN = { ratio: TYPES[type].ratio, format: (() => { const pc = S.categorie && PROFILS[profilDe(S.categorie)]; return pc && pc.format ? pc.format : null; })(), formatNom: S.categorie ? `${S.categorie} standard size` : null, journal }, nr = Noter.noter(res, faces, oN); nr.o = oN;
+    centrage = nr.centrage; notes = nr.notes; mesures = nr.mesures; const defauts = nr.defauts;
+    S.analyse = { res, faces, o: nr.o };
     for (const [i, r] of res.entries()) {
-      const rc = g && g.rects.find(x => x.face === i), ce = i ? cv : cr;
-      if (!rc || !ce || ce.incomplet || !ce.px) continue;
-      const k = rc.W / ce.px.w; let L = [];
-      try { L = Mesure.lignesImpression(r.canvas, rc, { l: ce.px.l * k, r: ce.px.r * k, t: ce.px.t * k, b: ce.px.b * k }); } catch (e) { console.error(e); }
-      for (const l of L) impression.push({ face: i, type: 'print', horiz: l.horiz, x: l.x, y: l.y, grave: false, force: l.force, texte: `${i ? 'back' : 'front'}: possible print line (${l.horiz ? 'horizontal' : 'vertical'}), across both borders` });
-    }
-    // size from the reference sheet (front and back measured separately: averaged when both found)
-    const tailles = faces.map(F => F.feuille && F.feuille.ok && F.feuille.largeur ? F.feuille : null).filter(Boolean);
-    let taille = null;
-    if (tailles.length) { const m = k => +(tailles.reduce((t, f) => t + f[k], 0) / tailles.length).toFixed(2); const f0 = tailles[0];
-      const pc = S.categorie && PROFILS[profilDe(S.categorie)], fm = pc && pc.format ? pc.format : f0.format_mm, fnom = pc && pc.format ? `${S.categorie} standard size` : f0.format;
-      const w = m('largeur'), h = m('hauteur'), dw = +(w - fm[0]).toFixed(2), dh = +(h - fm[1]).toFixed(2);
-      const verdict = Math.max(Math.abs(dw), Math.abs(dh)) > 4 ? 'non-standard' : (dw < -0.6 || dh < -0.6) ? (dw < -1.2 || dh < -1.2 ? 'trimmed' : 'maybe-trimmed') : (dw > 0.8 || dh > 0.8) ? 'larger' : 'standard';
-      taille = { largeur: w, hauteur: h, format: fnom, format_mm: fm, ecart_mm: [dw, dh], conicite: Math.max(...tailles.map(f => f.conicite)), verdict, faces: tailles.length }; }
-    const bomb = res.map(r => r.bombement).filter(b => b && b.hauteur_mm != null), pireBomb = bomb.sort((a, b) => b.hauteur_mm - a.hauteur_mm)[0] || null;
-    const etui = faces.some(F => F.etui && F.etui.detecte && !F.etui.ignore), etuiIgnore = faces.some(F => F.etui && F.etui.detecte && F.etui.ignore);
-    if (taille && (etui || etuiIgnore)) taille.verdict = 'unreliable'; // the outline measured may be the sleeve's
-    mesures = { feuille: faces.map(F => F.feuille ? { ...F.feuille, H: undefined } : null), taille, bombement: res.map(r => r.bombement), etui: faces.map(F => F.etui), fond: faces.map(F => F.fond), etui_suspect: etui || etuiIgnore, impression,
-      couleur: faces.map(F => F.feuille && F.feuille.gains ? { gains: F.feuille.gains, lumiere_inegale: F.feuille.lumiereInegale } : null) };
-    // warp: only a strong bow lowers the surface grade (PSA tolerates a slight one)
-    if (notes.surface != null && pireBomb && pireBomb.niveau === 'strong') { notes.surface = Math.min(notes.surface, 7); notes.raisons && notes.raisons.surface.push(`Card not lying flat: bowed by about ${pireBomb.hauteur_mm.toFixed(1)} mm.`); }
-    else if (pireBomb && pireBomb.niveau === 'slight' && notes.raisons) notes.raisons.surface.push(`Slight bow (about ${pireBomb.hauteur_mm.toFixed(1)} mm): usually tolerated.`);
-    if (impression.length && notes.raisons) notes.raisons.surface.push(`Possible factory print line${impression.length > 1 ? 's' : ''} (${impression.map(d => d.texte.split(':')[0]).join(', ')}): check by eye.`);
-    // grades: BGS style, PSA style, our own scale with qualifiers
-    notes.globale = Notes.globale(notes); notes.provisoire = notes.globale == null ? Notes.globalePartielle(notes) : null;
-    notes.bgs = notes.globale ?? notes.provisoire?.note ?? null;
-    notes.psa = Notes.psa(notes, okR ? cr : null, okV ? cv : null);
-    const qualifs = [];
-    if (notes.psa && notes.psa.qualif === 'OC') qualifs.push('OC');
-    if (impression.some(d => d.force >= 9)) qualifs.push('PD?');
-    if (taille && (taille.verdict === 'trimmed' || taille.verdict === 'maybe-trimmed')) qualifs.push('SIZE');
-    notes.notre = Notes.notre(notes, qualifs);
-    notes.confiance = confiances(res, faces, centrage, g, etui);
-    notes.finale = notes.notre ? notes.notre.note : notes.bgs;
-    // defects circled on each side
-    const defauts = [...(g?.defauts || []), ...impression];
-    for (const [i, r] of res.entries()) {
-      const d = defauts.filter(x => x.face === i); d.forEach((x, j) => { x.numero = j + 1; });
+      const d = defauts.filter(x => x.face === i);
       try { annotes[faces[i].nom] = await versBlob(Mesure.annoter(r.canvas, d), 0.88); } catch (e) { console.error(e); }
     }
-    notes.defauts = defauts.map(d => ({ face: faces[d.face] ? faces[d.face].nom : d.face, numero: d.numero, type: d.type, texte: d.texte, grave: !!d.grave, x: +(d.x ?? 0).toFixed(3), y: +(d.y ?? 0).toFixed(3) }));
   }
   const capture = res.map((r, i) => ({ face: faces[i].nom, vues: r.vues, recalees: r.recalees, qualites: r.qualites, segments: faces[i].ticks, reflets_corriges: Math.round(r.corrige * 1000) / 10, taille: `${r.W}x${r.H}`, lampe: !!r.surface,
     surface: r.surfaceMesure || null, coins: r.coinsZoom.map(z => z ? { echelle: z.sigma, correlation: z.correlation } : null), bords: r.bordsZoom.map(z => z ? { ok: z.ok, entailles: z.entailles, usure: z.usure } : null),
@@ -726,26 +684,6 @@ function enregistrement(champs) {
 }
 
 /* Confidence of each sub-grade, from what could actually be measured, and the step to redo when it is low. */
-function confiances(res, faces, centrage, g, etui) {
-  const nf = faces.length, nz = g ? g.details.grosPlans.flat().filter(Boolean).length : 0, nb = g ? g.details.grosPlansBords.flat().filter(Boolean).length : 0;
-  const niv = (x, hi, mid) => x >= hi ? 'high' : x >= mid ? 'medium' : 'low';
-  const ok = x => x && !x.incomplet;
-  const c = {
-    centrage: centrage?.beckett == null ? 'low' : ok(centrage.recto) && ok(centrage.verso) ? (centrage.recto.bordureFine ? 'medium' : 'high') : 'medium',
-    coins: niv(nz / (4 * nf), 0.85, 0.5),
-    bords: niv(nb / (4 * nf), 0.75, 0.4),
-    // creases and dents are not yet measured reliably: never more than medium
-    surface: (() => { const lampe = res.filter(r => r.surface).length, ras = faces.reduce((t, F) => t + (F.rasants || []).filter(Boolean).length, 0); return lampe === nf && ras >= 3 * nf ? 'medium' : lampe ? 'medium' : 'low'; })()
-  };
-  if (etui) { c.coins = c.bords = c.surface = 'low'; }
-  const refaire = [];
-  if (etui) refaire.push('Take the card out of its sleeve or toploader and scan it again.');
-  if (c.centrage === 'low') refaire.push('Centering: hold the phone flat, straight above the card, the whole card in the frame, without glare on the borders.');
-  if (c.coins === 'low') refaire.push('Corners: about 10 cm away, wait until the corner turns green and the image is sharp, for each of the 8 corners.');
-  if (c.bords === 'low') refaire.push('Edges: lay the middle of each edge on the white line, close up, and hold until it turns green.');
-  if (c.surface === 'low') refaire.push('Surface: do the full circle and the 4 low-angle views, with the light on.');
-  return { ...c, refaire };
-}
 
 /* ---------- Summary screen ---------- */
 const LIB = n => n == null ? '' : n >= 10 ? 'Pristine' : n >= 9.5 ? 'Gem Mint' : n >= 9 ? 'Mint' : n >= 8 ? 'NM-MT' : n >= 7 ? 'Near Mint' : n >= 6 ? 'EX-MT' : n >= 5 ? 'Excellent' : n >= 3 ? 'Very Good' : 'Good or lower';
@@ -769,11 +707,13 @@ function afficherFiche() {
     const T = M.taille, tailleTxt = !T ? '' : T.verdict === 'standard' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm: matches the ${esc(T.format)}.`
       : T.verdict === 'non-standard' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm: not a common standard size (vintage or oddball card?).`
       : T.verdict === 'larger' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm: a little larger than the ${esc(T.format)} (${T.format_mm.join(' × ')} mm). Check that the sheet was printed at 100 %.`
+      : T.verdict === 'special' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm (${esc(N.speciale || 'special card')}: not compared with a standard size).`
       : T.verdict === 'unreliable' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm, not reliable: the outline measured may be the sleeve's.`
       : `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm: smaller than the ${esc(T.format)} (${T.format_mm.join(' × ')} mm) by ${[T.ecart_mm[0] < -0.3 ? `${Math.abs(T.ecart_mm[0]).toFixed(1)} mm in width` : null, T.ecart_mm[1] < -0.3 ? `${Math.abs(T.ecart_mm[1]).toFixed(1)} mm in height` : null].filter(Boolean).join(' and ')}: ${T.verdict === 'trimmed' ? 'the card may have been trimmed' : 'possibly trimmed, or a print tolerance'}. Check that the sheet was printed at 100 %.`;
     const alertes = [];
     if (M.etui_suspect) alertes.push('A sleeve or toploader edge was seen around the card: corners, edges and surface are less reliable.');
-    if (T && T.verdict !== 'standard') alertes.push(tailleTxt);
+    if (N.speciale) alertes.push(`Special card: ${N.speciale}. Some measures are not graded automatically (marked “Not graded”): check them by eye. The grade is partial.`);
+    if (T && T.verdict !== 'standard' && T.verdict !== 'special') alertes.push(tailleTxt);
     if (N.nonMesure) alertes.push(`Corners, edges and surface could not be graded: ${N.nonMesure} Scan again on the reference sheet or a plain background of a clearly different colour from the card border.`);
     if (M.fond && M.fond.some(f => f && f.faibles.length >= 3)) alertes.push('The background was close to the card border colour on part of the outline: measures there are left out.');
     if (C.refaire && C.refaire.length) alertes.push('For a more reliable result, scan again paying attention to: ' + C.refaire.join(' '));
@@ -782,11 +722,11 @@ function afficherFiche() {
       <p class="equiv">PSA style ≈ <b>${ps ? ps.note + (ps.qualif ? ' ' + ps.qualif : '') : '—'}</b> · BGS style ≈ <b>${N.bgs != null ? fmt(N.bgs) : '—'}</b></p>
       ${no && no.qualifs.length ? `<ul class="small">${no.qualifs.map(q => `<li>${esc(QUALIFS[q] || q)}</li>`).join('')}</ul>` : ''}
       ${alertes.length ? `<div class="alerte">${alertes.map(a => `<p>${esc(a)}</p>`).join('')}</div>` : ''}
-      ${ligne('Centering', N.centrage, `<li>Front: ${esc(t(c.recto))}</li><li>Back: ${esc(t(c.verso))}</li>`, 'centrage')}
+      ${ligne('Centering', N.centrage, li(rs.centrage) + `<li>Front: ${esc(t(c.recto))}</li><li>Back: ${esc(t(c.verso))}</li>`, 'centrage')}
       ${ligne('Corners', N.coins, li(rs.coins), 'coins')}
       ${ligne('Edges', N.bords, li(rs.bords), 'bords')}
       ${ligne('Surface', N.surface, li(rs.surface) + '<li>Surface reading is in beta. Creases and dents are not yet detected reliably: if the card has one, its real grade is much lower.</li>', 'surface')}
-      ${T && T.verdict === 'standard' ? `<p class="small">${esc(tailleTxt)}</p>` : !T ? '<p class="small">Tip: print the reference sheet (home screen) and scan the card on it to measure its true size (trimmed cards) and correct the colours.</p>' : ''}
+      ${T && (T.verdict === 'standard' || T.verdict === 'special') ? `<p class="small">${esc(tailleTxt)}</p>` : !T ? '<p class="small">Tip: print the reference sheet (home screen) and scan the card on it to measure its true size (trimmed cards) and correct the colours.</p>' : ''}
       <p class="small" id="repetition"></p>
       <p class="small avert">Indicative estimate made on your phone from photos, on our own scale aligned with PSA and BGS. It is not an official grade: only a grading company (PSA, BGS, SGC, CGC…) can grade a card after inspecting it in hand. Photos can hide defects (glare, sleeve, focus) or show false ones.</p>`;
     const f = no ? no.note : (N.globale ?? N.provisoire?.note ?? null); N.finale = f;
@@ -811,6 +751,21 @@ async function repetition(R2) {
 }
 
 /* ---------- Reading the card: suggestions to check ---------- */
+/* Re-grade with a special card stock (die-cut, clear, metal): from the card list or chosen by hand. The form is kept as filled in. */
+async function renoter(sp, source) {
+  if (!S || !S.analyse || !S.resultat) return;
+  const A = S.analyse, cle = JSON.stringify(sp || []);
+  if (S.resultat.speciale_cle === cle) return;
+  const nr = Noter.noter(A.res, A.faces, { ...A.o, speciale: sp || [] });
+  Object.assign(S.resultat, { notes: nr.notes, mesures: nr.mesures, centrage: nr.centrage, speciale_cle: cle, speciale_source: sp && sp.length ? source : null });
+  for (const [i, r] of A.res.entries()) { try { S.resultat.annotes[A.faces[i].nom] = await versBlob(Mesure.annoter(r.canvas, nr.defauts.filter(x => x.face === i)), 0.88); } catch (e) { console.error(e); } }
+  const champs = [...document.querySelectorAll('#form input, #form select, #form textarea')].map(e => [e, e.value, e.classList.contains('suggere')]);
+  const info = [$('#lectureInfo').textContent, $('#lectureCands').innerHTML];
+  afficherFiche();
+  for (const [e, v, sg] of champs) { e.value = v; if (sg) e.classList.add('suggere'); }
+  appliquerProfil($('#fCat').value); $('#lectureInfo').textContent = info[0]; $('#lectureCands').innerHTML = info[1];
+  try { await DB.put(enregistrement({})); } catch (e) { console.error(e); }
+}
 async function lireCarte(canvases) {
   const S0 = S, info = $('#lectureInfo'), cands = $('#lectureCands');
   info.textContent = 'Reading the card… (name, number, year, set)'; cands.innerHTML = '';
@@ -818,6 +773,7 @@ async function lireCarte(canvases) {
   try { r = await Lecture.lire(canvases, Assemblage.MARGE, CAT, { categorie: S0.categorie || null }); } catch (e) { console.error(e); info.textContent = 'Could not read the card automatically: please fill in.'; return; }
   if (S !== S0 || !S || !S.resultat) return; // the user already left this card
   S.resultat.lecture = r;
+  if (r.carteId) { const carte = (CAT.cartes || []).find(x => x.id === r.carteId), sp = Noter.speciale(carte); if (sp && !$('#fStock').value) { $('#fStock').value = sp[0]; await renoter(sp, 'card list: ' + r.carteId); } }
   const mettre = (id, v) => { const el = $(id); if (v == null || v === '' || el.value.trim()) return false; if (el.tagName === 'SELECT') { const o = [...el.options].find(o => o.value === v || o.text === v); if (!o) return false; el.value = o.value; } else el.value = v; el.classList.add('suggere'); el.addEventListener('input', () => el.classList.remove('suggere'), { once: true }); return true; };
   let n = 0;
   if (r.categorie && !S0.categorie) { $('#fCat').value = r.categorie; $('#fCat').classList.add('suggere'); appliquerProfil(r.categorie); n++; }
@@ -844,7 +800,7 @@ $('#form').addEventListener('submit', async ev => {
   ev.preventDefault();
   const v = id => $(id).value.trim();
   const off = [v('#fOrg'), v('#fNote'), v('#fCert') && 'cert ' + v('#fCert')].filter(Boolean).join(' ');
-  const champs = { categorie: v('#fCat'), joueur: v('#fJoueur'), saison: v('#fSaison'), serie: v('#fSerie'), numero: v('#fNumero'), variante: v('#fVariante'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
+  const champs = { categorie: v('#fCat'), joueur: v('#fJoueur'), saison: v('#fSaison'), serie: v('#fSerie'), numero: v('#fNumero'), variante: v('#fVariante'), stock: v('#fStock'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
     suggestions_gardees: [...document.querySelectorAll('#form .suggere')].map(e => e.id), officiel: v('#fNote') ? off : '', officiel_organisme: v('#fNote') ? v('#fOrg') : '', officiel_note: v('#fNote'), officiel_certificat: v('#fCert') };
   try { await DB.put(enregistrement(champs)); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
   S = null; $('#fiche').hidden = true; $('#accueil').hidden = false; renderListe();
@@ -857,6 +813,7 @@ $('#btnJeter').onclick = async () => {
 };
 try { if (localStorage.getItem('assemblage')) { localStorage.removeItem('assemblage'); $('#errCam').textContent = 'The last assembly did not finish (phone memory?). The scan is kept with its raw images in the list: export it for analysis.'; } } catch (e) {}
 $('#diag').checked = diagActif();
+$('#fStock').onchange = () => { const v = $('#fStock').value; renoter(v ? [v] : [], 'chosen by hand'); };
 $('#diag').onchange = () => { try { localStorage.setItem('diag', $('#diag').checked ? '1' : '0'); } catch (e) {} };
 addEventListener('pagehide', fermerCamera);
 

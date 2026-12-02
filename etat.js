@@ -32,9 +32,10 @@
   /* Meilleure droite (v = a*t + b) parmi des points candidats, avec le nombre de lignes de balayage soutenues. */
   function ransac(pts, nT) {
     if (pts.length < 12) return null;
-    let best = null, bn = 0;
-    for (let it = 0; it < 700; it++) {
-      const i = Math.floor(Math.random() * pts.length), j = Math.floor(Math.random() * pts.length);
+    let best = null, bn = 0, graine = ((typeof window !== 'undefined' && window.__graineRansac) || 12345) + pts.length; // fixed seed: the same photo always gives the same lines
+    const hasard = () => { graine = (graine * 1103515245 + 12345) >>> 0; return (graine >>> 8) / 16777216; };
+    for (let it = 0; it < 1500; it++) {
+      const i = Math.floor(hasard() * pts.length), j = Math.floor(hasard() * pts.length);
       if (Math.abs(pts[i][0] - pts[j][0]) < 15) continue;
       const a = (pts[j][1] - pts[i][1]) / (pts[j][0] - pts[i][0]); if (Math.abs(a) > 0.25) continue;
       const b = pts[i][1] - a * pts[i][0];
