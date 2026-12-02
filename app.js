@@ -159,7 +159,7 @@ async function migrer() {
 async function creerDepuisScan(s, exId, possede) {
   const ch = s.champs || {};
   let x = exId ? await DB.get(exId, 'exemplaires') : null;
-  const ref = (s.lecture && s.lecture.carteId) || trouverRef(ch);
+  const ref = (s.lecture && s.lecture.carteId) || await trouverRefAuto(ch);
   const champs = { categorie: ch.categorie || '', joueur: ch.joueur || '', saison: ch.saison || '', serie: ch.serie || '', numero: ch.numero || '', variante: ch.variante || '', tirage: ch.tirage || '', notes: ch.notes || '' };
   if (!x) x = { id: uid('x'), cree: s.cree || new Date().toISOString(), origine: 'scan', possede, carte_ref: null, champs: {}, scans: [], photos: [], mini: [], officiel: null, prix_paye: '', lieu: '', valeur: null };
   else for (const k of Object.keys(champs)) if (!champs[k]) champs[k] = x.champs[k] || ''; // certifying: keep what the card already had
@@ -186,6 +186,8 @@ let bVue = 'mine', bStatut = '';
 async function renderBiblio() {
   libererUrls();
   const { ex, su, sc } = await charger();
+  const manque = [...new Set([...ex.map(x => x.carte_ref), ...su.map(w => w.cible_id)].map(sourceDeRef).filter(s => s && !FICHIERS.some(d => d.source === s)))];
+  if (manque.length) { Promise.all(manque.map(assurerCatalogue)).then(r => { if (r.some(Boolean) && !$('#biblio').hidden) renderBiblio(); }); }
   const watched = new Set(su.filter(w => w.cible_type === 'exemplaire').map(w => w.cible_id));
   const mine = ex.filter(x => x.possede);
   $('#nbMine').textContent = mine.length ? `(${mine.length})` : ''; $('#nbWatch').textContent = su.length ? `(${su.length})` : '';
@@ -295,7 +297,7 @@ async function ouvrirEx(id) {
     e.preventDefault(); const g = id => $(id).value.trim();
     Object.assign(x.champs, { categorie: g('#xCat'), joueur: g('#xNom'), saison: g('#xAn'), numero: g('#xNum'), serie: g('#xSerie'), variante: g('#xVar'), notes: g('#xNotes') });
     x.prix_paye = g('#xPrix'); x.possede = $('#xPoss').value === '1'; x.modifie = new Date().toISOString();
-    if (!x.carte_ref) { const ref = trouverRef(x.champs); if (ref) { x.carte_ref = ref; x.ident = 'identified'; } }
+    if (!x.carte_ref) { const ref = await trouverRefAuto(x.champs); if (ref) { x.carte_ref = ref; x.ident = 'identified'; } }
     await DB.put(x, 'exemplaires'); if (!x.possede) await suivre('exemplaire', x.id, true);
     retour();
   };
@@ -311,7 +313,7 @@ function renderCatalogue() {
   const remplir = (sel, vals, lib = v => v) => { const v0 = $(sel).value; $(sel).innerHTML = '<option value="">All</option>' + vals.map(v => `<option value="${esc(v)}">${esc(lib(v))}</option>`).join(''); $(sel).value = vals.map(String).includes(v0) ? v0 : ''; };
   const prods = FICHIERS.flatMap(F => F.produits);
   if ($('#kCat').dataset.cle !== String(indexe)) {
-    remplir('#kCat', [...new Set([...catIndex.map(x => x.cat), ...prods.map(p => p.categorie)])].filter(Boolean).sort());
+    remplir('#kCat', [...new Set([...catIndex.map(x => x.cat), ...prods.map(p => p.categorie), ...(LISTE_CAT || []).map(c => c.categorie)])].filter(Boolean).sort());
     remplir('#kFab', [...new Set([...catIndex.map(x => x.fab), ...prods.map(p => p.fabricant)].filter(Boolean))].sort());
     const nivs = new Set(FICHIERS.flatMap(F => [...(F.raretes || []).map(r => r.niveau), ...F.produits.flatMap(p => p.sections.map(sc => sc.rarete))]));
     remplir('#kRar', ['Common', 'Uncommon', 'Rare', 'Very rare', 'Ultra rare', 'Hit'].filter(n => nivs.has(n)));
@@ -320,7 +322,12 @@ function renderCatalogue() {
   }
   const nSeries = new Set(catIndex.map(x => x.c.serie_id)).size + prods.length;
   $('#catInfo').textContent = `${(catIndex.length + nbFichiers()).toLocaleString('en')} cards, ${nSeries.toLocaleString('en')} sets so far. The catalogue grows with the cards you scan.`;
-  if (!FICHIERS.some(d => d.source !== 'topps')) { $('#kJeux').hidden = false; if (!$('#kJeux').dataset.fait) { $('#kJeux').dataset.fait = 1; renderJeux($('#kJeuxListe')); } } else $('#kJeux').hidden = true;
+  if (!LISTE_CAT) { listeCatalogues().then(() => { $('#kCat').dataset.cle = ''; renderCatalogue(); }); }
+  const catVoulue = $('#kCat').value;
+  if (SOURCE_CAT[catVoulue] && !FICHIERS.some(d => d.source === SOURCE_CAT[catVoulue])) {
+    $('#kListe').innerHTML = `<p class="small">Getting the ${esc(catVoulue)} catalogue…</p>`; $('#kPlus').hidden = true;
+    assurerCategorie(catVoulue).then(ok => { if (ok) renderCatalogue(); else $('#kListe').innerHTML = '<p class="small">This catalogue comes when the phone is online.</p>'; }); return;
+  }
   const q = $('#kRech').value, cat = $('#kCat').value, fab = $('#kFab').value, an = +$('#kAn').value || 0, rar = $('#kRar').value;
   const okP = (c, f, a) => (!cat || c === cat) && (!fab || f === fab) && (!an || a === an);
   let L;
@@ -337,6 +344,10 @@ function renderCatalogue() {
     groupes.sort((a, b) => b.an - a.an || a.lib.localeCompare(b.lib));
     L = [];
     for (const g of groupes) { if (L.length > kMax) break; L.push(...g.liste(kMax + 1 - L.length)); }
+  }
+  if (!L.length && q.trim() && (LISTE_CAT || []).some(c => !FICHIERS.some(d => d.source === c.source))) {
+    $('#kListe').innerHTML = '<p class="small">Looking in the other game catalogues…</p>';
+    assurerTous().then(n => { if (n) renderCatalogue(); else $('#kListe').innerHTML = '<p class="small">No card found.</p>'; }); return;
   }
   $('#kListe').innerHTML = L.length ? L.slice(0, kMax).map(o => ligneRef(o.c, false)).join('') : '<p class="small">No card found. Tell us about it: add it to your library with a quick add, it will be identified and added to the catalogue.</p>';
   $('#kPlus').hidden = L.length <= kMax;
@@ -419,7 +430,7 @@ $('#aOk').onclick = async () => {
   if (!photosAjout[0]) { $('#aErr').textContent = 'Take at least the front photo.'; return; }
   const g = s => $(s).value.trim(), r = ajoutRef && getRef(ajoutRef), s = r ? serieParId[r.serie_id] || {} : {};
   const champs = { categorie: g('#aCat') || (r ? s.categorie || 'Basketball' : ''), joueur: g('#aNom') || (r ? (r.joueurs || [])[0] : ''), saison: g('#aAn') || s.saison || '', serie: g('#aSerie') || s.nom || '', numero: g('#aNum') || (r ? r.numero : ''), variante: g('#aVar'), tirage: '', notes: '' };
-  const ref = ajoutRef || trouverRef(champs);
+  const ref = ajoutRef || await trouverRefAuto(champs);
   const minis = []; for (const b of photosAjout) minis.push(b ? await reduire(b, 300) : null);
   const x = { id: uid('x'), cree: new Date().toISOString(), modifie: new Date().toISOString(), origine: 'rapide', possede: $('#aPoss').value === '1', carte_ref: ref, ident: ref ? 'identified' : 'to_identify',
     champs, scans: [], photos: photosAjout.filter(Boolean), mini: minis.filter(Boolean), officiel: null, prix_paye: '', lieu: '', valeur: null };
@@ -450,10 +461,33 @@ $('#btnVerif').onclick = async () => {
 /* ---------- Game catalogues to download (open data, see catalogues/LICENCES.md) ---------- */
 let LISTE_CAT = null;
 async function listeCatalogues() { if (!LISTE_CAT) { try { LISTE_CAT = (await (await fetch('catalogues/index.json', { cache: 'no-cache' })).json()).catalogues; } catch (e) { LISTE_CAT = []; } } return LISTE_CAT; }
+/* Game catalogues are fetched by themselves the first time they are needed (until the server database exists). */
+const SOURCE_CAT = { 'Pokémon': 'pokemon', 'Magic: The Gathering': 'magic', 'Yu-Gi-Oh!': 'yugioh', 'Disney Lorcana': 'lorcana', 'Disney': 'lorcana' };
+const enCoursCat = {};
+async function assurerCatalogue(source) {
+  if (!source || FICHIERS.some(d => d.source === source)) return false;
+  if (libere) { await rechargerSiLibere(); if (FICHIERS.some(d => d.source === source)) return false; }
+  if (!enCoursCat[source]) enCoursCat[source] = (async () => {
+    const c = (await listeCatalogues()).find(x => x.source === source); if (!c) return false;
+    try {
+      const t = await (await fetch('catalogues/' + c.fichier, { cache: 'no-cache' })).text(), d = JSON.parse(t);
+      if (!d.produits || !d.cartes) return false;
+      await DB.put({ id: 'catalogue-' + source, json: t, charge: new Date().toISOString(), nom: c.nom }, 'donnees');
+      await chargerTopps(); indexer(); return true;
+    } catch (e) { return false; } // offline: tried again next time
+    finally { delete enCoursCat[source]; }
+  })();
+  return enCoursCat[source];
+}
+const assurerCategorie = cat => assurerCatalogue(SOURCE_CAT[cat]);
+async function assurerTous() { let n = false; for (const c of await listeCatalogues()) n = (await assurerCatalogue(c.source)) || n; return n; }
+/* Card ids start with the set id: "pokemon-…", "magic-…" → the catalogue a saved card needs. */
+const sourceDeRef = id => { const m = /^(pokemon|magic|yugioh|lorcana)-/.exec(String(id || '')); return m ? m[1] : null; };
+async function trouverRefAuto(ch) { await assurerCategorie((ch || {}).categorie); return trouverRef(ch); }
 async function renderJeux(el) {
   const L = await listeCatalogues(), charges = new Map(FICHIERS.map(d => [d.source, d]));
   if (!L.length) { el.innerHTML = '<p class="small">The game catalogues can be downloaded when the phone is online.</p>'; return; }
-  el.innerHTML = '<p class="small">Choose the games you collect: each catalogue is downloaded once and then works offline. Load only what you need, it saves memory.</p>' + L.map(c => {
+  el.innerHTML = '<p class="small">Each game catalogue comes by itself the first time you need it (a scan, a search, a filter), then works offline. Remove the games you do not collect to save memory.</p>' + L.map(c => {
     const d = charges.get(c.source), aJour = d && d.genere >= c.date;
     return `<div class="item"><span></span><div><b>${esc(c.nom)}</b><span class="small">${c.cartes.toLocaleString('en')} cards, ${c.series.toLocaleString('en')} sets · ${c.mo} MB · source ${esc(c.origine)}${d ? ` · <span class="ok">on this phone</span>` : ''}</span></div>
       <span>${!d || !aJour ? `<button type="button" data-tele="${esc(c.source)}" style="min-height:38px;padding:4px 10px">${d ? 'Update' : 'Download'}</button>` : ''}${d ? ` <button type="button" data-retire="${esc(c.source)}" style="min-height:38px;padding:4px 10px">Remove</button>` : ''}</span></div>`;
@@ -503,7 +537,7 @@ window.App = {
     for (const [id, k] of Object.entries(m)) if (x.champs[k] && !$(id).value) $(id).value = x.champs[k];
     $('#fStatut').value = x.possede ? 'In my cards' : 'Watchlist (not mine)';
   },
-  trouverRef, indexer, liberer
+  trouverRef, indexer, liberer, assurerCategorie
 };
 document.addEventListener('DOMContentLoaded', async () => {
   const debut = () => { let t = 'scan'; try { t = localStorage.getItem('onglet') || 'scan'; } catch (e) {} onglet(['library', 'catalogue', 'scan', 'learn'].includes(t) ? t : 'scan'); };
