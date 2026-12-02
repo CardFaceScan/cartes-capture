@@ -7,7 +7,8 @@
 (() => {
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9#/ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+/* Search key: lower case, accents and other marks removed, any script kept (Japanese, Korean, Chinese, Thai…). */
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}#/ ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const urls = []; const url = b => { if (!b) return ''; const u = URL.createObjectURL(b); urls.push(u); return u; };
 const libererUrls = () => urls.splice(0).forEach(u => URL.revokeObjectURL(u));
@@ -32,13 +33,14 @@ function indexer() {
   catIndex = C.cartes.map(c => { const s = serieParId[c.serie_id] || {}; return { c, s, cat: c.categorie || s.categorie || 'Basketball', fab: s.fabricant || '', an: parseInt(s.saison, 10) || null, txt: norm([s.libelle, s.nom, s.fabricant, c.id.replace(/-+/g, ' '), c.numero && '#' + c.numero, c.numero, ...(c.joueurs || [])].join(' ')) }; });
   for (const F of FICHIERS) {
     const P = F.produits.map(p => { const se = { id: p.id, nom: p.nom, libelle: p.nom, saison: p.saison, fabricant: p.fabricant, categorie: p.categorie, produit: p }; serieParId[p.id] = se; return se; });
-    const R = F.raretes || [];
-    for (const [pi, si, n, nom, eq, rc, ri] of F.cartes) {
+    const R = F.raretes || [], NO = F.noms || [], VA = F.variantes || [];
+    for (const [pi, si, n, nom, eq, rc, ri, vm, ni] of F.cartes) {
       const se = P[pi], sec = se.produit.sections[si], ra = ri != null ? R[ri] : null;
       /* Rarity: official name when the file has one per card (Pokémon), else the section tier (Topps). niveau = common scale for the filter. */
       const rarete = ra ? ra.nom || null : sec.rarete || null, niveau = ra ? ra.niveau || null : sec.rarete || null;
-      const c = { id: `${se.id}:${si}:${n}`, serie_id: se.id, numero: n, joueurs: [nom], equipe: eq, rc: !!rc, section: sec.nom, sectionIdx: si, src: F.source, rarete, niveau };
-      catIndex.push({ c, s: se, cat: se.categorie, fab: se.fabricant, an: se.produit.annee, niv: niveau, txt: norm([se.nom, sec.nom, n, '#' + n, nom, eq, rc ? 'rookie rc' : '', rarete].join(' ')) });
+      const noms = ni != null ? NO[ni] : null, variantes = vm ? VA.filter((v, i) => vm & (1 << i)) : null;
+      const c = { id: `${se.id}:${si}:${n}`, serie_id: se.id, numero: n, joueurs: [nom], equipe: eq, rc: !!rc, section: sec.nom, sectionIdx: si, src: F.source, rarete, niveau, noms, variantes };
+      catIndex.push({ c, s: se, cat: se.categorie, fab: se.fabricant, an: se.produit.annee, niv: niveau, txt: norm([se.nom, ...Object.values(se.produit.noms || {}), se.produit.code, sec.nom, n, '#' + n, nom, ...Object.values(noms || {}), eq, rc ? 'rookie rc' : '', rarete].join(' ')) });
     }
   }
   refParId = Object.fromEntries(catIndex.map(x => [x.c.id, x]));
@@ -53,12 +55,18 @@ function chercherCatalogue(q, n = 30) {
   const t = norm(q).split(' ').filter(Boolean); if (!t.length) return [];
   return catIndex.filter(x => t.every(m => x.txt.includes(m))).slice(0, n);
 }
-/* Match a card from its fields (after a scan or a quick add). One clear match only. */
+/* Match a card from its fields (after a scan or a quick add). One clear match only.
+   Number "098/182" → number 98 + set size 182 (used to pick the set). Names are compared in every language the catalogue knows (c.noms). */
+const numCle = v => { const m = String(v || '').trim().replace(/^#/, '').split('/'); const n = norm(m[0]).replace(/\s/g, ''); return { n: /^\d+$/.test(n) ? String(+n) : n, total: m[1] ? norm(m[1]).replace(/^[a-z]+/, '').replace(/^0+/, '') : '' }; };
 function trouverRef(ch) {
   if (!ch) return null;
-  const j = norm(ch.joueur), num = norm(ch.numero).replace('#', ''), an = (String(ch.saison || '').match(/\d{4}/) || [])[0];
+  const j = norm(ch.joueur).replace(/\s/g, ''), { n: num, total } = numCle(ch.numero), an = (String(ch.saison || '').match(/\d{4}/) || [])[0];
   if (!j || !num) return null;
-  const L = catIndex.filter(x => (x.c.joueurs || []).some(p => norm(p) === j) && norm(x.c.numero) === num && (!an || String(x.s.saison || '').startsWith(an)));
+  const nomOk = c => [...(c.joueurs || []), ...Object.values(c.noms || {})].some(p => norm(p).replace(/\s/g, '') === j);
+  let L = catIndex.filter(x => numCle(x.c.numero).n === num && nomOk(x.c));
+  if (an) { const L2 = L.filter(x => String(x.s.saison || '').startsWith(an) || x.an === +an); if (L2.length) L = L2; }
+  if (L.length > 1 && total) { const L2 = L.filter(x => { const p = x.s.produit || {}; return String(p.total_imprime || '') === total || (p.sections || []).some(sc => String(sc.total || '') === total); }); if (L2.length) L = L2; }
+  if (L.length > 1 && ch.serie) { const sr = norm(ch.serie); const L2 = L.filter(x => { const t = norm([x.s.nom, (x.s.produit || {}).code].join(' ')); return sr && (t.includes(sr) || sr.split(' ').every(m => t.includes(m))); }); if (L2.length) L = L2; }
   return L.length === 1 ? L[0].c.id : null;
 }
 
@@ -281,7 +289,7 @@ async function ouvrirRef(id) {
   const lic = s.licence_nba && !/vérifier/i.test(s.licence_nba) ? s.licence_nba + (s.licence_detail ? ' (' + s.licence_detail + ')' : '') : null;
   const sec = r.sectionIdx != null ? s.produit.sections[r.sectionIdx] : null, sport = !/pok|dragon|yu-gi|magic|one piece|lorcana/i.test(s.categorie || '');
   const faits = [['Set', s.nom], ['Year', s.saison], ['Maker', s.fabricant], ['Category', (refParId[r.id] || {}).cat], ['Section', sec && titre(sec.nom)], ['Number', r.numero && '#' + r.numero], [sport ? 'Player(s)' : 'Card', (r.joueurs || []).join(', ')],
-    ['Team', r.equipe], ['Rookie', r.rc ? 'Yes' : null], ['Rarity', r.rarete ? r.rarete + (r.niveau && r.niveau !== r.rarete ? ` (${r.niveau.toLowerCase()})` : '') : null], ['NBA licence', lic],
+    ['Team', r.equipe], ['Rookie', r.rc ? 'Yes' : null], ['Edition', (s.produit || {}).edition === 'Asian' ? 'Asian (Japanese, Korean, Chinese…)' : null], ['Other names', r.noms && Object.keys(r.noms).length ? Object.entries(r.noms).map(([l, v]) => `${v} (${l.toUpperCase()})`).join(' · ') : null], ['Printed as', r.variantes && r.variantes.length ? r.variantes.join(', ') : null], ['Rarity', r.rarete ? r.rarete + (r.niveau && r.niveau !== r.rarete ? ` (${r.niveau.toLowerCase()})` : '') : null], ['NBA licence', lic],
     ...(ok ? [['Print run', r.numerotation], ['Notes', r.note]] : [])].filter(([, v]) => v);
   const ou = sec && (r.src === 'topps' || (sec.boites || []).length) ? `<h2>Where to find it</h2>${sec.boites && sec.boites.length ? `<p>${sec.boites.map(esc).join(' · ')}</p>` : '<p class="small">Box types not known yet.</p>'}
     ${sec.paralleles && sec.paralleles.length ? `<h3>Parallels</h3><ul class="paral">${sec.paralleles.map(p => `<li><b>${esc(titre(p.nom))}</b>${p.rarete ? ` <span class="badge b-r${rangR(p.rarete)}">${esc(p.rarete)}</span>` : ''}<span class="small"> ${p.boites.map(esc).join(', ')}</span></li>`).join('')}</ul>` : ''}` : '';
