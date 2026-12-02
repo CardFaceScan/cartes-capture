@@ -289,16 +289,30 @@ async function ouvrirRef(id) {
   const lic = s.licence_nba && !/vérifier/i.test(s.licence_nba) ? s.licence_nba + (s.licence_detail ? ' (' + s.licence_detail + ')' : '') : null;
   const sec = r.sectionIdx != null ? s.produit.sections[r.sectionIdx] : null, sport = !/pok|dragon|yu-gi|magic|one piece|lorcana/i.test(s.categorie || '');
   const faits = [['Set', s.nom], ['Year', s.saison], ['Maker', s.fabricant], ['Category', (refParId[r.id] || {}).cat], ['Section', sec && titre(sec.nom)], ['Number', r.numero && '#' + r.numero], [sport ? 'Player(s)' : 'Card', (r.joueurs || []).join(', ')],
-    ['Team', r.equipe], ['Rookie', r.rc ? 'Yes' : null], ['Edition', (s.produit || {}).edition === 'Asian' ? 'Asian (Japanese, Korean, Chinese…)' : null], ['Other names', r.noms && Object.keys(r.noms).length ? Object.entries(r.noms).map(([l, v]) => `${v} (${l.toUpperCase()})`).join(' · ') : null], ['Printed as', r.variantes && r.variantes.length ? r.variantes.join(', ') : null], ['Rarity', r.rarete ? r.rarete + (r.niveau && r.niveau !== r.rarete ? ` (${r.niveau.toLowerCase()})` : '') : null], ['NBA licence', lic],
+    ['Team', r.equipe], ['Rookie', r.rc ? 'Yes' : null], ['Edition', (s.produit || {}).edition === 'Asian' ? 'Asian (Japanese, Korean, Chinese…)' : null], ['Printed as', r.variantes && r.variantes.length ? r.variantes.join(', ') : null], ['Rarity', r.rarete ? r.rarete + (r.niveau && r.niveau !== r.rarete ? ` (${r.niveau.toLowerCase()})` : '') : null], ['NBA licence', lic],
     ...(ok ? [['Print run', r.numerotation], ['Notes', r.note]] : [])].filter(([, v]) => v);
   const ou = sec && (r.src === 'topps' || (sec.boites || []).length) ? `<h2>Where to find it</h2>${sec.boites && sec.boites.length ? `<p>${sec.boites.map(esc).join(' · ')}</p>` : '<p class="small">Box types not known yet.</p>'}
     ${sec.paralleles && sec.paralleles.length ? `<h3>Parallels</h3><ul class="paral">${sec.paralleles.map(p => `<li><b>${esc(titre(p.nom))}</b>${p.rarete ? ` <span class="badge b-r${rangR(p.rarete)}">${esc(p.rarete)}</span>` : ''}<span class="small"> ${p.boites.map(esc).join(', ')}</span></li>`).join('')}</ul>` : ''}` : '';
   const joueurs = (r.joueurs || []).map(n => joueurParNom[norm(n)]).filter(Boolean);
+  /* Names: one line per name, with every language printing it (only for cards whose name changes across languages). */
+  const LANGUE = { en: 'English', fr: 'French', de: 'German', it: 'Italian', es: 'Spanish', pt: 'Portuguese', ja: 'Japanese', ko: 'Korean', 'zh-tw': 'Chinese (traditional)', 'zh-cn': 'Chinese (simplified)', th: 'Thai', id: 'Indonesian' };
+  let nomsHtml = '';
+  if (r.noms && Object.keys(r.noms).length) {
+    const P = s.produit || {}, ordre = Object.keys(LANGUE), langs = (P.langues || []).filter(l => LANGUE[l]).sort((a, b) => ordre.indexOf(a) - ordre.indexOf(b)), parNom = new Map();
+    const nomOf = new Map(); // "Hoopa-ex" and "Hoopa ex" are the same name: grouped under the first spelling met (English first)
+    const ajout = (n, lib) => { const k = norm(n).replace(/\s/g, ''); if (!nomOf.has(k)) { nomOf.set(k, n); parNom.set(n, []); } parNom.get(nomOf.get(k)).push(lib); };
+    const en = (r.joueurs || [])[0];
+    if (!langs.includes('en')) ajout(en, 'English (international name)');
+    for (const l of langs.length ? langs : ['en', ...Object.keys(r.noms)]) ajout(r.noms[l] || en, LANGUE[l] || l);
+    for (const [l, n] of Object.entries(r.noms)) if (!langs.includes(l)) ajout(n, LANGUE[l] || l);
+    if (parNom.size > 1) nomsHtml = `<h2>Names</h2><dl class="faits">${[...parNom].map(([n, L]) => `<dt>${esc(n)}</dt><dd>${esc(L.join(', '))}</dd>`).join('')}</dl>`;
+  }
   const autres = catIndex.filter(x => x.c.id !== r.id && (x.c.joueurs || []).some(p => (r.joueurs || []).includes(p))).slice(0, 12);
   $('#refFiche').innerHTML = `<div class="tete"><button type="button" class="retour" data-retour>← Back</button></div>
    <h1>${esc((r.joueurs || []).join(', '))}</h1><p>${esc(libelleRef(r))}</p>
    <div class="faces"><figure><span class="vign" style="width:100%;height:auto;aspect-ratio:5/7">Photo to come</span></figure></div>
    <dl class="faits">${faits.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+   ${nomsHtml}
    ${joueurs.map(j => `<p class="small">${esc(j.nom)}: rookie season ${esc(j.rookie)}${j.carte_ref_texte ? ' · key rookie card: ' + esc(j.carte_ref_texte) : ''}.</p>`).join('')}
    ${ou}
    <h2>Market value</h2><p class="small">Not available yet.</p>
