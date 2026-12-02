@@ -97,6 +97,9 @@ body:has(#vue:not([hidden])) #tabs,body:has(#fiche:not([hidden])) #tabs{display:
 .badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;padding:1px 7px;border-radius:99px;margin:3px 4px 0 0;border:1px solid currentColor;text-transform:uppercase}
 .b-cert{color:var(--ok)}.b-noncert{color:var(--mute)}.b-ident{color:var(--wait)}.b-graded{color:#7fb3ff}.b-watch{color:#ff9fb0}
 dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}dl.faits dt{color:var(--mute);font-size:14px}dl.faits dd{margin:0}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px}
+.paral{list-style:none;padding:0;margin:6px 0}.paral li{padding:5px 0;border-top:1px solid var(--line);font-size:14px}
+.b-r1{color:var(--mute)}.b-r2{color:#9fd0ff}.b-r3{color:var(--wait)}.b-r4{color:#ff9f5a}.b-r5{color:#ff6b9a}
 .apprendre p{margin:4px 0 10px;color:#d5d8dd}
 </style>
 </head>
@@ -135,7 +138,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
   <button type="button" data-a="scan"><b>Certified scan</b><span>The full guided scan, with the condition report and our certification.</span></button>
  </div>
  <input id="bRech" type="search" placeholder="Search: player, set, year, number" aria-label="Search the library" style="margin-top:12px">
- <div class="g2"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="note">Grade</option><option value="nom">Name</option></select></div></div>
+ <div class="g3"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div><label for="bFab">Maker</label><select id="bFab"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="annee">Year</option><option value="note">Grade</option><option value="nom">Name</option></select></div></div>
  <div class="seg" id="bStatut" role="group" aria-label="Status" style="margin-top:10px"><button type="button" data-s="" aria-pressed="true">All</button><button type="button" data-s="certified" aria-pressed="false">Certified</button><button type="button" data-s="not_certified" aria-pressed="false">Not certified</button><button type="button" data-s="to_identify" aria-pressed="false">To identify</button></div>
  <div class="liste" id="bListe"></div>
 </section>
@@ -144,7 +147,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  <div class="tete"><h1>Catalogue</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
  <p class="small" id="catInfo"></p>
  <input id="kRech" type="search" placeholder="Search: player, set, year, number" aria-label="Search the catalogue">
- <div class="g2"><div><label for="kCat">Category</label><select id="kCat"><option value="">All</option></select></div><div><label for="kDec">Decade</label><select id="kDec"><option value="">All</option></select></div></div>
+ <div class="g3"><div><label for="kCat">Category</label><select id="kCat"><option value="">All</option></select></div><div><label for="kFab">Maker</label><select id="kFab"><option value="">All</option></select></div><div><label for="kAn">Year</label><select id="kAn"><option value="">All</option></select></div></div>
  <div class="liste" id="kListe"></div>
  <div class="barre"><button type="button" id="kPlus" hidden>Show more</button></div>
 </section>
@@ -170,6 +173,9 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  <h2>Settings</h2>
  <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="diag" style="width:22px;min-height:22px;margin:0"> Diagnostic mode: also keep all the raw photos of each scan, to improve the grading (heavier)</label>
  <p class="small" id="stockage"></p>
+ <h2>Catalogue data</h2>
+ <p class="small" id="catDonnees">Extra checklists can be loaded from a file on this phone (kept on the phone only).</p>
+ <label for="catFichier">Load a catalogue file (.json)</label><input id="catFichier" type="file" accept=".json,application/json">
  <h2>Transfer scans <span class="pill" id="nbLot">0</span> <span class="small" id="nbNouv"></span></h2>
  <div class="barre"><button type="button" id="btnExport" disabled>Export new ones</button><button type="button" id="btnExportTout" disabled>Export all again</button></div>
  <p class="small">Scans stay on the phone after export. Save the exported file in Files (or OneDrive).</p>

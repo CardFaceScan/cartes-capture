@@ -15,14 +15,30 @@ const vign = (b, alt) => b ? `<img class="vign" alt="${esc(alt)}" src="${url(b)}
 
 /* ---------- Catalogue helpers ---------- */
 const CAT = () => (window.Capture ? Capture.cat() : { cartes: [], series: [], joueurs: [] });
-let serieParId = {}, joueurParNom = {}, catIndex = [];
+let serieParId = {}, joueurParNom = {}, catIndex = [], refParId = {}, TOPPS = null, indexe = 0;
+/* Topps checklists: loaded from a file on the phone (Account → Catalogue data), kept in IndexedDB. Not published with the app. */
+async function chargerTopps() {
+  try { const o = await DB.get('catalogue-topps', 'donnees'); if (o && o.json) { TOPPS = JSON.parse(o.json); TOPPS.charge = o.charge; indexe = 0; } } catch (e) { console.error(e); }
+}
 function indexer() {
   const C = CAT(); if (!C.cartes || !C.cartes.length) return false;
+  const cle = C.cartes.length + (TOPPS ? TOPPS.cartes.length : 0); if (indexe === cle && catIndex.length) return true;
   serieParId = Object.fromEntries(C.series.map(s => [s.id, s]));
   joueurParNom = Object.fromEntries(C.joueurs.map(j => [norm(j.nom), j]));
-  catIndex = C.cartes.map(c => { const s = serieParId[c.serie_id] || {}; return { c, s, cat: c.categorie || s.categorie || 'Basketball', an: parseInt(s.saison, 10) || null, txt: norm([s.libelle, s.nom, s.fabricant, c.id.replace(/-+/g, ' '), c.numero && '#' + c.numero, c.numero, ...(c.joueurs || [])].join(' ')) }; });
+  catIndex = C.cartes.map(c => { const s = serieParId[c.serie_id] || {}; return { c, s, cat: c.categorie || s.categorie || 'Basketball', fab: s.fabricant || '', an: parseInt(s.saison, 10) || null, txt: norm([s.libelle, s.nom, s.fabricant, c.id.replace(/-+/g, ' '), c.numero && '#' + c.numero, c.numero, ...(c.joueurs || [])].join(' ')) }; });
+  if (TOPPS) {
+    const P = TOPPS.produits.map(p => { const se = { id: p.id, nom: p.nom, libelle: p.nom, saison: p.saison, fabricant: p.fabricant, categorie: p.categorie, produit: p }; serieParId[p.id] = se; return se; });
+    for (const [pi, si, n, nom, eq, rc] of TOPPS.cartes) {
+      const se = P[pi], sec = se.produit.sections[si];
+      const c = { id: `${se.id}:${si}:${n}`, serie_id: se.id, numero: n, joueurs: [nom], equipe: eq, rc: !!rc, section: sec.nom, sectionIdx: si, src: 'topps' };
+      catIndex.push({ c, s: se, cat: se.categorie, fab: se.fabricant, an: se.produit.annee, txt: norm([se.nom, sec.nom, n, '#' + n, nom, eq, rc ? 'rookie rc' : ''].join(' ')) });
+    }
+  }
+  refParId = Object.fromEntries(catIndex.map(x => [x.c.id, x]));
+  indexe = cle;
   return true;
 }
+const getRef = id => (refParId[id] || {}).c || null;
 const libelleRef = r => { const s = serieParId[r.serie_id] || {}; return `${s.libelle || r.serie_id}${r.numero ? ' #' + r.numero : ''}`; };
 /* Content supplied for training only (guides) is never shown: such cards show their identification only. */
 const affichable = r => !r.source || !/jamais affich|never shown|entraînement/i.test(r.source);
@@ -115,14 +131,17 @@ async function renderBiblio() {
   const cats = [...new Set(ex.map(x => x.champs.categorie).filter(Boolean))].sort();
   const cv = $('#bCat').value; $('#bCat').innerHTML = '<option value="">All</option>' + cats.map(c => `<option>${esc(c)}</option>`).join(''); $('#bCat').value = cats.includes(cv) ? cv : '';
   $('#bStatut').hidden = bVue !== 'mine';
-  const q = norm($('#bRech').value), cat = $('#bCat').value, tri = $('#bTri').value;
+  const fabEx = x => (x.carte_ref && (serieParId[(getRef(x.carte_ref) || {}).serie_id] || {}).fabricant) || x.champs.fabricant || '';
+  const fabs = [...new Set(ex.map(fabEx).filter(Boolean))].sort(); const fv = $('#bFab').value;
+  $('#bFab').innerHTML = '<option value="">All</option>' + fabs.map(c => `<option>${esc(c)}</option>`).join(''); $('#bFab').value = fabs.includes(fv) ? fv : '';
+  const q = norm($('#bRech').value), cat = $('#bCat').value, fab = $('#bFab').value, tri = $('#bTri').value;
   let L;
   if (bVue === 'mine') {
     L = mine.map(x => ({ x, s: sc[x.dernier_scan], cert: certifie(x, sc) }));
-    L = L.filter(o => (!cat || o.x.champs.categorie === cat)
+    L = L.filter(o => (!cat || o.x.champs.categorie === cat) && (!fab || fabEx(o.x) === fab)
       && (!bStatut || (bStatut === 'certified' ? o.cert : bStatut === 'not_certified' ? !o.cert : o.x.ident === 'to_identify'))
-      && (!q || norm([nomEx(o.x), o.x.champs.serie, o.x.champs.saison, o.x.champs.numero, o.x.carte_ref && libelleRef(CAT().cartes.find(c => c.id === o.x.carte_ref) || {})].join(' ')).includes(q)));
-    L.sort(tri === 'note' ? (a, b) => (noteScan(b.s) ?? -1) - (noteScan(a.s) ?? -1) : tri === 'nom' ? (a, b) => nomEx(a.x).localeCompare(nomEx(b.x)) : (a, b) => String(b.x.modifie || b.x.cree).localeCompare(String(a.x.modifie || a.x.cree)));
+      && (!q || norm([nomEx(o.x), o.x.champs.serie, o.x.champs.saison, o.x.champs.numero, o.x.carte_ref && libelleRef(getRef(o.x.carte_ref) || {})].join(' ')).includes(q)));
+    L.sort(tri === 'annee' ? (a, b) => (parseInt(b.x.champs.saison, 10) || 0) - (parseInt(a.x.champs.saison, 10) || 0) : tri === 'note' ? (a, b) => (noteScan(b.s) ?? -1) - (noteScan(a.s) ?? -1) : tri === 'nom' ? (a, b) => nomEx(a.x).localeCompare(nomEx(b.x)) : (a, b) => String(b.x.modifie || b.x.cree).localeCompare(String(a.x.modifie || a.x.cree)));
     $('#bListe').innerHTML = L.length ? L.map(o => ligneEx(o.x, o.s, o.cert, watched.has(o.x.id))).join('')
       : `<p class="small">${mine.length ? 'No card matches.' : 'No card yet. Add one with “+ Add a card”, from the Catalogue, or with a certified scan.'}</p>`;
   } else {
@@ -135,8 +154,8 @@ async function renderBiblio() {
   }
 }
 function ligneEx(x, s, cert, watched) {
-  const r = x.carte_ref && CAT().cartes.find(c => c.id === x.carte_ref), g = cert ? noteScan(s) : null;
-  const sous = [x.champs.saison, x.champs.serie, x.champs.numero && '#' + x.champs.numero].filter(Boolean).join(' ') || (r ? libelleRef(r) : x.champs.categorie);
+  const r = x.carte_ref && getRef(x.carte_ref), g = cert ? noteScan(s) : null;
+  const sous = [String(x.champs.serie || '').startsWith(x.champs.saison) ? '' : x.champs.saison, x.champs.serie, x.champs.numero && '#' + x.champs.numero].filter(Boolean).join(' ') || (r ? libelleRef(r) : x.champs.categorie);
   const badges = (cert ? '<span class="badge b-cert">Certified</span>' : '<span class="badge b-noncert">Not certified</span>')
     + (x.ident === 'to_identify' ? '<span class="badge b-ident">To identify</span>' : '') + (x.officiel ? `<span class="badge b-graded">${esc(x.officiel.organisme)} ${esc(x.officiel.note)}</span>` : '')
     + (watched ? '<span class="badge b-watch">Watched</span>' : '') + (!x.possede ? '<span class="badge b-noncert">Not mine</span>' : '');
@@ -144,11 +163,12 @@ function ligneEx(x, s, cert, watched) {
   return `<button type="button" class="carte" data-ex="${esc(x.id)}">${vign(img, nomEx(x))}<span><b>${esc(nomEx(x) || (r ? (r.joueurs || []).join(', ') : ''))}</b><span class="sous">${esc(sous)}</span><br>${badges}</span><span class="note">${g != null ? esc(g) + '<small>grade</small>' : ''}</span></button>`;
 }
 function ligneRef(r, watched) {
-  return `<button type="button" class="carte" data-ref="${esc(r.id)}"><span class="vign">catalogue</span><span><b>${esc((r.joueurs || []).join(', '))}</b><span class="sous">${esc(libelleRef(r))}</span><br>${watched ? '<span class="badge b-watch">Watched · to buy</span>' : ''}</span><span></span></button>`;
+  const sec = r.src === 'topps' ? (serieParId[r.serie_id] || {}).produit.sections[r.sectionIdx] : null;
+  return `<button type="button" class="carte" data-ref="${esc(r.id)}"><span class="vign">catalogue</span><span><b>${esc((r.joueurs || []).join(', '))}</b><span class="sous">${esc(libelleRef(r))}${sec ? ' · ' + esc(titre(sec.nom)) : ''}</span><br>${r.rc ? '<span class="badge b-ident">RC</span>' : ''}${sec && sec.rarete && sec.rarete !== 'Common' ? `<span class="badge b-r${rangR(sec.rarete)}">${esc(sec.rarete)}</span>` : ''}${watched ? '<span class="badge b-watch">Watched · to buy</span>' : ''}</span><span></span></button>`;
 }
 $('#bVue').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; bVue = b.dataset.v; document.querySelectorAll('#bVue [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBiblio(); });
 $('#bStatut').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; bStatut = b.dataset.s; document.querySelectorAll('#bStatut [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBiblio(); });
-['#bRech', '#bCat', '#bTri'].forEach(s => $(s).addEventListener('input', () => renderBiblio()));
+['#bRech', '#bCat', '#bFab', '#bTri'].forEach(s => $(s).addEventListener('input', () => renderBiblio()));
 $('#btnAjout').onclick = () => { $('#menuAjout').hidden = !$('#menuAjout').hidden; };
 $('#menuAjout').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; $('#menuAjout').hidden = true;
@@ -165,7 +185,7 @@ document.addEventListener('click', e => {
 async function ouvrirEx(id) {
   const x = await DB.get(id, 'exemplaires'); if (!x) return;
   const s = x.dernier_scan ? await DB.get(x.dernier_scan) : null, sc = s ? { [s.id]: s } : {}, cert = certifie(x, sc), w = await suivi('exemplaire', x.id);
-  const r = x.carte_ref && CAT().cartes.find(c => c.id === x.carte_ref);
+  const r = x.carte_ref && getRef(x.carte_ref);
   libererUrls();
   const N = (s && s.notes) || {}, ann = (s && s.annotes) || {};
   const photos = s && s.images ? s.images.map((b, i) => `<figure><img alt="${esc(s.faces[i])}" src="${url(ann[s.faces[i]] || b)}"><figcaption>${i ? 'Back' : 'Front'}</figcaption></figure>`).join('')
@@ -201,9 +221,9 @@ async function ouvrirEx(id) {
     const a = e.target.closest('[data-action]'); if (!a) return;
     if (a.dataset.action === 'watch') { await suivre('exemplaire', x.id, !w); rafraichir = true; await ouvrirEx(x.id); rafraichir = false; return; }
     if (a.dataset.action === 'certifier') { App.aCertifier = x.id; if (x.champs.categorie) { try { localStorage.setItem('categorie', x.champs.categorie); } catch (er) {} $('#hCat').value = x.champs.categorie; } return onglet('scan'); }
-    if (a.dataset.action === 'lier') { x.carte_ref = a.dataset.id; x.ident = 'identified'; const rr = CAT().cartes.find(c => c.id === a.dataset.id), ss = serieParId[rr.serie_id] || {};
+    if (a.dataset.action === 'lier') { x.carte_ref = a.dataset.id; x.ident = 'identified'; const rr = getRef(a.dataset.id), ss = serieParId[rr.serie_id] || {};
       x.champs.joueur = x.champs.joueur || (rr.joueurs || [])[0] || ''; x.champs.numero = x.champs.numero || rr.numero || ''; x.champs.saison = x.champs.saison || ss.saison || ''; x.champs.serie = x.champs.serie || ss.nom || '';
-      x.champs.categorie = x.champs.categorie || 'Basketball'; await DB.put(x, 'exemplaires'); rafraichir = true; await ouvrirEx(x.id); rafraichir = false; return; }
+      x.champs.categorie = x.champs.categorie || ss.categorie || 'Basketball'; await DB.put(x, 'exemplaires'); rafraichir = true; await ouvrirEx(x.id); rafraichir = false; return; }
     if (a.dataset.action === 'suppr') {
       if (a.dataset.ok !== '1') { a.dataset.ok = '1'; a.textContent = 'Confirm: remove (its scans stay in Account → Transfer)'; return; }
       await suivre('exemplaire', x.id, false); await DB.suppr(x.id, 'exemplaires'); return retour();
@@ -222,32 +242,41 @@ async function ouvrirEx(id) {
 }
 
 /* ---------- Catalogue ---------- */
+const titre = t => String(t || '').toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\b(Rc|Ssp|Sp|Fdi|Mlb|Nfl|Nba|Ufc|Wwe|Mls|Ii|Iii|Iv|Uefa|Gpk)\b/g, m => m.toUpperCase());
+const rangR = r => ({ 'Common': 1, 'Uncommon': 2, 'Rare': 3, 'Very rare': 4, 'Ultra rare': 5, 'Hit': 4 }[r] || 0);
 let kMax = 40;
 function renderCatalogue() {
   if (!indexer()) { $('#kListe').innerHTML = '<p class="small">Loading the catalogue…</p>'; setTimeout(renderCatalogue, 400); return; }
-  const C = CAT();
-  if (!$('#kCat').options.length || $('#kCat').options.length === 1) {
-    $('#kCat').innerHTML = '<option value="">All</option>' + [...new Set(catIndex.map(x => x.cat))].sort().map(c => `<option>${esc(c)}</option>`).join('');
-    $('#kDec').innerHTML = '<option value="">All</option>' + [...new Set(catIndex.map(x => x.an && Math.floor(x.an / 10) * 10).filter(Boolean))].sort().map(d => `<option value="${d}">${d}s</option>`).join('');
+  const remplir = (sel, vals, lib = v => v) => { const v0 = $(sel).value; $(sel).innerHTML = '<option value="">All</option>' + vals.map(v => `<option value="${esc(v)}">${esc(lib(v))}</option>`).join(''); $(sel).value = vals.map(String).includes(v0) ? v0 : ''; };
+  if ($('#kCat').dataset.cle !== String(indexe)) {
+    remplir('#kCat', [...new Set(catIndex.map(x => x.cat))].sort());
+    remplir('#kFab', [...new Set(catIndex.map(x => x.fab).filter(Boolean))].sort());
+    remplir('#kAn', [...new Set(catIndex.map(x => x.an).filter(Boolean))].sort((a, b) => b - a));
+    $('#kCat').dataset.cle = String(indexe);
   }
-  $('#catInfo').textContent = `${C.cartes.length} cards, ${C.series.length} sets so far. The catalogue grows with the cards you scan.`;
-  const q = $('#kRech').value, cat = $('#kCat').value, dec = +$('#kDec').value || 0;
-  let L = q.trim() ? chercherCatalogue(q, 1000) : catIndex.slice();
-  L = L.filter(x => (!cat || x.cat === cat) && (!dec || (x.an && x.an >= dec && x.an < dec + 10)));
-  L.sort((a, b) => (a.an || 0) - (b.an || 0) || String(a.s.libelle).localeCompare(String(b.s.libelle)) || String(a.c.numero).localeCompare(String(b.c.numero), undefined, { numeric: true }));
+  const nSeries = new Set(catIndex.map(x => x.c.serie_id)).size;
+  $('#catInfo').textContent = `${catIndex.length.toLocaleString('en')} cards, ${nSeries} sets so far. The catalogue grows with the cards you scan.`;
+  const q = $('#kRech').value, cat = $('#kCat').value, fab = $('#kFab').value, an = +$('#kAn').value || 0;
+  let L = q.trim() ? chercherCatalogue(q, 3000) : catIndex;
+  L = L.filter(x => (!cat || x.cat === cat) && (!fab || x.fab === fab) && (!an || x.an === an));
+  L = L.map((x, i) => [x, i]).sort((a, b) => (b[0].an || 0) - (a[0].an || 0) || String(a[0].s.libelle).localeCompare(String(b[0].s.libelle)) || a[1] - b[1]).map(y => y[0]);
   $('#kListe').innerHTML = L.length ? L.slice(0, kMax).map(o => ligneRef(o.c, false)).join('') : '<p class="small">No card found. Tell us about it: add it to your library with a quick add, it will be identified and added to the catalogue.</p>';
   $('#kPlus').hidden = L.length <= kMax;
 }
-['#kRech', '#kCat', '#kDec'].forEach(s => $(s).addEventListener('input', () => { kMax = 40; renderCatalogue(); }));
+['#kRech', '#kCat', '#kFab', '#kAn'].forEach(s => $(s).addEventListener('input', () => { kMax = 40; renderCatalogue(); }));
 $('#kPlus').onclick = () => { kMax += 40; renderCatalogue(); };
 async function ouvrirRef(id) {
   indexer();
-  const r = CAT().cartes.find(c => c.id === id); if (!r) return;
+  const r = getRef(id); if (!r) return;
   const s = serieParId[r.serie_id] || {}, w = await suivi('carte', r.id), ex = (await tous('exemplaires')).filter(x => x.carte_ref === r.id && x.possede);
   const ok = affichable(r);
   const lic = s.licence_nba && !/vérifier/i.test(s.licence_nba) ? s.licence_nba + (s.licence_detail ? ' (' + s.licence_detail + ')' : '') : null;
-  const faits = [['Set', s.nom], ['Season', s.saison], ['Maker', s.fabricant], ['Number', r.numero && '#' + r.numero], ['Player(s)', (r.joueurs || []).join(', ')], ['NBA licence', lic],
+  const sec = r.src === 'topps' ? s.produit.sections[r.sectionIdx] : null;
+  const faits = [['Set', s.nom], ['Year', s.saison], ['Maker', s.fabricant], ['Category', (refParId[r.id] || {}).cat], ['Section', sec && titre(sec.nom)], ['Number', r.numero && '#' + r.numero], ['Player(s)', (r.joueurs || []).join(', ')],
+    ['Team', r.equipe], ['Rookie', r.rc ? 'Yes' : null], ['Rarity', sec && sec.rarete], ['NBA licence', lic],
     ...(ok ? [['Print run', r.numerotation], ['Notes', r.note]] : [])].filter(([, v]) => v);
+  const ou = sec ? `<h2>Where to find it</h2>${sec.boites && sec.boites.length ? `<p>${sec.boites.map(esc).join(' · ')}</p>` : '<p class="small">Box types not known yet.</p>'}
+    ${sec.paralleles && sec.paralleles.length ? `<h3>Parallels</h3><ul class="paral">${sec.paralleles.map(p => `<li><b>${esc(titre(p.nom))}</b>${p.rarete ? ` <span class="badge b-r${rangR(p.rarete)}">${esc(p.rarete)}</span>` : ''}<span class="small"> ${p.boites.map(esc).join(', ')}</span></li>`).join('')}</ul>` : ''}` : '';
   const joueurs = (r.joueurs || []).map(n => joueurParNom[norm(n)]).filter(Boolean);
   const autres = catIndex.filter(x => x.c.id !== r.id && (x.c.joueurs || []).some(p => (r.joueurs || []).includes(p))).slice(0, 12);
   $('#refFiche').innerHTML = `<div class="tete"><button type="button" class="retour" data-retour>← Back</button></div>
@@ -255,6 +284,7 @@ async function ouvrirRef(id) {
    <div class="faces"><figure><span class="vign" style="width:100%;height:auto;aspect-ratio:5/7">Photo to come</span></figure></div>
    <dl class="faits">${faits.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
    ${joueurs.map(j => `<p class="small">${esc(j.nom)}: rookie season ${esc(j.rookie)}${j.carte_ref_texte ? ' · key rookie card: ' + esc(j.carte_ref_texte) : ''}.</p>`).join('')}
+   ${ou}
    <h2>Market value</h2><p class="small">Not available yet.</p>
    <div class="barre"><button type="button" data-k="watch">${w ? 'Stop watching' : 'Watch (to buy)'}</button><button type="button" class="prim" data-k="ajout">Add to my cards</button></div>
    <p class="small ok" id="kMsg">${ex.length ? `You have ${ex.length} in your library.` : ''}</p>
@@ -264,7 +294,7 @@ async function ouvrirRef(id) {
     if (b.dataset.k === 'watch') { await suivre('carte', r.id, !w); rafraichir = true; await ouvrirRef(r.id); rafraichir = false; return; }
     if (b.dataset.k === 'ajout') {
       await DB.put({ id: uid('x'), cree: new Date().toISOString(), modifie: new Date().toISOString(), origine: 'catalogue', possede: true, carte_ref: r.id, ident: 'identified',
-        champs: { categorie: 'Basketball', joueur: (r.joueurs || [])[0] || '', saison: s.saison || '', serie: s.nom || '', numero: r.numero || '', variante: '', tirage: '', notes: '' }, scans: [], photos: [], mini: [], officiel: null, prix_paye: '', lieu: '', valeur: null }, 'exemplaires');
+        champs: { categorie: s.categorie || 'Basketball', joueur: (r.joueurs || [])[0] || '', saison: s.saison || '', serie: s.nom || '', numero: r.numero || '', variante: '', tirage: '', notes: '', fabricant: s.fabricant || '' }, scans: [], photos: [], mini: [], officiel: null, prix_paye: '', lieu: '', valeur: null }, 'exemplaires');
       $('#kMsg').textContent = `Added to your library (${ex.length + 1}). Not certified until you scan it.`;
     }
   };
@@ -295,8 +325,8 @@ const candsAjout = () => {
 $('#aCands').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (!b) return; ajoutRef = ajoutRef === b.dataset.pick ? null : b.dataset.pick; candsAjout(); });
 $('#aOk').onclick = async () => {
   if (!photosAjout[0]) { $('#aErr').textContent = 'Take at least the front photo.'; return; }
-  const g = s => $(s).value.trim(), r = ajoutRef && CAT().cartes.find(c => c.id === ajoutRef), s = r ? serieParId[r.serie_id] || {} : {};
-  const champs = { categorie: g('#aCat') || (r ? 'Basketball' : ''), joueur: g('#aNom') || (r ? (r.joueurs || [])[0] : ''), saison: g('#aAn') || s.saison || '', serie: g('#aSerie') || s.nom || '', numero: g('#aNum') || (r ? r.numero : ''), variante: g('#aVar'), tirage: '', notes: '' };
+  const g = s => $(s).value.trim(), r = ajoutRef && getRef(ajoutRef), s = r ? serieParId[r.serie_id] || {} : {};
+  const champs = { categorie: g('#aCat') || (r ? s.categorie || 'Basketball' : ''), joueur: g('#aNom') || (r ? (r.joueurs || [])[0] : ''), saison: g('#aAn') || s.saison || '', serie: g('#aSerie') || s.nom || '', numero: g('#aNum') || (r ? r.numero : ''), variante: g('#aVar'), tirage: '', notes: '' };
   const ref = ajoutRef || trouverRef(champs);
   const minis = []; for (const b of photosAjout) minis.push(b ? await reduire(b, 300) : null);
   const x = { id: uid('x'), cree: new Date().toISOString(), modifie: new Date().toISOString(), origine: 'rapide', possede: $('#aPoss').value === '1', carte_ref: ref, ident: ref ? 'identified' : 'to_identify',
@@ -326,7 +356,17 @@ $('#btnVerif').onclick = async () => {
 };
 
 /* ---------- Account ---------- */
+$('#catFichier').addEventListener('change', async () => {
+  const f = $('#catFichier').files[0]; if (!f) return; const out = $('#catDonnees');
+  try {
+    const t = await f.text(), d = JSON.parse(t);
+    if (!d.produits || !d.cartes) throw new Error('not a catalogue file');
+    await DB.put({ id: 'catalogue-topps', json: t, charge: new Date().toISOString(), nom: f.name }, 'donnees');
+    await chargerTopps(); indexer(); out.textContent = `Loaded: ${d.produits.length} sets, ${d.cartes.length.toLocaleString('en')} cards.`;
+  } catch (e) { out.textContent = 'This file could not be loaded: ' + (e.message || e); }
+});
 async function renderCompte() {
+  $('#catDonnees').textContent = TOPPS ? `Loaded on this phone: ${TOPPS.produits.length} sets, ${TOPPS.cartes.length.toLocaleString('en')} cards (${String(TOPPS.charge || '').slice(0, 10)}). Load a newer file to replace it.` : 'Extra checklists can be loaded from a file on this phone (kept on the phone only).';
   if (window.Capture) { Capture.renderListe(); $('#versionApp').textContent = 'App version ' + Capture.version; }
   try { const e = await navigator.storage.estimate(); $('#stockage').textContent = `Space used on this phone: ${(e.usage / 1048576).toFixed(0)} MB.`; } catch (e) {}
 }
@@ -350,6 +390,7 @@ window.App = {
 };
 document.addEventListener('DOMContentLoaded', async () => {
   const debut = () => { let t = 'scan'; try { t = localStorage.getItem('onglet') || 'scan'; } catch (e) {} onglet(['library', 'catalogue', 'scan', 'learn'].includes(t) ? t : 'scan'); };
+  await chargerTopps();
   for (let i = 0; i < 20 && !indexer(); i++) await new Promise(r => setTimeout(r, 150));
   try { await migrer(); } catch (e) { console.error(e); }
   debut();

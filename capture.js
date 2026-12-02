@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.0';
+const APP_VERSION = 'v10.1';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -22,7 +22,7 @@ let S = null; // scan in progress
 const DB = {
   db: null,
   /* v2 stores: cartes = scans (unchanged), exemplaires = the user's physical cards, suivis = watchlist, prix = market prices (empty until a price source is chosen) */
-  async ouvrir() { if (this.db) return this.db; this.db = await new Promise((ok, ko) => { const r = indexedDB.open('capture-cartes', 2); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('cartes')) d.createObjectStore('cartes', { keyPath: 'id' }); if (!d.objectStoreNames.contains('exemplaires')) d.createObjectStore('exemplaires', { keyPath: 'id' }); if (!d.objectStoreNames.contains('suivis')) d.createObjectStore('suivis', { keyPath: 'id' }); if (!d.objectStoreNames.contains('prix')) d.createObjectStore('prix', { keyPath: 'id' }); }; r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); return this.db; },
+  async ouvrir() { if (this.db) return this.db; this.db = await new Promise((ok, ko) => { const r = indexedDB.open('capture-cartes', 3); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('cartes')) d.createObjectStore('cartes', { keyPath: 'id' }); if (!d.objectStoreNames.contains('exemplaires')) d.createObjectStore('exemplaires', { keyPath: 'id' }); if (!d.objectStoreNames.contains('suivis')) d.createObjectStore('suivis', { keyPath: 'id' }); if (!d.objectStoreNames.contains('prix')) d.createObjectStore('prix', { keyPath: 'id' }); if (!d.objectStoreNames.contains('donnees')) d.createObjectStore('donnees', { keyPath: 'id' }); }; r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); return this.db; },
   async tx(mode, fn, magasin = 'cartes') { const db = await this.ouvrir(); return new Promise((ok, ko) => { const t = db.transaction(magasin, mode), r = fn(t.objectStore(magasin)); t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error); }); },
   put(o, m) { return this.tx('readwrite', s => s.put(o), m); }, tout(m) { return this.tx('readonly', s => s.getAll(), m); },
   get(id, m) { return this.tx('readonly', s => s.get(id), m); }, suppr(id, m) { return this.tx('readwrite', s => s.delete(id), m); }
