@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.6';
+const APP_VERSION = 'v10.7';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -477,12 +477,16 @@ function sauverBrouillon() {
       const faces = S0.faces.filter(Boolean);
       for (const F of faces) if (!F.brut) {
         const b = [];
-        for (const [id, vu] of Object.entries(F.vues)) b.push({ nom: `${F.nom}-${id}.jpg`, blob: await versBlob(vu.canvas, id === 'centre' ? 0.9 : 0.85) });
-        for (const [j, c] of (F.coins || []).entries()) if (c) b.push({ nom: `${F.nom}-coin-${j + 1}.jpg`, blob: await versBlob(c.canvas, 0.9) });
-        for (const [j, c] of (F.bords || []).entries()) if (c) b.push({ nom: `${F.nom}-bord-${j + 1}.jpg`, blob: await versBlob(c.canvas, 0.9) });
-        for (const [j, c] of (F.rasants || []).entries()) if (c) b.push({ nom: `${F.nom}-rasant-${j + 1}.jpg`, blob: await versBlob(c.canvas, 0.88) });
-        for (const [j, e] of (F.echecs || []).entries()) b.push({ nom: `${F.nom}-echec-${j + 1}.jpg`, blob: await versBlob(e.canvas, 0.85) });
+        const garde = async (z, nom, q) => { z.blob = await versBlob(z.canvas, q); b.push({ nom, blob: z.blob }); };
+        for (const [id, vu] of Object.entries(F.vues)) await garde(vu, `${F.nom}-${id}.jpg`, id === 'centre' ? 0.92 : 0.88);
+        for (const [j, c] of (F.coins || []).entries()) if (c) await garde(c, `${F.nom}-coin-${j + 1}.jpg`, 0.92);
+        for (const [j, c] of (F.bords || []).entries()) if (c) await garde(c, `${F.nom}-bord-${j + 1}.jpg`, 0.92);
+        for (const [j, c] of (F.rasants || []).entries()) if (c) await garde(c, `${F.nom}-rasant-${j + 1}.jpg`, 0.9);
+        for (const [j, e] of (F.echecs || []).entries()) await garde(e, `${F.nom}-echec-${j + 1}.jpg`, 0.85);
         F.brut = b; F.centreBlob = b[0].blob; F.miniBlob = await versBlob(mini(F.vues.centre.canvas), 0.8);
+        /* iPhone memory: a finished side waits as JPEG files, not as images in memory. Without this, the second side ran out
+           of memory and its images came out black. It is decoded again, one side at a time, for the assembly. */
+        enFichiers(F);
       }
       if (S0.assemble) return;
       await DB.put({ id: S0.idFiche, type, cree: new Date(S0.debut).toISOString(), faces: faces.map(f => f.nom), images: faces.map(f => f.centreBlob), mini: faces.map(f => f.miniBlob),
@@ -490,6 +494,13 @@ function sauverBrouillon() {
     } catch (e) { console.error(e); journal('draft: ' + (e.message || e)); }
   });
   return brouillonEnCours;
+}
+const elementsFace = F => [...Object.values(F.vues), ...(F.coins || []), ...(F.bords || []), ...(F.rasants || []), ...(F.echecs || [])].filter(z => z && z.canvas);
+function enFichiers(F) { for (const z of elementsFace(F)) if (z.blob) { z.canvas.width = z.canvas.height = 0; z.enFichier = true; } }
+async function restaurer(F) {
+  for (const z of elementsFace(F)) if (z.enFichier && z.blob) {
+    const bmp = await createImageBitmap(z.blob); z.canvas.width = bmp.width; z.canvas.height = bmp.height; z.canvas.getContext('2d').drawImage(bmp, 0, 0); bmp.close && bmp.close(); z.enFichier = false;
+  }
 }
 function stockerFace() {
   S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, rasants: S.rasVues, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes, feuille: S.feuille, etui: S.etui, fond: S.fond };
@@ -646,6 +657,7 @@ async function assemblerTout2() {
   const liberer = F => { for (const v of Object.values(F.vues)) v.canvas.width = v.canvas.height = 0; for (const c of [...(F.coins || []), ...(F.bords || []), ...(F.rasants || [])]) if (c) { c.canvas.width = c.canvas.height = 0; } for (const e of F.echecs || []) e.canvas.width = e.canvas.height = 0; };
   for (const F of faces) {
     $('#detail').textContent = `${F.nom === 'recto' || F.nom === 'face' ? 'Front' : 'Back'}…`; await new Promise(r => setTimeout(r, 20));
+    await restaurer(F);
     const r = Assemblage.assemblerFace(F, { sortie: TYPES[type].sortie, zoomCoin: type === 'carte' ? Grading.zoomCoin : null });
     // colour balance from the reference sheet (white paper patch) on the card image
     if (F.feuille && F.feuille.ok && F.feuille.gains) { try { Mesure.appliquerGains(r.canvas, F.feuille.gains); } catch (e) { console.error(e); } }

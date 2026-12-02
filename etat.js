@@ -121,7 +121,9 @@
       if (!fars.length) continue; // droite collée au bord de l'image : pas une carte entière
       const io = at(tt, vo), ii = at(tt, vi), vo2 = Math.round(v - dir * 14), io2 = vo2 >= 0 && vo2 < lim ? at(tt, vo2) : io;
       // juste dehors : la tranche ou l'ombre de la carte peuvent occuper quelques pixels, on regarde aussi un peu plus loin
-      if (fars.every(x => d(io, at(tt, x)) < 12) || fars.every(x => d(io2, at(tt, x)) < 12)) dh++;
+      // a very saturated border (yellow on black cloth) leaves a blur halo a few pixels outside: the tolerance follows the edge contrast
+      const tol = G.halo ? Math.max(12, 0.2 * Math.min(...fars.map(x => d(ii, at(tt, x))))) : 12; // close-up corners only
+      if (fars.every(x => d(io, at(tt, x)) < tol) || fars.every(x => d(io2, at(tt, x)) < tol)) dh++;
       if (fars.every(x => d(ii, at(tt, x)) >= 12)) dd++;
     }
     return n ? { dehors: dh / n, dedans: dd / n } : { dehors: 0, dedans: 0 };
@@ -195,7 +197,7 @@
   /* Gros plan sur un coin : les deux bords qui se rejoignent près du point visé (opts.cible, coordonnées de l'image).
      quel : 0 haut-gauche, 1 haut-droite, 2 bas-droite, 3 bas-gauche (tel que vu à l'écran). */
   function coin(img, quel, opts = {}) {
-    const G = grisFlou(img, opts.taille || 720); G.fond = true; G.fars = [0.09, 0.15]; // de près, la bordure imprimée est large
+    const G = grisFlou(img, opts.taille || 720); G.fond = true; G.fars = [0.09, 0.15]; G.halo = true; // de près, la bordure imprimée est large
     const [sv, sh] = [['l', 't'], ['r', 't'], ['r', 'b'], ['l', 'b']][quel];
     const V = bord(G, sv), H = bord(G, sh);
     if (!V || !H) return { ok: false };
