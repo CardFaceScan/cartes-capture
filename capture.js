@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v9.4';
+const APP_VERSION = 'v9.5';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -49,7 +49,7 @@ const PROFILS = {
   autre: { nom: ['Character or subject', 'Spider-Man'], an: ['Year', '1990'], num: ['Card number', '12'], serie: ['Maker and set', 'Marvel Universe'], variante: ['Variant', 'Hologram'], tirage: true, format: null }
 };
 const profilDe = c => !c ? null : c === 'Pokémon' ? 'pokemon' : c.startsWith('Magic') ? 'magic' : c.startsWith('Yu-Gi-Oh') ? 'yugioh'
-  : ['One Piece', 'Disney Lorcana', 'Dragon Ball Super', 'Digimon', 'Flesh and Blood', 'Star Wars Unlimited', 'Weiss Schwarz', 'Other TCG'].includes(c) ? 'tcg'
+  : ['One Piece', 'Disney', 'Dragon Ball', 'Digimon', 'Flesh and Blood', 'Weiss Schwarz', 'Other TCG'].includes(c) ? 'tcg'
   : ['Marvel / comics', 'Star Wars', 'Movies and TV', 'Other non-sport'].includes(c) ? 'autre' : 'sport';
 function appliquerProfil(c) {
   const P = PROFILS[profilDe(c) || 'sport'];
@@ -863,3 +863,17 @@ addEventListener('pagehide', fermerCamera);
 renderListe();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+/* reference sheet: shown inside the app with a way back (a PDF opened from the installed app has no back button on iPhone) */
+(() => {
+  const vue = document.getElementById('feuilleVue'), lien = document.getElementById('lienFeuille'); if (!vue || !lien) return;
+  lien.addEventListener('click', e => { e.preventDefault(); vue.hidden = false; });
+  document.getElementById('feuilleFermer').addEventListener('click', () => { vue.hidden = true; });
+  document.getElementById('feuillePartager').addEventListener('click', async () => {
+    try {
+      const b = await fetch('feuille-reference.pdf').then(r => r.blob()), f = new File([b], 'reference-sheet.pdf', { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Reference sheet' }); return; }
+      const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = 'reference-sheet.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    } catch (e) { if (e && e.name !== 'AbortError') console.error(e); }
+  });
+})();
