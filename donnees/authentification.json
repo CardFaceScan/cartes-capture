@@ -1,0 +1,915 @@
+{
+ "version": 1,
+ "date": "2026-12-02",
+ "statut": "théorie : règles tirées de guides publics, à valider sur des exemplaires vrais et faux avant d'entrer dans un verdict",
+ "mesures": {
+  "couleur": "couleur calibrée (feuille de référence)",
+  "trame": "gros plan très rapproché : trame régulière/irrégulière, noir plein ou en points",
+  "texte": "lecture de la carte (OCR)",
+  "forme": "alignement sur une référence authentique, écarts de position",
+  "holo": "vues inclinées : holo, texture, brillance",
+  "centrage": "mesure de centrage existante",
+  "taille": "feuille de référence, mm",
+  "lumiere": "lampe derrière la carte",
+  "tranche": "vue de la tranche"
+ },
+ "regles_famille": [
+  {
+   "famille": "Pokémon",
+   "controles": [
+    {
+     "zone": "carte entière",
+     "face": "—",
+     "point": "Transparence",
+     "vrai": "Presque opaque (couche sombre)",
+     "faux": "Laisse passer la lumière",
+     "mesure": "lumiere",
+     "source": "https://hoodcar.com/blog/how-to-spot-fake-pokemon-cards-2026"
+    },
+    {
+     "zone": "tranche",
+     "face": "—",
+     "point": "Ligne sombre au milieu de l'épaisseur",
+     "vrai": "Présente",
+     "faux": "Absente",
+     "mesure": "tranche",
+     "source": "https://pokewallet.io/blog/how-to-spot-fake-pokemon-cards-authentication-guide"
+    },
+    {
+     "zone": "dos entier",
+     "face": "verso",
+     "point": "Couleur et netteté du dos",
+     "vrai": "Bleu précis, logo net, sans trame",
+     "faux": "Bleu trop clair, foncé ou violacé ; logo flou ; trame",
+     "mesure": "couleur",
+     "source": "https://www.bindercard.com/guides/spotting-fake-pokemon-cards/"
+    },
+    {
+     "zone": "PV, symboles d'énergie",
+     "face": "recto",
+     "point": "Polices et symboles",
+     "vrai": "Police officielle, symboles nets",
+     "faux": "Trop gras/fins, mal espacés",
+     "mesure": "forme",
+     "source": "https://www.tcgrader.com/blog/fake-pokemon-card-checker-10-tests"
+    },
+    {
+     "zone": "bas de carte",
+     "face": "recto",
+     "point": "Numéro et série existent",
+     "vrai": "Présents dans la liste officielle",
+     "faux": "Inexistants",
+     "mesure": "texte",
+     "source": "https://pokemoncardscanner.app/how-to-spot-fake-pokemon-cards"
+    }
+   ]
+  },
+  {
+   "famille": "Magic",
+   "controles": [
+    {
+     "zone": "cercle vert du dos",
+     "face": "verso",
+     "point": "Point vert",
+     "vrai": "4 points rouges en L",
+     "faux": "Absents",
+     "mesure": "trame",
+     "source": "https://www.scanyourmtg.com/how-to/mtg-green-dot-test/"
+    },
+    {
+     "zone": "texte noir",
+     "face": "recto",
+     "point": "Rosettes et noir",
+     "vrai": "Rosettes régulières, noir plein au-dessus",
+     "faux": "Noir composé de points CMJ",
+     "mesure": "trame",
+     "source": "https://www.misprint.com/posts/how-to-spot-a-fake-magic-card"
+    },
+    {
+     "zone": "carte entière",
+     "face": "—",
+     "point": "Transparence",
+     "vrai": "Cœur bleu",
+     "faux": "Différent d'une vraie",
+     "mesure": "lumiere",
+     "source": "https://geekydomain.com/blogs/guides/mtg-how-to-spot-counterfeit-cards"
+    }
+   ]
+  },
+  {
+   "famille": "Yu-Gi-Oh!",
+   "controles": [
+    {
+     "zone": "bas droite",
+     "face": "recto",
+     "point": "Hologramme Eye of Anubis",
+     "vrai": "Imprimé, change à l'inclinaison ; or = 1re édition, argent = illimitée",
+     "faux": "Absent, plat ou autocollant",
+     "mesure": "holo",
+     "source": "https://yugipedia.com/wiki/Counterfeit"
+    },
+    {
+     "zone": "texte",
+     "face": "recto",
+     "point": "Orthographe et mise en forme",
+     "vrai": "Correctes, copyright à côté de l'hologramme",
+     "faux": "Fautes, types erronés",
+     "mesure": "texte",
+     "source": "https://yugipedia.com/wiki/Counterfeit"
+    }
+   ]
+  },
+  {
+   "famille": "Sport (général)",
+   "controles": [
+    {
+     "zone": "lignes et aplats noirs",
+     "face": "recto",
+     "point": "Encre pleine",
+     "vrai": "Pleine",
+     "faux": "En points de trame",
+     "mesure": "trame",
+     "source": "https://www.agentgrail.ai/guides/how-to-tell-if-your-card-is-a-reprint"
+    },
+    {
+     "zone": "numérotation",
+     "face": "recto/verso",
+     "point": "Tampon de série",
+     "vrai": "Centré, encre de série",
+     "faux": "Décentré, autre encre",
+     "mesure": "forme",
+     "source": "https://www.breaktosurvive.com/blog/how-to-spot-fake-trading-cards.html"
+    },
+    {
+     "zone": "surface",
+     "face": "recto",
+     "point": "Réfracteur",
+     "vrai": "Arc-en-ciel mouvant",
+     "faux": "Plat ou trop miroir",
+     "mesure": "holo",
+     "source": "https://baseball.cards/guides/how-to-spot-fake-baseball-cards/"
+    }
+   ]
+  }
+ ],
+ "cartes": [
+  {
+   "id": "1986-fleer-57-jordan",
+   "categorie": "Basketball",
+   "annee": 1986,
+   "fabricant": "Fleer",
+   "numero": "57",
+   "joueur": "Michael Jordan",
+   "taux_faux_psa_2025": 0.25,
+   "source_taux": "https://allvintagecards.com/2025-psa-fraud-report/",
+   "controles": [
+    {
+     "zone": "logo Fleer, haut droite",
+     "face": "recto",
+     "point": "Flèche jaune",
+     "vrai": "Plus foncée (dorée) que le bandeau Premier, pointe sous le haut du bandeau",
+     "faux": "Même jaune, pointe qui dépasse",
+     "mesure": "couleur",
+     "source": "https://www.collect.guide/is-your-1986-fleer-michael-jordan-rookie-card-real-or-fake/"
+    },
+    {
+     "zone": "logo Fleer",
+     "face": "recto",
+     "point": "Lettres FLEER et lignes noires",
+     "vrai": "Angles nets, encre pleine",
+     "faux": "Lettres arrondies, lignes en points",
+     "mesure": "trame",
+     "source": "https://postwarcards.substack.com/p/the-post-war-cards-newsletter-196"
+    },
+    {
+     "zone": "statistiques",
+     "face": "verso",
+     "point": "Moyenne 27.2",
+     "vrai": "Point décimal présent",
+     "faux": "272",
+     "mesure": "texte",
+     "source": "https://allvintagecards.com/spotting-a-fake-michael-jordan-rookie-card/"
+    },
+    {
+     "zone": "au-dessus de CORP",
+     "face": "verso",
+     "point": "Point blanc",
+     "vrai": "Présent",
+     "faux": "Absent",
+     "mesure": "forme",
+     "source": "https://allvintagecards.com/spotting-a-fake-michael-jordan-rookie-card/"
+    },
+    {
+     "zone": "logo Bulls",
+     "face": "verso",
+     "point": "Yeux du taureau",
+     "vrai": "Lignes séparées",
+     "faux": "Empâtés",
+     "mesure": "forme",
+     "source": "https://www.sportscardportal.com/forums/threads/how-to-check-a-1986-fleer-michael-jordan-57-rookie-card-to-see-if-its-real-or-fake.27/"
+    },
+    {
+     "zone": "bas gauche",
+     "face": "recto",
+     "point": "® et ©",
+     "vrai": "Nets",
+     "faux": "Flous",
+     "mesure": "trame",
+     "source": "https://www.cgccards.com/news/article/14799/counterfeit-alert-fleer-michael-jordan/"
+    }
+   ]
+  },
+  {
+   "id": "1952-topps-311-mantle",
+   "categorie": "Baseball",
+   "annee": 1952,
+   "fabricant": "Topps",
+   "numero": "311",
+   "joueur": "Mickey Mantle",
+   "taux_faux_psa_2025": 0.619,
+   "source_taux": "https://allvintagecards.com/2025-psa-fraud-report/",
+   "variantes": [
+    "Type 1",
+    "Type 2"
+   ],
+   "controles": [
+    {
+     "zone": "bordures",
+     "face": "recto",
+     "point": "Centrage",
+     "vrai": "Presque toujours décentrée",
+     "faux": "Centrage presque parfait = alerte",
+     "mesure": "centrage",
+     "source": "https://bbcemporium.com/index.php?step=counterfeit&step2=mickey_mantle"
+    },
+    {
+     "zone": "logo Yankees",
+     "face": "recto",
+     "point": "Cadre noir et trame",
+     "vrai": "Type 1 net, Type 2 irrégulier ; sans points",
+     "faux": "Points de photocopie",
+     "mesure": "trame",
+     "source": "https://isagrading.com/blog/identifying-counterfeit-1952-topps-311-mickey-mantle-rookies"
+    },
+    {
+     "zone": "balle",
+     "face": "verso",
+     "point": "Sens des coutures",
+     "vrai": "Gauche (Type 1) / droite (Type 2)",
+     "faux": "Incohérent avec le recto",
+     "mesure": "forme",
+     "source": "https://www.amerlegends.com/how-to-identify-a-real-1952-topps-mickey-mantle-card/"
+    },
+    {
+     "zone": "signature imprimée",
+     "face": "recto",
+     "point": "e final",
+     "vrai": "Remonte (Type 1) / non (Type 2)",
+     "faux": "Incohérent",
+     "mesure": "forme",
+     "source": "https://www.amerlegends.com/how-to-identify-a-real-1952-topps-mickey-mantle-card/"
+    },
+    {
+     "zone": "batte",
+     "face": "recto",
+     "point": "Marques noires sur la batte jaune",
+     "vrai": "Présentes",
+     "faux": "Absentes",
+     "mesure": "forme",
+     "source": "https://www.sportscardportal.com/blog/how-to-spot-a-fake-1952-topps-mickey-mantle-card"
+    },
+    {
+     "zone": "fond",
+     "face": "recto",
+     "point": "Couleurs",
+     "vrai": "Bleu caractéristique",
+     "faux": "Trop vif/sombre, peau trop rouge/pâle",
+     "mesure": "couleur",
+     "source": "https://www.djrauthentication.com/blog/key-traits-to-identify-a-real-vs-fake-1952-topps-mickey-mantle-311-rookie-card"
+    }
+   ]
+  },
+  {
+   "id": "1984-star-101-jordan",
+   "categorie": "Basketball",
+   "annee": 1984,
+   "fabricant": "Star",
+   "numero": "101",
+   "joueur": "Michael Jordan",
+   "taux_faux_psa_2025": 0.267,
+   "source_taux": "https://allvintagecards.com/2025-psa-fraud-report/",
+   "controles": [
+    {
+     "zone": "bordure",
+     "face": "recto",
+     "point": "Couleur",
+     "vrai": "Rouge uniquement",
+     "faux": "Blanche ou noire",
+     "mesure": "couleur",
+     "source": "https://allvintagecards.com/fake-star-jordan-xrc-101/"
+    },
+    {
+     "zone": "bordures",
+     "face": "recto",
+     "point": "Centrage",
+     "vrai": "Bordure droite presque toujours plus large",
+     "faux": "Centrée ou plus large à gauche",
+     "mesure": "centrage",
+     "source": "https://starbasketballcards.com/authenticating-star-jordan-101-xrc/"
+    },
+    {
+     "zone": "image et texte",
+     "face": "recto",
+     "point": "Netteté",
+     "vrai": "Nets",
+     "faux": "Flous, granuleux",
+     "mesure": "trame",
+     "source": "https://starbasketballcards.com/authenticating-star-jordan-101-xrc/"
+    },
+    {
+     "zone": "surface",
+     "face": "recto",
+     "point": "Finition",
+     "vrai": "Mate",
+     "faux": "Brillante",
+     "mesure": "holo",
+     "source": "https://www.justcollect.com/basketball/sets/1984-star/"
+    }
+   ]
+  },
+  {
+   "id": "t206",
+   "categorie": "Baseball",
+   "annee": 1909,
+   "fabricant": "American Tobacco (T206)",
+   "joueur": "Honus Wagner et autres",
+   "taux_faux_psa_2025": 0.923,
+   "note": "taux pour la Wagner",
+   "source_taux": "https://allvintagecards.com/2025-psa-fraud-report/",
+   "controles": [
+    {
+     "zone": "nom et équipe",
+     "face": "recto",
+     "point": "Couleur du texte",
+     "vrai": "Brun foncé",
+     "faux": "Noir, police étroite",
+     "mesure": "couleur",
+     "source": "https://allvintagecards.com/spot-a-fake-t206-card/"
+    },
+    {
+     "zone": "bas du dos",
+     "face": "verso",
+     "point": "Mention d'usine",
+     "vrai": "Présente, cohérente avec la publicité",
+     "faux": "Absente",
+     "mesure": "texte",
+     "source": "https://allvintagecards.com/spot-a-fake-t206-card/"
+    },
+    {
+     "zone": "partout",
+     "face": "recto",
+     "point": "Trame",
+     "vrai": "Irrégulière (lithographie)",
+     "faux": "Points réguliers",
+     "mesure": "trame",
+     "source": "https://allvintagecards.com/spot-a-fake-t206-card/"
+    },
+    {
+     "zone": "bords et dos",
+     "face": "—",
+     "point": "Vieillissement",
+     "vrai": "Naturel",
+     "faux": "Bords brunis, craquelures, coins arrondis artificiellement",
+     "mesure": "forme",
+     "source": "https://allvintagecards.com/spot-a-fake-t206-card/"
+    }
+   ]
+  },
+  {
+   "id": "1933-goudey-ruth",
+   "categorie": "Baseball",
+   "annee": 1933,
+   "fabricant": "Goudey",
+   "numero": "53/144/149/181",
+   "joueur": "Babe Ruth",
+   "controles": [
+    {
+     "zone": "haut",
+     "face": "recto",
+     "point": "Espace G-bordure et casquette-bordure",
+     "vrai": "Présent",
+     "faux": "Casquette qui touche",
+     "mesure": "forme",
+     "source": "https://bbcemporium.com/index.php?step=counterfeit&step2=babe_ruth"
+    },
+    {
+     "zone": "bordure rouge",
+     "face": "recto",
+     "point": "Alignement",
+     "vrai": "Légèrement décalée",
+     "faux": "Parfaite",
+     "mesure": "forme",
+     "source": "https://bbcemporium.com/index.php?step=counterfeit&step2=babe_ruth"
+    },
+    {
+     "zone": "texte",
+     "face": "verso",
+     "point": "Encre verte",
+     "vrai": "Pleine",
+     "faux": "Pointillée ou noire",
+     "mesure": "trame",
+     "source": "https://sportscardinfo.wordpress.com/2008/12/13/catching-those-1933-goudey-babe-ruth-counterfeits/"
+    },
+    {
+     "zone": "verso",
+     "face": "verso",
+     "point": "Décharge d'encre",
+     "vrai": "Traces rouges / silhouette",
+     "faux": "Absente",
+     "mesure": "couleur",
+     "source": "https://bbcemporium.com/index.php?step=counterfeit&step2=babe_ruth"
+    },
+    {
+     "zone": "surface",
+     "face": "recto",
+     "point": "Finition",
+     "vrai": "Mate",
+     "faux": "Brillante",
+     "mesure": "holo",
+     "source": "https://bbcemporium.com/index.php?step=counterfeit&step2=babe_ruth"
+    }
+   ]
+  },
+  {
+   "id": "1979-opc-18-gretzky",
+   "categorie": "Hockey",
+   "annee": 1979,
+   "fabricant": "O-Pee-Chee",
+   "numero": "18",
+   "joueur": "Wayne Gretzky",
+   "controles": [
+    {
+     "zone": "épaule gauche",
+     "face": "recto",
+     "point": "Point d'encre jaune",
+     "vrai": "Toujours présent (certains faux le copient)",
+     "faux": "Absent",
+     "mesure": "forme",
+     "source": "https://sportscardinfo.wordpress.com/2019/08/19/how-to-spot-a-fake-wayne-gretzky-1979-80-o-pee-chee-18-rookie-card/"
+    },
+    {
+     "zone": "noms, bordure noire",
+     "face": "recto",
+     "point": "Encre",
+     "vrai": "Pleine, bord lisse",
+     "faux": "Points, escalier",
+     "mesure": "trame",
+     "source": "https://www.cgccards.com/news/article/11759/"
+    },
+    {
+     "zone": "tranches",
+     "face": "—",
+     "point": "Coupe",
+     "vrai": "Rugueuse (fil)",
+     "faux": "Nette",
+     "mesure": "forme",
+     "source": "https://allvintagecards.com/guide-to-spotting-a-fake-gretzky-rookie/"
+    },
+    {
+     "zone": "toute la hauteur",
+     "face": "recto",
+     "point": "Lignes bleues verticales",
+     "vrai": "Sur certaines vraies",
+     "faux": "Jamais vues",
+     "mesure": "forme",
+     "source": "https://allvintagecards.com/guide-to-spotting-a-fake-gretzky-rookie/"
+    }
+   ]
+  },
+  {
+   "id": "1980-topps-bird-erving-magic",
+   "categorie": "Basketball",
+   "annee": 1980,
+   "fabricant": "Topps",
+   "joueur": "Larry Bird, Julius Erving, Magic Johnson",
+   "controles": [
+    {
+     "zone": "entre les vignettes",
+     "face": "recto",
+     "point": "Perforations",
+     "vrai": "Présentes",
+     "faux": "Absentes",
+     "mesure": "forme",
+     "source": "https://allvintagecards.com/how-to-spot-fake-bird-magic-rookie/"
+    },
+    {
+     "zone": "copyright",
+     "face": "verso",
+     "point": "Étoiles",
+     "vrai": "Une",
+     "faux": "Deux",
+     "mesure": "texte",
+     "source": "https://allvintagecards.com/how-to-spot-fake-bird-magic-rookie/"
+    },
+    {
+     "zone": "écran au dos de Magic",
+     "face": "verso",
+     "point": "Mot Replica",
+     "vrai": "Absent",
+     "faux": "Présent",
+     "mesure": "texte",
+     "source": "https://forums.collectors.com/discussion/979952/topps-magic-bird-rookie"
+    }
+   ]
+  },
+  {
+   "id": "1989-upper-deck-1-griffey",
+   "categorie": "Baseball",
+   "annee": 1989,
+   "fabricant": "Upper Deck",
+   "numero": "1",
+   "joueur": "Ken Griffey Jr.",
+   "controles": [
+    {
+     "zone": "hologramme",
+     "face": "verso",
+     "point": "Hologramme",
+     "vrai": "Profondeur, métallique",
+     "faux": "Plat, imprimé",
+     "mesure": "holo",
+     "source": "https://junkwaxmuseum.com/cards/1989-upper-deck-ken-griffey-jr-1/"
+    },
+    {
+     "zone": "carton",
+     "face": "—",
+     "point": "Teinte",
+     "vrai": "Légèrement crème",
+     "faux": "Plus blanc",
+     "mesure": "couleur",
+     "source": "https://junkwaxmuseum.com/cards/1989-upper-deck-ken-griffey-jr-1/"
+    }
+   ]
+  },
+  {
+   "id": "2000-skybox-impact-27-brady",
+   "categorie": "Football",
+   "annee": 2000,
+   "fabricant": "SkyBox",
+   "numero": "27",
+   "joueur": "Tom Brady",
+   "controles": [
+    {
+     "zone": "partout",
+     "face": "recto",
+     "point": "Couleurs et trame",
+     "vrai": "Couleurs d'origine, sans points visibles",
+     "faux": "Couleurs décalées, points de trame",
+     "mesure": "couleur",
+     "source": "https://www.cgccards.com/news/article/10256/"
+    },
+    {
+     "zone": "bordure bleue",
+     "face": "recto",
+     "point": "Lignes noires",
+     "vrai": "Nettes et franches",
+     "faux": "Floues",
+     "mesure": "trame",
+     "source": "https://sports.yahoo.com/videos/spot-fake-sports-cards-101-213012610.html"
+    }
+   ]
+  },
+  {
+   "id": "2000-playoff-contenders-brady",
+   "categorie": "Football",
+   "annee": 2000,
+   "fabricant": "Playoff",
+   "joueur": "Tom Brady",
+   "controles": [
+    {
+     "zone": "surface",
+     "face": "recto",
+     "point": "Brillance",
+     "vrai": "Légèrement brillante",
+     "faux": "Plus glissante et brillante",
+     "mesure": "holo",
+     "source": "https://www.beckett.com/news/how-to-spot-fake-2000-playoff-contenders-tom-brady-rookie-card/"
+    },
+    {
+     "zone": "encadré haut gauche",
+     "face": "verso",
+     "point": "Texte 1999 Team Stats Scoring",
+     "vrai": "Net",
+     "faux": "Flou",
+     "mesure": "trame",
+     "source": "https://www.beckett.com/news/how-to-spot-fake-2000-playoff-contenders-tom-brady-rookie-card/"
+    }
+   ]
+  },
+  {
+   "id": "panini-prizm-silver",
+   "categorie": "Basketball",
+   "fabricant": "Panini",
+   "note": "ex. 2018 Prizm Luka Dončić #280",
+   "controles": [
+    {
+     "zone": "surface",
+     "face": "recto",
+     "point": "Effet prisme",
+     "vrai": "Change de teinte en lumière inclinée",
+     "faux": "Terne et figé",
+     "mesure": "holo",
+     "source": "https://pullmarket.io/learn/panini-prizm-basketball-guide"
+    }
+   ]
+  },
+  {
+   "id": "pokemon-base-4-charizard",
+   "categorie": "Pokémon",
+   "annee": 1999,
+   "serie": "Base Set",
+   "numero": "4/102",
+   "nom": "Charizard",
+   "controles": [
+    {
+     "zone": "sous l'illustration, à gauche",
+     "face": "recto",
+     "point": "Tampon Edition 1",
+     "vrai": "1re édition toujours shadowless ; tampon net",
+     "faux": "Tampon + ombre = faux ; noir/brillance différents, relief",
+     "mesure": "forme",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    },
+    {
+     "zone": "droite du cadre",
+     "face": "recto",
+     "point": "Ombre portée",
+     "vrai": "Absente (1re éd., shadowless)",
+     "faux": "—",
+     "mesure": "forme",
+     "source": "https://t206cards.com/checklists/pokemon-base-set/charizard"
+    },
+    {
+     "zone": "droite du cadre",
+     "face": "recto",
+     "point": "Symbole de série",
+     "vrai": "Aucun",
+     "faux": "Présent = réimpression",
+     "mesure": "forme",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    },
+    {
+     "zone": "illustration",
+     "face": "recto",
+     "point": "Holo",
+     "vrai": "Starlight dans l'illustration seulement",
+     "faux": "Plat, granuleux, partout",
+     "mesure": "holo",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    },
+    {
+     "zone": "texte",
+     "face": "recto",
+     "point": "Données",
+     "vrai": "120 PV, Fire Spin, retraite 3, Mitsuhiro Arita",
+     "faux": "Erreurs, polices",
+     "mesure": "texte",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    },
+    {
+     "zone": "bas",
+     "face": "recto",
+     "point": "Copyright",
+     "vrai": "©1995, 96, 98, 99 … ©1999 Wizards (1re éd.)",
+     "faux": "Autre",
+     "mesure": "texte",
+     "source": "https://pullmarket.io/learn/1st-edition-charizard-guide"
+    }
+   ]
+  },
+  {
+   "id": "pokemon-xy-flashfire-108-m-charizard-ex",
+   "categorie": "Pokémon",
+   "annee": 2014,
+   "serie": "XY Flashfire",
+   "numero": "108/106",
+   "nom": "M Charizard EX",
+   "controles": [
+    {
+     "zone": "bas",
+     "face": "recto",
+     "point": "Copyright",
+     "vrai": "2014",
+     "faux": "2016 (variante connue)",
+     "mesure": "texte",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    },
+    {
+     "zone": "surface",
+     "face": "recto",
+     "point": "Texture gravée",
+     "vrai": "Palpable",
+     "faux": "Lisse ou imprimée",
+     "mesure": "holo",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    },
+    {
+     "zone": "bordures gauche et bas",
+     "face": "recto",
+     "point": "Jointure",
+     "vrai": "Propre",
+     "faux": "Mal jointe",
+     "mesure": "forme",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    }
+   ]
+  },
+  {
+   "id": "pokemon-xy-flashfire-69-m-charizard-ex",
+   "categorie": "Pokémon",
+   "annee": 2014,
+   "serie": "XY Flashfire",
+   "numero": "69/106",
+   "nom": "M Charizard EX",
+   "controles": [
+    {
+     "zone": "bas",
+     "face": "recto",
+     "point": "Copyright",
+     "vrai": "2014",
+     "faux": "Autre année",
+     "mesure": "texte",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    },
+    {
+     "zone": "logo EX, texte",
+     "face": "recto",
+     "point": "Holo",
+     "vrai": "Brillance du logo change à l'inclinaison, pas d'arc-en-ciel sur le texte",
+     "faux": "Arc-en-ciel sur le texte",
+     "mesure": "holo",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    }
+   ]
+  },
+  {
+   "id": "pokemon-generations-12-m-charizard-ex",
+   "categorie": "Pokémon",
+   "annee": 2016,
+   "serie": "XY Generations",
+   "numero": "12/83",
+   "nom": "M Charizard EX",
+   "controles": [
+    {
+     "zone": "bas",
+     "face": "recto",
+     "point": "Copyright",
+     "vrai": "2016",
+     "faux": "Autre année",
+     "mesure": "texte",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    }
+   ]
+  },
+  {
+   "id": "pokemon-svp-085-pikachu-grey-felt-hat",
+   "categorie": "Pokémon",
+   "annee": 2023,
+   "serie": "SV Promo",
+   "numero": "085",
+   "nom": "Pikachu with Grey Felt Hat",
+   "note": "carte sans texture : son absence est normale",
+   "controles": [
+    {
+     "zone": "dos",
+     "face": "verso",
+     "point": "Couleur",
+     "vrai": "Indigo de l'ère SV",
+     "faux": "Cyan plus clair",
+     "mesure": "couleur",
+     "source": "https://jkindex.io/articles/pokemon/pokemon-van-gogh-pikachu-grey-felt-hat-value-2026"
+    },
+    {
+     "zone": "illustration",
+     "face": "recto",
+     "point": "Couleurs",
+     "vrai": "Tons d'huile chauds",
+     "faux": "Jaune néon, traits cyan",
+     "mesure": "couleur",
+     "source": "https://validoe.com/how-to-spot-fake-non-textured-pokemon-cards/"
+    }
+   ]
+  },
+  {
+   "id": "pokemon-sv151-199-charizard-ex",
+   "categorie": "Pokémon",
+   "annee": 2023,
+   "serie": "Scarlet & Violet 151",
+   "numero": "199/165",
+   "nom": "Charizard ex",
+   "controles": [
+    {
+     "zone": "surface",
+     "face": "recto",
+     "point": "Texture",
+     "vrai": "Sur toute la carte",
+     "faux": "Absente ou partielle",
+     "mesure": "holo",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    },
+    {
+     "zone": "texte",
+     "face": "recto",
+     "point": "Données",
+     "vrai": "330 PV, Brave Wing, Explosive Vortex, miki kudo",
+     "faux": "Erreurs",
+     "mesure": "texte",
+     "source": "https://www.rorzcards.com/fake-pokemon-cards/charizard/"
+    }
+   ]
+  }
+ ],
+ "signatures": [
+  {
+   "joueur": "Michael Jordan",
+   "authentique": "Exclusivité Upper Deck depuis 1991 ; certificat UDA quasi systématique",
+   "pieges": "Faux certificats et hologrammes UDA",
+   "sources": [
+    "https://allvintagecards.com/a-guide-to-authenticating-michael-jordan-autographs/",
+    "https://airshow23.com/authentication/"
+   ]
+  },
+  {
+   "joueur": "LeBron James",
+   "authentique": "Signatures récentes via Upper Deck",
+   "pieges": "Signature récente non certifiée Upper Deck : très peu probable",
+   "sources": [
+    "https://powerssportsmemorabilia.com/blogs/news/top-10-faked-sports-autographs-dont-get-burned-watch-before-your-next-big-purchase"
+   ]
+  },
+  {
+   "joueur": "Kobe Bryant",
+   "authentique": "Rapide, fluide, initiales K et B dominantes ; très variable au début",
+   "pieges": "Très contrefait ; fac-similés imprimés sur maillots",
+   "sources": [
+    "https://truesignaturecheck.com/kobe-bryant-autograph-authentication-check-by-experts/",
+    "https://kobememorabilia.com/kobe-bryant-autographs/"
+   ]
+  },
+  {
+   "joueur": "Mickey Mantle",
+   "authentique": "—",
+   "pieges": "Signatures clubhouse (Pete Previte) ; faux de l'opération Bullpen",
+   "sources": [
+    "https://www.mlb.com/news/jim-bouton-dies-at-80",
+    "https://sportscollectorsdigest.com/collecting-101/forgery-the-bane-of-the-hobby-of-sports-collectors"
+   ]
+  },
+  {
+   "joueur": "Babe Ruth",
+   "authentique": "« Babe » entre guillemets seulement jusqu'au milieu des années 1920",
+   "pieges": "Feutre impossible ; signatures de Claire Ruth",
+   "sources": [
+    "https://sportscollectorsdigest.com/autographs/look-for-telling-signs-in-historic-signatures"
+   ]
+  },
+  {
+   "joueur": "Pelé",
+   "authentique": "P en spirale, première boucle du e plus grande, accent en cercle ouvert/allongé",
+   "pieges": "Facile à imiter",
+   "sources": [
+    "https://live.autographmagazine.com/forum/topics/input-on-authenticity-of-pele-autograph"
+   ],
+   "fiabilite": "forum, à recouper"
+  },
+  {
+   "joueur": "Muhammad Ali",
+   "authentique": "Voir site de référence",
+   "pieges": "Autopens, pré-imprimés, secrétariat",
+   "sources": [
+    "https://www.aliautos.com/forgeries-etc"
+   ]
+  }
+ ],
+ "regles_signature": [
+  {
+   "regle": "Signature imprimée",
+   "indice": "trame de points, encre uniforme, pas de relief en lumière rasante",
+   "mesure": "trame, holo"
+  },
+  {
+   "regle": "Autopen / impression",
+   "indice": "deux signatures superposables à l'identique",
+   "mesure": "comparaison avec toutes les signatures du même joueur"
+  },
+  {
+   "regle": "Autocollant déplacé",
+   "indice": "bords de l'étiquette, colle, décalage avec le design",
+   "mesure": "holo, forme"
+  },
+  {
+   "regle": "Anachronisme",
+   "indice": "instrument inexistant à la date (feutre avant 1964)",
+   "mesure": "saisie + photo"
+  }
+ ]
+}
