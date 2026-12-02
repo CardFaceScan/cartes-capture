@@ -119,6 +119,26 @@
       for (const j of catalogue.joueurs) { const n = norm(j.nom); if (nT.includes(n)) { best = j; break; } }
       if (best) { res.nom = best.nom; res.categorie = res.categorie || 'Basketball'; res.confiance.nom = 'high'; }
     }
+    // key cards in the catalogue: the player's cards whose printed clues are read on this card
+    if (res.nom && catalogue && catalogue.cartes) {
+      const sq = x => norm(x).replace(/[^a-z0-9]/g, ''), nT = sq(T), cands = [];
+      for (const c of catalogue.cartes) {
+        if (!c.indices_texte || !(c.joueurs || []).some(j => norm(j) === norm(res.nom))) continue;
+        let sc = 0; for (const k of c.indices_texte) if (nT.includes(sq(k))) sc += 3;
+        if (c.numero && res.numero && norm(c.numero) === norm(res.numero)) sc += 4;
+        if (sc >= 3) cands.push({ id: c.id, serie_id: c.serie_id, numero: c.numero, score: sc });
+      }
+      cands.sort((a, b) => b.score - a.score);
+      if (cands.length) {
+        res.cartesCles = cands.slice(0, 5);
+        const c0 = cands[0];
+        if (!cands[1] || c0.score > cands[1].score) {
+          const se = (catalogue.series || []).find(x => x.id === c0.serie_id);
+          res.carteId = c0.id; if (se && !res.serie) res.serie = se.libelle; if (c0.numero && !res.numero) res.numero = c0.numero;
+          res.confiance.serie = c0.score >= 6 ? 'high' : 'medium';
+        }
+      }
+    }
     if (!res.nom) { // most name-like line: two or three capitalised words, no digits
       const lignes = T.split('\n').map(s => s.trim()).filter(s => /^([A-ZÀ-Ý][A-Za-zÀ-ÿ'’.\-]+)(\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’.\-]+){1,2}$/.test(s) && s.length <= 32);
       if (lignes[0]) { res.nom = lignes[0]; res.confiance.nom = 'low'; }
