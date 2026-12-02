@@ -55,6 +55,7 @@ textarea{min-height:64px}
 .alerte{border:1.5px solid var(--wait);border-radius:10px;padding:4px 12px;margin:8px 0;font-size:14px}.alerte p{margin:6px 0}
 .defauts{grid-column:1/-1;margin:0;padding-left:0;list-style:none;font-size:13px}.defauts li{padding:2px 0}.defauts b{display:inline-block;min-width:28px;color:var(--wait)}.defauts li.grave b{color:#ff6b6b}
 #feuilleVue{position:fixed;inset:0;z-index:50;background:#0b0b0d;overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 24px}#feuilleVue>div{max-width:520px;margin:0 auto}#feuilleVue[hidden]{display:none}#controle{position:absolute;inset:0;display:grid;place-items:center;background:#000d;z-index:5;text-align:center;padding:24px}#controle b{display:block;font:700 28px "Barlow Condensed";text-transform:uppercase;color:var(--wait)}#controle p{max-width:420px;margin:10px auto 16px}#controle .barre{justify-content:center;flex-wrap:wrap}.avert{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:12px}
+#paysage{position:fixed;inset:0;display:grid;place-items:center;background:#000e;z-index:60;text-align:center;padding:24px}#paysage[hidden]{display:none}#paysage b{display:block;font:700 28px "Barlow Condensed";text-transform:uppercase;color:var(--wait)}#paysage p{max-width:420px;margin:10px auto 0}
 #etape{position:absolute;inset:0;display:grid;place-items:center;background:#000a;z-index:4;text-align:center}
 #etape .rond{width:84px;height:84px;border-radius:50%;border:5px solid rgba(255,255,255,.25);border-top-color:var(--ok);margin:0 auto 12px;position:relative}
 #etape.anim .rond{animation:tour .65s linear infinite}#etape.fait .rond{animation:none;border-color:var(--ok);background:var(--ok)}
@@ -117,6 +118,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  <div class="seg" id="choixType" role="group" aria-label="Type"><button type="button" data-type="carte" aria-pressed="true">Raw card</button><button type="button" data-type="boitier" aria-pressed="false">Graded</button></div>
  <div style="margin:14px 0"><button type="button" class="prim" id="btnScan" style="width:100%;min-height:56px;font-size:19px">Scan a card</button></div>
  <p class="small err" id="errCam"></p>
+ <p class="small" id="exportScan" hidden><button type="button" id="btnExportScan" style="min-height:38px;padding:4px 12px">Export scans (.zip)</button> <span id="nbExportScan"></span></p>
  <h2>Certificate</h2>
  <p class="small">Check a grading certificate: ours, or the certificate number of a graded slab.</p>
  <div class="g2"><div><label for="cOrg">Company</label><select id="cOrg"><option value="app">This app</option><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option></select></div><div><label for="cNum">Certificate number</label><input id="cNum" inputmode="text" autocomplete="off"></div></div>
@@ -215,6 +217,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
 <section id="vue" hidden>
  <header><h3 id="titre" style="margin:0;text-transform:uppercase">Front</h3><div class="barre" style="margin:0"><button type="button" id="btnLampe" hidden style="min-height:38px;padding:4px 12px">Light</button><button type="button" id="btnFermer" style="min-height:38px;padding:4px 12px">Stop</button></div></header>
  <div id="scene"><video id="video" playsinline muted autoplay></video><canvas id="overlay"></canvas>
+  <div id="paysage" hidden><div><b>Hold the phone upright</b><p>The screen turned sideways. Turn the phone back to portrait: a few degrees of tilt are enough.</p></div></div>
   <div id="controle" hidden><div><b>Check</b><p></p><div class="barre"><button type="button" class="prim"></button><button type="button"></button></div></div></div>
   <div id="etape" hidden><div><div class="rond"></div><b>Corners</b><div class="etat small"></div><span></span></div></div>
   <div id="retourne" hidden><div><svg viewBox="0 0 120 120" aria-hidden="true"><g class="c"><rect x="34" y="18" width="52" height="76" rx="5" fill="#f3f4f6"/><rect x="40" y="24" width="40" height="64" rx="2" fill="#d4202c"/></g><path d="M30 104c18 10 42 10 60 0" stroke="#22d36b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M84 96l8 8-11 3" stroke="#22d36b" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>

@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.5';
+const APP_VERSION = 'v10.6';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -70,6 +70,7 @@ async function renderListe() {
   urls.splice(0).forEach(u => URL.revokeObjectURL(u));
   let L = []; try { L = (await DB.tout()).sort((a, b) => b.cree.localeCompare(a.cree)); } catch (e) { $('#errCam').textContent = 'Phone storage unavailable (private browsing?).'; }
   const nouv = L.filter(c => !c.exporte).length;
+  $('#exportScan').hidden = !nouv; $('#nbExportScan').textContent = nouv ? `${nouv} not transferred yet` : '';
   $('#nbLot').textContent = L.length; $('#nbNouv').textContent = L.length ? `${nouv} to transfer` : ''; $('#btnExport').disabled = !nouv; $('#btnExportTout').disabled = !L.length;
   const u = b => { if (!b) return ''; const x = URL.createObjectURL(b); urls.push(x); return x; };
   $('#liste').innerHTML = L.length ? L.map(c => {
@@ -106,7 +107,7 @@ async function exporter(tout) {
   const quand = new Date().toISOString(); for (const c of L) { c.exporte = quand; await DB.put(c); } // cards stay on the phone
   renderListe();
 }
-$('#btnExport').onclick = () => exporter(false); $('#btnExportTout').onclick = () => exporter(true);
+$('#btnExportScan').onclick = () => exporter(false); $('#btnExport').onclick = () => exporter(false); $('#btnExportTout').onclick = () => exporter(true);
 
 /* ---------- Camera ---------- */
 async function ouvrirCamera() {
@@ -133,6 +134,7 @@ function nouvelleFace(i) {
   $('#titre').textContent = `${TYPES[type].nom} · ${TYPES[type].libFaces[i]}`; $('#btnTerminer').disabled = true; $('#btnTerminer').textContent = 'Finish this side';
 }
 $('#btnScan').onclick = async () => {
+  if (window.App && App.liberer) App.liberer(); // the catalogue files take memory the camera images need
   if (!(await ouvrirCamera())) return;
   S = { exemplaire: App.aCertifier || null, categorie: type === 'carte' ? categorieAccueil() : '', faces: [], debut: Date.now(), idFiche: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, version_app: APP_VERSION, journal: [] } };
   nouvelleFace(0);
@@ -231,7 +233,13 @@ const cibleCoin = (r, i) => [r.width * [0.3, 0.7, 0.7, 0.3][i], r.height * [0.33
 const cibleBord = (r, k) => [r.width * [0.5, 0.7, 0.5, 0.3][k], r.height * [0.33, 0.5, 0.67, 0.5][k]];
 
 /* ---------- Analysis loop ---------- */
+/* iPhone cannot lock portrait in a web app: when the screen turns sideways (phone tilted too far), the camera image turns too.
+   The analysis waits until the phone is upright again, so no sideways frame is kept. */
+const deTravers = () => innerWidth > innerHeight;
 function analyser() {
+  const tr = deTravers(); $('#paysage').hidden = !tr;
+  if (tr) { if (S && !S.travers) { S.travers = true; journal('screen turned sideways: paused'); } return; }
+  if (S && S.travers) { S.travers = false; journal('upright again'); pauseJusqua = Date.now() + 600; }
   if (enCours || !S || Date.now() < pauseJusqua) return; enCours = true;
   try {
     const v = $('#video'); if (!v.videoWidth) return;
@@ -616,6 +624,7 @@ function dessinerBord(x, r, E, P) {
 }
 
 /* ---------- Assembly ---------- */
+function estNoir(cv) { try { const t = document.createElement('canvas'); t.width = t.height = 16; const x = t.getContext('2d'); x.drawImage(cv, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; t.width = t.height = 0; return s / (d.length / 4) < 6; } catch (e) { return false; } }
 const versBlob = (c, q = 0.92) => new Promise(ok => c.toBlob(ok, 'image/jpeg', q));
 function mini(c) { const t = document.createElement('canvas'), k = 300 / c.height; t.height = 300; t.width = Math.round(c.width * k); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); return t; }
 async function assemblerTout() {
@@ -647,6 +656,8 @@ async function assemblerTout2() {
     for (const z of r.bordsZoom) if (z) z.blob = await versBlob(z.canvas, 0.9);
     liberer(F); res.push(r);
   }
+  /* An iPhone short of memory gives empty (black) images instead of an error: say so plainly. */
+  S.noir = res.some(r => estNoir(r.canvas)); if (S.noir) journal('assembled image is black: phone short of memory');
   const images = await Promise.all(res.map(r => versBlob(r.canvas))), minis = await Promise.all(res.map(r => versBlob(mini(r.canvas), 0.8)));
   const surfaces = {}, coins = {}, bords = {};
   for (const [i, r] of res.entries()) {
@@ -739,6 +750,7 @@ function afficherFiche() {
   } else $('#sousNotes').innerHTML = '';
   $('#form').reset(); if (R2.categorie) $('#fCat').value = R2.categorie; appliquerProfil(R2.categorie || $('#fCat').value); $('#refInfo').textContent = ''; $('#lectureInfo').textContent = ''; $('#lectureCands').innerHTML = ''; document.querySelectorAll('.suggere').forEach(e => e.classList.remove('suggere'));
   $('#ficheTitre').textContent = (type === 'carte' ? 'Card scanned' : 'Slab scanned') + (R2.incomplet ? ' (partial)' : '');
+  if (S.noir) { const p = document.createElement('p'); p.className = 'alerte'; p.textContent = 'The phone ran short of memory while putting the images together, so they came out black and the card could not be graded. The raw images are kept: export the scan (button on the Scan tab). Then close other apps and scan again.'; $('#faces').before(p); }
   $('#ficheInfo').textContent = 'Already saved on the phone' + (R2.brut.length ? `, with ${R2.brut.length} raw images (diagnostic mode)` : '') + '. Fill in the details if you wish.';
   $('#vue').hidden = true; $('#fiche').hidden = false; scrollTo(0, 0);
 }

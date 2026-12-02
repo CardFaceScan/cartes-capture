@@ -26,6 +26,9 @@ async function chargerTopps() {
     indexe = 0;
   } catch (e) { console.error(e); }
 }
+let libere = false;
+function liberer() { if (!FICHIERS.length) return; FICHIERS = []; prodParId = {}; indexe = 0; libere = true; } // during a scan (memory)
+async function rechargerSiLibere() { if (!libere) return false; libere = false; await chargerTopps(); indexer(); return true; }
 const nbFichiers = () => FICHIERS.reduce((n, d) => n + d.cartes.length, 0);
 function indexer() {
   const C = CAT(); if (!C.cartes || !C.cartes.length) return false;
@@ -123,7 +126,8 @@ function onglet(t, empiler) {
   $('#vue').hidden = true; $('#fiche').hidden = true;
   const racine = ['copie', 'ref', 'ajout', 'compte'].includes(t) ? (pile.find(x => ['library', 'catalogue', 'scan', 'learn'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  if (t === 'library') renderBiblio(); if (t === 'catalogue') renderCatalogue(); if (t === 'compte') renderCompte(); if (t === 'scan') bandeauCertif();
+  if (libere && ['library', 'catalogue', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
+  if (t === 'library') renderBiblio(); if (t === 'catalogue') renderCatalogue(); if (t === 'compte') renderCompte(); if (t === 'scan') { bandeauCertif(); if (window.Capture) Capture.renderListe(); }
   try { localStorage.setItem('onglet', ['library', 'catalogue', 'scan', 'learn'].includes(t) ? t : racine); } catch (e) {}
   scrollTo(0, 0);
 }
@@ -463,7 +467,7 @@ async function renderCompte() {
 window.App = {
   aCertifier: null, onglet,
   async scanEnregistre(rec, exId) {
-    indexer();
+    await rechargerSiLibere(); indexer();
     let x = null; try { x = await creerDepuisScan(rec, exId, rec.champs.possede !== false); } catch (e) { console.error(e); }
     App.aCertifier = null;
     if (x) { onglet('library'); ouvrirEx(x.id); } else onglet('scan');
@@ -474,7 +478,7 @@ window.App = {
     for (const [id, k] of Object.entries(m)) if (x.champs[k] && !$(id).value) $(id).value = x.champs[k];
     $('#fStatut').value = x.possede ? 'In my cards' : 'Watchlist (not mine)';
   },
-  trouverRef, indexer
+  trouverRef, indexer, liberer
 };
 document.addEventListener('DOMContentLoaded', async () => {
   const debut = () => { let t = 'scan'; try { t = localStorage.getItem('onglet') || 'scan'; } catch (e) {} onglet(['library', 'catalogue', 'scan', 'learn'].includes(t) ? t : 'scan'); };
