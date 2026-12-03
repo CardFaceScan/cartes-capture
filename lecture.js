@@ -66,14 +66,16 @@
       const m2 = /(?:^|[^A-Za-z0-9])((?:TG|GG|SV|RC|SWSH|XY|SM|BW|H)?\d{1,3}[a-z]?)\s*\/\s*((?:TG|GG|SV|RC|SWSH|XY|SM|BW|H)?\d{1,3})\b/.exec(bg.text || '');
       if (m2) { res.numero = m2[1].replace(/^0+(?=\d)/, ''); res.total = m2[2]; }
       // the slash of "098/182" is often read as 4, 1, l or |: kept only as a guess, confirmed later against the card list
-      else { const m3 = /\b(\d{3})[41lI|\\](\d{3})\b/.exec(bg.text || ''); if (m3) res.devine = { numero: m3[1].replace(/^0+(?=\d)/, ''), total: m3[2] };
+      else { let m3 = /\b(\d{3})[41lI|\\](\d{3})\b/.exec(bg.text || ''); if (m3) res.devine = { numero: m3[1].replace(/^0+(?=\d)/, ''), total: m3[2] };
         // only part of it read ("085/18", "085"): a three-digit number with a leading zero is kept as a guess
+        // "27/1110": the rarity dot printed right after the total read as a digit
+        else if ((m3 = /(?:^|[^\d])(\d{1,3})\s*\/\s*(\d{2,3})\d(?!\d)/.exec(bg.text || ''))) res.devine = { numero: m3[1].replace(/^0+(?=\d)/, ''), total: m3[2] };
         else { const m4 = /(?:^|[^\d])(0\d{2})\s*(?:[\/|]\s*(\d{1,3}))?/.exec(bg.text || ''); if (m4) res.devine = { numero: m4[1].replace(/^0+(?=\d)/, ''), total: m4[2] || '', partiel: true }; } }
     }
     // "#12" style numbers are sports cards: never for Pokémon, and never the "HP 220" of the top line
     const mNo = /(?:#|No\.?\s?)(\d{1,4}[A-Z]?)\b/.exec(bas.text || ''); if (!res.numero && mNo && res.categorie !== 'Pokémon' && !(opts && opts.categorie === 'Pokémon')) res.numero = mNo[1];
     // year: copyright first, then a season "2023-24"
-    const mAn = /[©Ⓒ@]\s*(?:\d{4}\s*[-–]\s*)?((?:19|20)\d{2})/.exec(T) || /\b((?:19[5-9]|20[0-3])\d)\b/.exec(bas.text || '');
+    const mAn = /[©Ⓒ@]\s*(?:\d{4}\s*[-–]\s*)?((?:19|20)\d{2})/.exec(T) || /((?:19|20)\d{2})\s*\S?\s*[A-Za-z]?[oó0]k[eé]m[oa0]n/i.exec(T) || /\b((?:19[5-9]|20[0-3])\d)\b/.exec(bas.text || '');
     if (mAn && +mAn[1] <= new Date().getFullYear()) res.annee = +mAn[1];
     const mSa = /\b((?:19|20)\d{2})\s*[-–]\s*(\d{2})\b/.exec(T); if (mSa) res.saison = `${mSa[1]}-${mSa[2]}`;
     for (const m of MARQUES) if (new RegExp('\\b' + m.replace(/[.*+?^${}()|[\]\\']/g, '\\$&') + '\\b', 'i').test(T)) { res.marque = m; break; }
@@ -109,6 +111,7 @@
         res.candidats = cands.slice(0, 8);
         // number read with one wrong digit, but only one card of this Pokémon fits: the card list gives the right number
         if (cands[0] && cands[0].score >= 5 && (!cands[1] || cands[0].score > cands[1].score) && res.numero && norm(cands[0].numero) !== norm(res.numero)) { res.numeroLu = res.numero; res.numero = cands[0].numero; res.total = String(cands[0].total); }
+        else if (cands[0] && cands[0].score >= 5 && (!cands[1] || cands[0].score > cands[1].score) && res.numero && norm(cands[0].numero) === norm(res.numero) && res.total && +res.total !== cands[0].total) res.total = String(cands[0].total); // total misread
         if (cands[0] && cands[0].score >= 5 && (!cands[1] || cands[0].score > cands[1].score)) { res.serie = cands[0].set; res.nomCarte = P.affichage[cands[0].nom] || cands[0].nom; if (res.langue === 'en' || best.d > 0 || norm(best.mot) === norm(en)) res.nom = res.nomCarte; res.annee = res.annee || cands[0].annee; res.confiance.serie = cands[0].score >= 8 ? 'high' : 'medium'; }
       }
     }

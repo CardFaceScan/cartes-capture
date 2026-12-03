@@ -17,7 +17,8 @@ function confiances(res, faces, centrage, g, etui) {
   if (c.centrage === 'low') refaire.push('Centering: hold the phone flat, straight above the card, the whole card in the frame, without glare on the borders.');
   if (c.coins === 'low') refaire.push('Corners: about 10 cm away, wait until the corner turns green and the image is sharp, for each of the 8 corners.');
   if (c.bords === 'low') refaire.push('Edges: lay the middle of each edge on the white line, close up, and hold until it turns green.');
-  if (c.surface === 'low') refaire.push('Surface: do the full circle and the 4 low-angle views, with the light on.');
+  const rasTous = faces.every(F => (F.rasants || []).filter(Boolean).length >= 3);
+  if (c.surface === 'low') refaire.push(rasTous && res.some(r => (r.recalees ?? 9) <= 3) ? 'Surface: the views of the full circle could not be lined up with each other, which happens when the card is strongly bent or crumpled. The surface map is missing; creases reaching an edge are still counted.' : 'Surface: do the full circle and the 4 low-angle views, with the light on.');
   return { ...c, refaire };
 }
 

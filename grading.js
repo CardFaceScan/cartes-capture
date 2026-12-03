@@ -194,23 +194,26 @@
     // tears: a thin dark line that starts at the very edge and runs into the printed border (a cut through the card).
     // Scanned pixel by pixel (a tear is only 2-4 px wide), each pixel compared with the same depth a little further along
     // the edge, so printed text or patterns that do not touch the edge are not taken for a tear.
-    const dechirures = [], T = Math.round(t1 - t0), QT = Math.round(Math.max(12, m * 0.045)), lumv = new Float32Array(T * QT);
-    for (let i = 0; i < T; i++) { const t = t0 + i, e = ref[Math.min(299, Math.floor(i / T * 300))]; for (let q = 0; q < QT; q++) { const p = px(t, e + 1 + q); lumv[i * QT + q] = p ? lumP(p) : -1; } }
-    const W2 = 18, sombre = new Uint8Array(T * QT);
-    for (let q = 0; q < QT; q++) for (let i = 0; i < T; i++) { const v = lumv[i * QT + q]; if (v < 0) continue;
-      const vs = []; for (let j = i - W2; j <= i + W2; j += 3) if (j >= 0 && j < T && Math.abs(j - i) > 4) { const u = lumv[j * QT + q]; if (u >= 0) vs.push(u); }
-      if (vs.length < 4) continue; vs.sort((x, y) => x - y); const md = vs[vs.length >> 1]; if (v < md - Math.max(22, md * 0.13)) sombre[i * QT + q] = 1; }
+    const dechirures = [], rejets = [], T = Math.round(t1 - t0), QT = Math.round(Math.max(18, m * 0.07)), rgb = new Float32Array(T * QT * 3).fill(-1);
+    for (let i = 0; i < T; i++) { const t = t0 + i, e = ref[Math.min(299, Math.floor(i / T * 300))]; for (let q = 0; q < QT; q++) { const p = px(t, e + 1 + q); if (p) rgb.set(p.slice(0, 3), (i * QT + q) * 3); } }
+    const coul = s0 => rgb[s0 * 3] < 0 ? null : [rgb[s0 * 3], rgb[s0 * 3 + 1], rgb[s0 * 3 + 2]];
+    // plain printed border? (full-art cards have the picture up to the edge, where a stroke means nothing)
+    const ech = []; for (let i = 0; i < T; i += 7) for (let q = 0; q < QT; q += 3) { const c = coul(i * QT + q); if (c) ech.push(c); }
+    const cBande = ech.length ? medv(ech) : null, uni = ech.length ? ech.filter(c => dd(c, cBande) < 70).length / ech.length : 0;
+    // each pixel against the same depth a little further along the edge: a crack (dark cut or white paper core) stands out
+    const W2 = 18, marque = new Uint8Array(T * QT);
+    for (let q = 0; q < QT; q++) for (let i = 0; i < T; i++) { const c = coul(i * QT + q); if (!c) continue;
+      const vs = []; for (let j = i - 60; j <= i + 60; j += 4) if (j >= 0 && j < T && Math.abs(j - i) >= 20) { const u = coul(j * QT + q); if (u) vs.push(u); }
+      if (vs.length < 6) continue; const md = medv(vs); if (dd(c, md) > 75) marque[i * QT + q] = 1; }
     const vu = new Uint8Array(T * QT), pile = [];
-    for (let i = 0; i < T; i++) for (let q = 0; q < 4; q++) { const s0 = i * QT + q; if (!sombre[s0] || vu[s0]) continue;
+    for (let i = 0; i < T; i++) for (let q = 0; q < 4; q++) { const s0 = i * QT + q; if (!marque[s0] || vu[s0]) continue;
       let qmax = 0, imin = i, imax = i, nb = 0; pile.push(s0); vu[s0] = 1;
       while (pile.length) { const s1 = pile.pop(), ii = (s1 / QT) | 0, qq = s1 % QT; nb++; qmax = Math.max(qmax, qq); imin = Math.min(imin, ii); imax = Math.max(imax, ii);
-        for (let di = -1; di <= 1; di++) for (let dq = -1; dq <= 1; dq++) { const i2 = ii + di, q2 = qq + dq; if (i2 < 0 || i2 >= T || q2 < 0 || q2 >= QT) continue; const s2 = i2 * QT + q2; if (sombre[s2] && !vu[s2]) { vu[s2] = 1; pile.push(s2); } } }
-      const prof2 = qmax + 1, larg = imax - imin + 1;
-      // only on a plain printed border (full-art cards have the picture up to the edge, where a dark stroke means nothing)
-      const voisins = []; for (const [j0, j1] of [[imin - 160, imin - 40], [imax + 40, imax + 160]]) for (let j = Math.max(0, j0); j < Math.min(T, j1); j += 2) for (let q = 0; q < QT; q += 2) { const u = lumv[j * QT + q]; if (u >= 0) voisins.push(u); }
-      if (voisins.length < 200) continue; voisins.sort((x, y) => x - y); const vm = voisins[voisins.length >> 1], ecart = voisins.map(u => Math.abs(u - vm)).sort((x, y) => x - y)[voisins.length >> 1];
-      if (prof2 >= QT * 0.6 && larg <= prof2 * 2.5 && nb <= larg * prof2 * 0.6 && vm > 110 && ecart <= 6) dechirures.push({ pos: +((imin + imax) / 2 / T).toFixed(3), profondeur: +(prof2 / m).toFixed(3), largeur: larg, n: nb, fond: Math.round(vm), ecart: +ecart.toFixed(1) }); }
-    return { canvas: out, ok: true, entailles: entailles / prof.length, usure: n ? u / n : 0, dechirures };
+        for (let di = -1; di <= 1; di++) for (let dq = -1; dq <= 1; dq++) { const i2 = ii + di, q2 = qq + dq; if (i2 < 0 || i2 >= T || q2 < 0 || q2 >= QT) continue; const s2 = i2 * QT + q2; if (marque[s2] && !vu[s2]) { vu[s2] = 1; pile.push(s2); } } }
+      const prof2 = qmax + 1, larg = imax - imin + 1; if (prof2 < QT * 0.6) continue;
+      const d = { pos: +((imin + imax) / 2 / T).toFixed(3), profondeur: +(prof2 / m).toFixed(3), largeur: larg, n: nb, uni: +uni.toFixed(2) };
+      (larg <= prof2 * 2.5 && nb <= larg * prof2 * 0.75 && d.pos >= 0.06 && d.pos <= 0.94 ? dechirures : rejets).push(d); }
+    return { rejets, uni, canvas: out, ok: true, entailles: entailles / prof.length, usure: n ? u / n : 0, dechirures };
   }
 
   const vers = (x, bar) => { for (const [lim, n] of bar) if (x <= lim) return n; return bar[bar.length - 1][1] - 1; };
@@ -222,8 +225,8 @@
       const z = f.coinsZoom || []; a.zoom = [false, false, false, false];
       for (let i = 0; i < 4; i++) { const c = z[i]; if (c && c.sigma && c.vide != null && c.correlation >= 0.7) { a.coins[i] = c.vide; a.blancCoins[i] = c.blanc; a.zoom[i] = true; } }
       // edge close-ups, when taken, replace the overview measure of that edge
-      a.zoomB = [false, false, false, false]; a.dech = [[], [], [], []];
-      for (let k = 0; k < 4; k++) { const b = (f.bordsZoom || [])[k]; if (b && b.ok) { a.bords[k] = b.entailles; a.usure[k] = b.usure; a.zoomB[k] = true; a.dech[k] = b.dechirures || []; } }
+      a.zoomB = [false, false, false, false]; a.dech = [[], [], [], []]; a.uni = [null, null, null, null];
+      for (let k = 0; k < 4; k++) { const b = (f.bordsZoom || [])[k]; if (b && b.ok) { a.bords[k] = b.entailles; a.usure[k] = b.usure; a.zoomB[k] = true; a.dech[k] = b.dechirures || []; a.uni[k] = b.uni; } }
       // background too close to the card colour on this side: overview measures are left out, only close-ups count
       a.fondFaible = !!f.fondFaible;
       if (a.fondFaible) { for (let i = 0; i < 4; i++) if (!a.zoom[i]) { a.coins[i] = null; a.blancCoins[i] = 0; } for (let k = 0; k < 4; k++) if (!a.zoomB[k]) { a.bords[k] = null; a.usure[k] = 0; } }
@@ -252,8 +255,10 @@
     const triB = parBord.slice().sort((x, y) => y.e - x.e), pireBord = triB.length ? triB[0].e : 0;
     let bords = triB.length < 2 ? null : vers(pireBord, [[0.02, 10], [0.04, 9.5], [0.07, 9], [0.1, 8.5], [0.14, 8], [0.2, 7], [0.28, 6], [0.38, 5]]);
     // a tear (cut running from the edge into the card) is major damage: edges 2, which keeps the overall grade at 3 or less
-    const dechs = A.flatMap((a, f) => a.dech.flatMap((l, k) => l.map(t => ({ f, k, ...t }))));
-    if (dechs.length) { bords = Math.min(bords ?? 2, 2); for (const t of dechs.slice(0, 3)) raisons.bords.unshift(`${FACES[A[t.f].fi]} ${COTES[t.k]} edge: tear running into the card`); }
+    // only on faces with a plain printed border all round: on a full-art face the picture reaches the edge and its strokes mean nothing
+    const bordee = a => { const u = a.uni.filter(x => x != null).sort((x, y) => x - y); return u.length >= 2 && u[(u.length - 1) >> 1] >= 0.6; };
+    const dechs = A.flatMap((a, f) => bordee(a) ? a.dech.flatMap((l, k) => l.map(t => ({ f, k, ...t }))) : []);
+    if (dechs.length) { bords = Math.min(bords ?? 2, 2); for (const t of dechs.slice(0, 3)) raisons.bords.unshift(`${FACES[A[t.f].fi]} ${COTES[t.k]} edge: crease or tear running into the card`); }
     for (const b of triB.filter(b => b.e > 0.04).slice(0, 3)) raisons.bords.push(`${FACES[A[b.f].fi]} ${COTES[b.k]} edge: ${A[b.f].usure[b.k] * 2 > A[b.f].bords[b.k] ? 'whitening / wear' : 'small nicks'}`);
     if (bords == null) raisons.bords.push('Not graded: the edges could not be told apart from the background.');
     else if (!raisons.bords.length) raisons.bords.push('Clean edges, no visible wear.');
@@ -265,6 +270,9 @@
       surface = vers(pire, [[0.4, 9.5], [0.8, 9], [1.2, 8.5], [1.7, 8], [2.3, 7], [3, 6]]);
       raisons.surface.push(pire <= 0.4 ? 'No line-shaped marks under the lamp.' : `Line-shaped marks under the lamp (total length ${Math.round(pire * 100)} % of the card height).`);
     }
+    // cracks running in from the edge are creases or tears through the card: they also limit the surface grade,
+    // even when the surface map could not be made (a crumpled card often cannot be aligned)
+    if (dechs.length) { surface = Math.min(surface ?? 10, dechs.length >= 3 ? 3 : 5); raisons.surface.unshift(`${dechs.length} crease${dechs.length > 1 ? 's' : ''} or tear${dechs.length > 1 ? 's' : ''} running into the card from the edges.`); }
     // defects with their place on each face image (fractions of the image), for the circled pictures
     const defauts = [];
     for (const c of tri.filter(c => c.e > 0.05).slice(0, 6)) { const a = A[c.f], r = a.rect, x = r.mx + (c.i === 1 || c.i === 2 ? r.W : 0), y = r.my + (c.i >= 2 ? r.H : 0);
@@ -272,7 +280,7 @@
     for (const b of triB.filter(b => b.e > 0.04).slice(0, 6)) { const a = A[b.f], r = a.rect, k = b.k, x = r.mx + (k === 1 ? r.W : k === 3 ? 0 : r.W / 2), y = r.my + (k === 0 ? 0 : k === 2 ? r.H : r.H / 2);
       defauts.push({ face: a.fi, type: 'edge', k, horiz: k % 2 === 0, x: x / r.Wt, y: y / r.Ht, grave: b.e > 0.1, texte: `${FACES[a.fi]} ${COTES[k]} edge: ${a.usure[k] * 2 > a.bords[k] ? 'whitening / wear' : 'small nicks'}` }); }
     for (const t of dechs.slice(0, 4)) { const a = A[t.f], r = a.rect, k = t.k, u = 0.1 + 0.8 * t.pos, x = r.mx + (k === 1 ? r.W : k === 3 ? 0 : u * r.W), y = r.my + (k === 0 ? 0 : k === 2 ? r.H : u * r.H);
-      defauts.push({ face: a.fi, type: 'edge', k, horiz: k % 2 === 0, x: x / r.Wt, y: y / r.Ht, r: 0.05, grave: true, texte: `${FACES[a.fi]} ${COTES[k]} edge: tear running into the card` }); }
+      defauts.push({ face: a.fi, type: 'edge', k, horiz: k % 2 === 0, x: x / r.Wt, y: y / r.Ht, r: 0.05, grave: true, texte: `${FACES[a.fi]} ${COTES[k]} edge: crease or tear running into the card` }); }
     faces.forEach((f, fi) => { for (const l of ((f.surfaceMesure && f.surfaceMesure.lignes) || []).filter(l => l.long >= 0.06).sort((x, y) => y.long - x.long).slice(0, 4)) defauts.push({ face: fi, type: 'surface', x: l.x, y: l.y, r: Math.min(0.1, Math.max(0.04, l.long * 0.4)), grave: l.long >= 0.08, texte: `${FACES[fi]} surface: line-shaped mark (${Math.round(l.long * 100)} % of the card height)` }); });
     return { coins, bords, surface, raisons, defauts, rects: A.map(a => ({ face: a.fi, ...a.rect })), details: { pireCoin: +pireCoin.toFixed(3), pireBord: +pireBord.toFixed(3), coinsParFace: A.map(a => a.coins.map(v => v == null ? null : +v.toFixed(3))), blancCoins: A.map(a => a.blancCoins.map(v => +v.toFixed(3))), usure: A.map(a => a.usure.map(v => +v.toFixed(3))), bords: A.map(a => a.bords.map(v => v == null ? null : +v.toFixed(3))), grosPlans: A.map(a => a.zoom), grosPlansBords: A.map(a => a.zoomB), dechirures: dechs } };
   }
