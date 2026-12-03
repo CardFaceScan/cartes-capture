@@ -66,7 +66,9 @@
       const m2 = /(?:^|[^A-Za-z0-9])((?:TG|GG|SV|RC|SWSH|XY|SM|BW|H)?\d{1,3}[a-z]?)\s*\/\s*((?:TG|GG|SV|RC|SWSH|XY|SM|BW|H)?\d{1,3})\b/.exec(bg.text || '');
       if (m2) { res.numero = m2[1].replace(/^0+(?=\d)/, ''); res.total = m2[2]; }
       // the slash of "098/182" is often read as 4, 1, l or |: kept only as a guess, confirmed later against the card list
-      else { const m3 = /\b(\d{3})[41lI|\\](\d{3})\b/.exec(bg.text || ''); if (m3) res.devine = { numero: m3[1].replace(/^0+(?=\d)/, ''), total: m3[2] }; }
+      else { const m3 = /\b(\d{3})[41lI|\\](\d{3})\b/.exec(bg.text || ''); if (m3) res.devine = { numero: m3[1].replace(/^0+(?=\d)/, ''), total: m3[2] };
+        // only part of it read ("085/18", "085"): a three-digit number with a leading zero is kept as a guess
+        else { const m4 = /(?:^|[^\d])(0\d{2})\s*(?:[\/|]\s*(\d{1,3}))?/.exec(bg.text || ''); if (m4) res.devine = { numero: m4[1].replace(/^0+(?=\d)/, ''), total: m4[2] || '', partiel: true }; } }
     }
     // "#12" style numbers are sports cards: never for Pokémon, and never the "HP 220" of the top line
     const mNo = /(?:#|No\.?\s?)(\d{1,4}[A-Z]?)\b/.exec(bas.text || ''); if (!res.numero && mNo && res.categorie !== 'Pokémon' && !(opts && opts.categorie === 'Pokémon')) res.numero = mNo[1];
@@ -93,14 +95,17 @@
             else if (res.numero && lev(norm(num), norm(res.numero)) === 1) sc += 3; // one digit misread
             if (res.total && s[4] && +String(res.total).replace(/\D/g, '') === s[4]) sc += 3;
             else if (res.total && s[4] && lev(String(+String(res.total).replace(/\D/g, '')), String(s[4])) === 1) sc += 2;
-            if (!res.numero && res.devine && norm(num) === norm(res.devine.numero) && s[4] === +res.devine.total) sc += 8; // guessed number confirmed by the card list
+            if (!res.numero && res.devine && norm(num) === norm(res.devine.numero)) { const tt = String(+res.devine.total || ''); // guessed number confirmed by the card list
+              if (tt && s[4] === +tt) sc += 8; else if (res.devine.partiel && (!tt || String(s[4]).startsWith(tt))) sc += tt ? 7 : 5; }
             if (res.annee && Math.abs(s[3] - res.annee) <= 1) sc += 2;
             if (suffixe && k.includes(suffixe[1].toLowerCase())) sc += 1;
             if (sc >= 5) cands.push({ nom: k, affichage: P.affichage[k] || k, set: s[1], serie: s[2], annee: s[3], numero: num, total: s[4], score: sc }); } }
         if (cands[0] && !res.numero && res.devine && cands[0].score >= 8) { res.numero = cands[0].numero; res.total = String(cands[0].total); }
         // name only: every card of this Pokémon is a possible match, to pick from
-        if (!cands.length) for (const k of P.clesCartes) { if (k !== base && !k.startsWith(base + ' ')) continue; for (const [si, num] of P.cartes[k]) { const s = P.sets[si]; cands.push({ nom: k, affichage: P.affichage[k] || k, set: s[1], serie: s[2], annee: s[3], numero: num, total: s[4], score: suffixe && k.includes(suffixe[1].toLowerCase()) ? 1 : 0 }); } }
-        cands.sort((a, b) => b.score - a.score || b.annee - a.annee);
+        if (!cands.length) for (const k of P.clesCartes) { if (k !== base && !k.startsWith(base + ' ')) continue; for (const [si, num] of P.cartes[k]) { const s = P.sets[si]; cands.push({ nom: k, affichage: P.affichage[k] || k, set: s[1], serie: s[2], annee: s[3], numero: num, total: s[4], score: (suffixe && k.includes(suffixe[1].toLowerCase()) ? 1 : 0) + (res.annee ? Math.max(0, 2 - Math.abs(s[3] - res.annee)) : 0) }); } }
+        // same score: the year read on the card first, then the newest
+        const ecartAn = c => res.annee ? Math.abs(c.annee - res.annee) : 0;
+        cands.sort((a, b) => b.score - a.score || ecartAn(a) - ecartAn(b) || b.annee - a.annee);
         res.candidats = cands.slice(0, 8);
         // number read with one wrong digit, but only one card of this Pokémon fits: the card list gives the right number
         if (cands[0] && cands[0].score >= 5 && (!cands[1] || cands[0].score > cands[1].score) && res.numero && norm(cands[0].numero) !== norm(res.numero)) { res.numeroLu = res.numero; res.numero = cands[0].numero; res.total = String(cands[0].total); }

@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.9';
+const APP_VERSION = 'v10.10';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -812,7 +812,7 @@ async function lireCarte(canvases) {
   n += mettre('#fSerie', r.serie || r.marque) ? 1 : 0;
   info.textContent = n ? 'Suggested from the card (orange): please check before saving.' : 'Nothing could be read with confidence: please fill in.';
   if (r.candidats && r.candidats.length > 1) {
-    cands.innerHTML = '<span class="small">Other possible matches:</span><br>' + r.candidats.slice(1, 4).map((c, i) => `<button type="button" data-c="${i + 1}">${esc(c.affichage)} · ${esc(c.set)} ${esc(c.numero)}/${esc(c.total)} (${c.annee})</button>`).join('');
+    cands.innerHTML = '<span class="small">Other possible matches:</span><br>' + r.candidats.slice(1, 7).map((c, i) => `<button type="button" data-c="${i + 1}">${esc(c.affichage)} · ${esc(c.set)} ${esc(c.numero)}/${esc(c.total)} (${c.annee})</button>`).join('');
     cands.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = r.candidats[+b.dataset.c]; $('#fJoueur').value = c.affichage; $('#fSerie').value = c.set; $('#fNumero').value = `${c.numero}/${c.total}`; $('#fSaison').value = String(c.annee); };
   }
 }
