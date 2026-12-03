@@ -211,8 +211,11 @@
       while (pile.length) { const s1 = pile.pop(), ii = (s1 / QT) | 0, qq = s1 % QT; nb++; qmax = Math.max(qmax, qq); imin = Math.min(imin, ii); imax = Math.max(imax, ii);
         for (let di = -1; di <= 1; di++) for (let dq = -1; dq <= 1; dq++) { const i2 = ii + di, q2 = qq + dq; if (i2 < 0 || i2 >= T || q2 < 0 || q2 >= QT) continue; const s2 = i2 * QT + q2; if (marque[s2] && !vu[s2]) { vu[s2] = 1; pile.push(s2); } } }
       const prof2 = qmax + 1, larg = imax - imin + 1; if (prof2 < QT * 0.6) continue;
-      const d = { pos: +((imin + imax) / 2 / T).toFixed(3), profondeur: +(prof2 / m).toFixed(3), largeur: larg, n: nb, uni: +uni.toFixed(2) };
-      (larg <= prof2 * 2.5 && nb <= larg * prof2 * 0.75 && d.pos >= 0.06 && d.pos <= 0.94 ? dechirures : rejets).push(d); }
+      // same border colour on both sides: a crack runs through one printed area; a change of colour is the design reaching the edge
+      const cote = (j0, j1) => { const v = []; for (let j = Math.max(0, j0); j < Math.min(T, j1); j += 3) for (let q = Math.round(QT * 0.12); q < QT * 0.35; q += 2) { const c = coul(j * QT + q); if (c) v.push(c); } return v.length >= 20 ? medv(v) : null; };
+      const cG = cote(imin - 100, imin - 15), cD = cote(imax + 15, imax + 100), memeFond = cG && cD && dd(cG, cD) <= 120;
+      const d = { pos: +((imin + imax) / 2 / T).toFixed(3), profondeur: +(prof2 / m).toFixed(3), largeur: larg, n: nb, uni: +uni.toFixed(2), cotes: cG && cD ? Math.round(dd(cG, cD)) : null };
+      (larg <= prof2 * 2.5 && nb <= larg * prof2 * 0.75 && d.pos >= 0.06 && d.pos <= 0.94 && memeFond ? dechirures : rejets).push(d); }
     return { rejets, uni, canvas: out, ok: true, entailles: entailles / prof.length, usure: n ? u / n : 0, dechirures };
   }
 

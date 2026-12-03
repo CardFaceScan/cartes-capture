@@ -51,6 +51,16 @@
     const assez = /\d\s*\/\s*\d/.test(bas.text) && INDICES_POKEMON.test((haut.text || '') + bas.text);
     const tout = assez ? { text: '' } : await lireBout(morceau(recto, marge, 0.14, 0.86, 0.8), '3');
     for (const d of [haut, haut2, bas, tout]) txt.push(d.text || '');
+    // sports cards (or anything not clearly a trading card game): the back carries the name, number and copyright in plain print
+    const tT = txt.join('\n'), estTcg = /pok|magic|yu-gi|lorcana/i.test(opts.categorie || '') || (tT.match(new RegExp(INDICES_POKEMON.source, 'gi')) || []).length >= 2 || INDICES_MAGIC.test(tT) || INDICES_YUGI.test(tT);
+    let dos = null;
+    if (faces[1] && !estTcg) {
+      const v = faces[1], bandes = [];
+      // narrow overlapping bands read much better than the whole top half (big name lines get lost among the small print)
+      for (const [a, b] of [[0.03, 0.16], [0.13, 0.27], [0.25, 0.4]]) bandes.push((await lireBout(morceau(v, marge, a, b, 1.5), '6')).text || '');
+      const dN = await lireBout(morceau(v, marge, 0.02, 0.12, 2.5, 0.75, 1), '7'), dB = await lireBout(morceau(v, marge, 0.86, 0.93, 3, 0.1, 0.9), '6');
+      dos = { haut: bandes.join('\n'), num: dN.text || '', bas: dB.text || '' }; txt.push(dos.haut, dos.num, dos.bas);
+    }
     const T = txt.join('\n'), lignesHaut = ((haut.text || '') + '\n' + (haut2.text || '')).split('\n').map(s => s.trim()).filter(Boolean).map(l => l.replace(/(?:[ée]volution de|evolves from|stage|niveau)\s*[:\-]?\s*\S+/gi, ''));
     const res = { texte: T.slice(0, 2000), duree_ms: 0, categorie: null, nom: null, numero: null, total: null, annee: null, marque: null, serie: null, saison: null, candidats: [], confiance: {} };
     // category
@@ -74,10 +84,14 @@
     }
     // "#12" style numbers are sports cards: never for Pokémon, and never the "HP 220" of the top line
     const mNo = /(?:#|No\.?\s?)(\d{1,4}[A-Z]?)\b/.exec(bas.text || ''); if (!res.numero && mNo && res.categorie !== 'Pokémon' && !(opts && opts.categorie === 'Pokémon')) res.numero = mNo[1];
+    // number printed alone in the top corner of a sports card back ("27", "RC-12")
+    if (!res.numero && dos && res.categorie !== 'Pokémon') { const mD = /(?:^|\s)#?([A-Z]{1,4}-\d{1,4}|\d{1,4})\s*$/.exec(dos.num.trim()); if (mD) res.numero = mD[1]; }
     // year: copyright first, then a season "2023-24"
     const mAn = /[©Ⓒ@]\s*(?:\d{4}\s*[-–]\s*)?((?:19|20)\d{2})/.exec(T) || /((?:19|20)\d{2})\s*\S?\s*[A-Za-z]?[oó0]k[eé]m[oa0]n/i.exec(T) || /\b((?:19[5-9]|20[0-3])\d)\b/.exec(bas.text || '');
     if (mAn && +mAn[1] <= new Date().getFullYear()) res.annee = +mAn[1];
     const mSa = /\b((?:19|20)\d{2})\s*[-–]\s*(\d{2})\b/.exec(T); if (mSa) res.saison = `${mSa[1]}-${mSa[2]}`;
+    // basketball and hockey seasons straddle two years; the copyright year is the first one (© 2025 → 2025-26)
+    if (!res.saison && res.annee && dos && /basket|hockey/i.test(res.categorie || '')) res.saison = `${res.annee}-${String((res.annee + 1) % 100).padStart(2, '0')}`;
     for (const m of MARQUES) if (new RegExp('\\b' + m.replace(/[.*+?^${}()|[\]\\']/g, '\\$&') + '\\b', 'i').test(T)) { res.marque = m; break; }
     // name: Pokémon (any language) on the top lines; otherwise a known player, otherwise the most name-like line
     if (res.categorie === 'Pokémon' || !res.categorie) {
@@ -122,6 +136,25 @@
       res.candidats = cands.slice(0, 8);
       if (cands.length === 1) { const c = cands[0]; res.nom = res.nomCarte = c.affichage; res.serie = c.set; res.annee = res.annee || c.annee; res.categorie = 'Pokémon'; res.confiance.nom = 'medium'; res.confiance.serie = 'high'; }
     }
+    // a player of the loaded lists, found in the text even when misread by a letter or two ("OUBRBE")
+    if (!res.nom && opts.joueurs && opts.joueurs.length && !/pok|magic|yu-gi|lorcana/i.test(res.categorie || '')) {
+      const mots = norm(T).replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(m => m.length >= 3), tolM = m => m.length >= 7 ? 2 : m.length >= 5 ? 1 : 0;
+      const proche = (a, b) => Math.abs(a.length - b.length) <= 2 && lev(a, b) <= tolM(b);
+      const nT2 = ' ' + norm(T).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ') + ' ';
+      let best = null;
+      for (const e of opts.joueurs) {
+        const [j, eqs] = Array.isArray(e) ? e : [e, ''];
+        const p = norm(j).replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(x => x.length >= 2 && !/^(jr|sr|ii|iii|iv)$/.test(x)); if (p.length < 2) continue;
+        const nom = p[p.length - 1], pre = p[0]; if (nom.length < 4) continue;
+        let sc = 0; for (let i = 0; i < mots.length; i++) if (proche(mots[i], nom)) { const avant = mots[i - 1] || ''; sc = Math.max(sc, (mots[i] === nom ? 2 : 1) + (avant && proche(avant, pre) ? 3 : 0)); }
+        if (!sc) continue;
+        // the team printed on the card (city or nickname, e.g. "PHILADELPHIA 76ERS")
+        if (eqs && String(eqs).split(/\s*\/\s*/).some(t => norm(t).replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4).some(w => nT2.includes(' ' + w + ' ')))) sc += 2;
+        const cle = p.join(' '); // "Kelly Oubre Jr." and "Kelly Oubre" are the same player
+        if (!best || sc > best.sc) best = { j, sc, n: 1, cle }; else if (sc === best.sc && best.cle !== cle) best.n++; else if (sc === best.sc && j.length > best.j.length && /[A-Z]/.test(j.slice(-3))) best.j = j;
+      }
+      if (best && best.n === 1 && best.sc >= 3) { res.nom = best.j; res.confiance.nom = best.sc >= 5 ? 'high' : 'medium'; }
+    }
     if (!res.nom && catalogue && catalogue.joueurs) {
       let best = null; const nT = norm(T);
       for (const j of catalogue.joueurs) { const n = norm(j.nom); if (nT.includes(n)) { best = j; break; } }
@@ -147,9 +180,11 @@
         }
       }
     }
-    if (!res.nom) { // most name-like line: two or three capitalised words, no digits
-      const lignes = T.split('\n').map(s => s.trim()).filter(s => /^([A-ZÀ-Ý][A-Za-zÀ-ÿ'’.\-]+)(\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’.\-]+){1,2}$/.test(s) && s.length <= 32);
-      if (lignes[0]) { res.nom = lignes[0]; res.confiance.nom = 'low'; }
+    if (!res.nom) { // most name-like line (the back first: plain print): two or three capitalised words, no digits, not a scrap
+      const titre = x => /[a-z]/.test(x) ? x : x.toLowerCase().replace(/(^|[\s\-'’])\S/g, c => c.toUpperCase());
+      const lignes = ((dos ? dos.haut + '\n' : '') + T).split('\n').map(s => s.trim()).filter(s => /^([A-ZÀ-Ý][A-Za-zÀ-ÿ'’.\-]+)(\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’.\-]+){1,2}$/.test(s) && s.length <= 32
+        && s.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 7 && s.split(/\s+/).every(w => w.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 2) && !/\b(rookie|card|topps|panini|forward|guard|center|record)\b/i.test(s));
+      if (lignes[0]) { res.nom = titre(lignes[0]); res.confiance.nom = 'low'; }
     }
     if (res.marque && res.saison && !res.serie) res.serie = res.marque;
     res.duree_ms = Math.round(performance.now() - t0);

@@ -27,7 +27,17 @@ async function chargerTopps() {
   } catch (e) { console.error(e); }
 }
 let libere = false;
-function liberer() { if (!FICHIERS.length) return; FICHIERS = []; prodParId = {}; indexe = 0; libere = true; } // during a scan (memory)
+// player names of the loaded sports lists, kept (small) when the lists are freed during a scan: used to read the name on a card
+let nomsSport = null;
+function nomsJoueurs() {
+  if (nomsSport && (libere || !FICHIERS.length)) return nomsSport;
+  // [name, teams] pairs: the team printed on the card tells apart players with similar names
+  const S = new Map(), aj = (n, eq) => { n = String(n || '').trim(); if (n.length < 5 || !/\s/.test(n)) return; const e = S.get(n) || new Set(); if (eq) e.add(String(eq)); S.set(n, e); };
+  for (const F of FICHIERS) { if (/pok|magic|yu-gi|lorcana/i.test(F.source || '')) continue; for (const r of F.cartes) if (r[3]) { const ps = String(r[3]).split(/\s*\/\s*/), es = String(r[4] || '').split(/\s*\/\s*/); ps.forEach((p, i) => aj(p, es[i] || es[0])); } }
+  for (const j of CAT().joueurs || []) aj(j.nom, j.equipe);
+  nomsSport = [...S].map(([n, e]) => [n, [...e].join(' / ')]); return nomsSport;
+}
+function liberer() { if (!FICHIERS.length) return; nomsJoueurs(); FICHIERS = []; prodParId = {}; indexe = 0; libere = true; } // during a scan (memory)
 async function rechargerSiLibere() { if (!libere) return false; libere = false; await chargerTopps(); indexer(); return true; }
 const nbFichiers = () => FICHIERS.reduce((n, d) => n + d.cartes.length, 0);
 function indexer() {
@@ -523,7 +533,7 @@ async function renderCompte() {
 }
 
 /* ---------- Called by the scan (capture.js) ---------- */
-window.App = {
+window.App = { nomsJoueurs,
   aCertifier: null, onglet,
   async scanEnregistre(rec, exId) {
     await rechargerSiLibere(); indexer();

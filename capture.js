@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.11';
+const APP_VERSION = 'v10.12';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -799,7 +799,7 @@ async function lireCarte(canvases) {
   const S0 = S, info = $('#lectureInfo'), cands = $('#lectureCands');
   info.textContent = 'Reading the card… (name, number, year, set)'; cands.innerHTML = '';
   let r = null;
-  try { r = await Lecture.lire(canvases, Assemblage.MARGE, CAT, { categorie: S0.categorie || null }); } catch (e) { console.error(e); info.textContent = 'Could not read the card automatically: please fill in.'; return; }
+  try { r = await Lecture.lire(canvases, Assemblage.MARGE, CAT, { categorie: S0.categorie || null, joueurs: App.nomsJoueurs ? App.nomsJoueurs() : null }); } catch (e) { console.error(e); info.textContent = 'Could not read the card automatically: please fill in.'; return; }
   if (S !== S0 || !S || !S.resultat) return; // the user already left this card
   S.resultat.lecture = r;
   if (r.carteId) { const carte = (CAT.cartes || []).find(x => x.id === r.carteId), sp = Noter.speciale(carte); if (sp && !$('#fStock').value) { $('#fStock').value = sp[0]; await renoter(sp, 'card list: ' + r.carteId); } }
