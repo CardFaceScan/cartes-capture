@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.12';
+const APP_VERSION = 'v10.13';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -14,6 +14,15 @@ const RAS_DIRS = [Math.PI, 0, -Math.PI / 2, Math.PI / 2], NOMS_RAS = ['left', 'r
 const NOMS_COINS = ['top left', 'top right', 'bottom right', 'bottom left'];
 const NOMS_BORDS = ['top', 'right', 'bottom', 'left'];
 const SX = [1, -1, -1, 1], SY = [1, 1, -1, -1]; // card side seen from each corner
+const approfondi = () => { try { return localStorage.getItem('approfondi') === '1'; } catch (e) { return false; } };
+/* phone tilt from the gyroscope (0° = flat above the card, 90° = upright): the card is no longer recognisable from very low angles */
+let inclinaison = null, inclHist = [];
+function suivreInclinaison(e) { if (e.beta == null) return; const b = e.beta * Math.PI / 180, g = (e.gamma || 0) * Math.PI / 180;
+  inclinaison = Math.acos(Math.max(-1, Math.min(1, Math.cos(b) * Math.cos(g)))) * 180 / Math.PI; inclHist.push([Date.now(), inclinaison]); while (inclHist.length > 30) inclHist.shift(); }
+async function demanderOrientation() {
+  try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return false; }
+    window.removeEventListener('deviceorientation', suivreInclinaison); window.addEventListener('deviceorientation', suivreInclinaison); return true; } catch (e) { return false; }
+}
 const diagActif = () => { try { return localStorage.getItem('diag') !== '0'; } catch (e) { return true; } };
 let type = 'carte', flux = null, piste = null, boucle = null, enCours = false, lampeDispo = false, lampe = false;
 let S = null; // scan in progress
@@ -130,10 +139,11 @@ function fermerCamera() { clearInterval(boucle); boucle = null; if (flux) flux.g
 function nouvelleFace(i) {
   Object.assign(S, { face: i, phase: 'cadre', plats: 0, vues: {}, ticks: new Set(), hist: [], echecs: 0, coinIdx: 0, coinPlats: 0, coinPrev: null, coinVues: [], coinBloque: null,
     bordIdx: 0, bordPlats: 0, bordPrev: null, bordVues: [], bordBloque: null, rasIdx: 0, rasPlats: 0, rasVues: [], lampeCercle: false, echecsGardes: [],
-    coinTampon: [], bordTampon: [], rasTampon: [], feuille: null, etui: null, fond: null });
+    coinTampon: [], bordTampon: [], rasTampon: [], feuille: null, etui: null, fond: null, extras: [], balCote: 0, balIdx: 0, extIdx: 0 });
   $('#titre').textContent = `${TYPES[type].nom} · ${TYPES[type].libFaces[i]}`; $('#btnTerminer').disabled = true; $('#btnTerminer').textContent = 'Finish this side';
 }
 $('#btnScan').onclick = async () => {
+  if (approfondi() && type === 'carte') await demanderOrientation(); // asked here: iPhone only allows it right after a tap
   if (window.App && App.liberer) App.liberer(); // the catalogue files take memory the camera images need
   if (!(await ouvrirCamera())) return;
   S = { exemplaire: App.aCertifier || null, categorie: type === 'carte' ? categorieAccueil() : '', faces: [], debut: Date.now(), idFiche: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, version_app: APP_VERSION, journal: [] } };
@@ -151,7 +161,7 @@ $('#btnFermer').onclick = () => {
   if (S.phase !== 'retourner' && S.vues.centre && !S.faces[S.face]) { stockerFace(); sauverBrouillon(); }
   $('#retourne').hidden = true; clearInterval(boucle); boucle = null; setTimeout(assemblerTout, 30);
 };
-$('#btnTerminer').onclick = () => { if (S.phase === 'coins') return passerCoin(); if (S.phase === 'bords') return passerBord(); if (S.phase === 'cercle') return finCercle(); if (S.phase === 'rasant') return passerRasant(); finFace(); };
+$('#btnTerminer').onclick = () => { if (S.phase === 'balayage') return passerBalayage(); if (S.phase === 'lumext') return photoLumExt(); if (S.phase === 'coins') return passerCoin(); if (S.phase === 'bords') return passerBord(); if (S.phase === 'cercle') return finCercle(); if (S.phase === 'rasant') return passerRasant(); finFace(); };
 
 /* Short step screen between stages: "analysing… / validated", no result shown (results come at the end). */
 let pauseJusqua = 0;
@@ -248,6 +258,7 @@ function analyser() {
     petit.width = Math.round(v.videoWidth * k); petit.height = Math.round(v.videoHeight * k);
     petit.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, petit.width, petit.height);
     const E = { q: null, ok: false, msg: '', detail: '' };
+    if (S.phase === 'balayage' || S.phase === 'lumext') { analyserExtra(E); S.dernier = E; dessiner(E); return; }
     if (S.phase === 'coins') { analyserCoin(E, k); S.dernier = E; dessiner(E); return; }
     if (S.phase === 'bords') { analyserBord(E, k); S.dernier = E; dessiner(E); return; }
     const det = Etat.detecter(petit, { ratio: TYPES[type].ratio, tolerance: 0.035, taille: R.taille, attendu: attendu() });
@@ -464,8 +475,60 @@ function garderRas(q, net, refl, k, tilt) {
   const z = { canvas: c, quad: q.map(([x, y]) => [x / k * r, y / k * r]), net, refl, tilt: Math.round(tilt), dir: NOMS_RAS[S.rasIdx] };
   pousser(S.rasTampon, z, R.rasPlats); return z;
 }
-function suivantRasant() { S.rasIdx++; S.rasPlats = 0; S.hist = []; vider(S.rasTampon); if (S.rasIdx >= 4) finFace(); }
+function suivantRasant() { S.rasIdx++; S.rasPlats = 0; S.hist = []; vider(S.rasTampon); if (S.rasIdx >= 4) { if (approfondi()) debutBalayage(); else finFace(); } }
 function passerRasant() { journal(`low-angle view ${S.rasIdx} skipped`); suivantRasant(); }
+
+/* ---------- Deep scan (test): low-angle sweep and side lamp, to find which views reveal creases and edge damage ---------- */
+const BAL_ANGLES = [30, 45, 60, 70, 78, 85], BAL_COTES = ['bottom', 'right', 'top', 'left'];
+function debutBalayage() {
+  S.phase = 'balayage'; S.balCote = 0; S.balIdx = 0; S.extraOccupe = false; S.balPause = Date.now() + 2500;
+  if (inclinaison == null) journal('deep scan: no gyroscope reading (permission refused?)');
+  regleLampe(true); $('#btnTerminer').textContent = 'Skip this side'; $('#btnTerminer').disabled = false;
+  etape('Deep scan', 'Low angles: 4 sides');
+}
+function passerBalayage() { journal(`sweep side ${S.balCote} skipped at ${S.balIdx}`); suivantCoteBal(); }
+function suivantCoteBal() { S.balCote++; S.balIdx = 0; S.balPause = Date.now() + 4000; if (S.balCote >= 4) debutLumExt(); else etape('Turn the card', 'A quarter turn, then lower the phone again'); }
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+async function prendreExtra(nom, info) {
+  const c = copieVideo(2200), blob = await versBlob(c, 0.9); c.width = c.height = 0;
+  S.extras.push({ nom, blob, ...info }); journal(`deep view ${nom}`);
+}
+function analyserExtra(E) {
+  if (S.phase === 'lumext') {
+    E.msg = `Side lamp ${S.extIdx + 1} / 4: phone flat above the card`;
+    E.detail = 'Phone light off. Put a lamp on the table at the side, low, so its light skims across the card. Tap the button to take the photo, then turn the card a quarter turn.';
+    E.ok = inclinaison == null || inclinaison < 12; return;
+  }
+  const cible = BAL_ANGLES[S.balIdx], t = inclinaison, maint = Date.now();
+  const recent = inclHist.filter(([d]) => maint - d < 400).map(x => x[1]), stable = recent.length >= 3 && Math.max(...recent) - Math.min(...recent) < 2.5;
+  E.msg = `Card edge facing you: ${['1st', '2nd', '3rd', '4th'][S.balCote]} side. Lower the phone slowly toward the table`;
+  E.detail = `Keep the card in the middle of the screen. ${BAL_ANGLES.map((a, i) => i < S.balIdx ? a + '° ✓' : i === S.balIdx ? '[' + a + '°]' : a + '°').join('  ')}${t != null ? ` · now ${Math.round(t)}°` : ''}`;
+  if (S.balPause && Date.now() < S.balPause) { E.msg = S.balCote ? 'Turn the card a quarter turn' : 'Light on: start with the phone above the card'; E.detail = S.balCote ? 'Then raise the phone above it and lower it again slowly.' : 'Then lower it slowly toward the table, the card edge facing you. Photos are taken by themselves at each angle.'; return; }
+  if (t == null || S.extraOccupe) return;
+  if (Math.abs(t - cible) <= 3 && stable) {
+    E.ok = true; S.extraOccupe = true;
+    (async () => {
+      try {
+        const base = `balayage-${S.balCote + 1}-${cible}`;
+        await prendreExtra(`${base}-lampe`, { angle: Math.round(t), lampe: true });
+        await regleLampe(false); await attendre(450);
+        await prendreExtra(`${base}-sans`, { angle: Math.round(inclinaison ?? t), lampe: false });
+        await regleLampe(true); await attendre(250);
+        S.balIdx++; if (S.balIdx >= BAL_ANGLES.length) suivantCoteBal();
+      } catch (e) { journal('deep view: ' + (e.message || e)); } finally { S.extraOccupe = false; }
+    })();
+  } else if (t > cible + 3) { E.msg = 'A little higher'; }
+}
+function debutLumExt() {
+  S.phase = 'lumext'; S.extIdx = 0; regleLampe(false);
+  $('#btnTerminer').textContent = 'Take photo'; $('#btnTerminer').disabled = false;
+  etape('Side lamp', 'Phone light off · a lamp at the side');
+}
+async function photoLumExt() {
+  if (S.extraOccupe) return; S.extraOccupe = true;
+  try { await prendreExtra(`lampe-cote-${S.extIdx + 1}`, { angle: inclinaison != null ? Math.round(inclinaison) : null }); S.extIdx++;
+    if (S.extIdx >= 4) { S.extraOccupe = false; return finFace(); } etape('Turn the card', 'A quarter turn'); } finally { S.extraOccupe = false; }
+}
 
 /* ---------- End of a side, flip ---------- */
 /* Raw images of finished sides are stored right away: if assembly fails (memory), nothing is lost. */
@@ -483,6 +546,7 @@ function sauverBrouillon() {
         for (const [j, c] of (F.bords || []).entries()) if (c) await garde(c, `${F.nom}-bord-${j + 1}.jpg`, 0.92);
         for (const [j, c] of (F.rasants || []).entries()) if (c) await garde(c, `${F.nom}-rasant-${j + 1}.jpg`, 0.9);
         for (const [j, e] of (F.echecs || []).entries()) await garde(e, `${F.nom}-echec-${j + 1}.jpg`, 0.85);
+        for (const x of F.extras || []) if (x.blob) b.push({ nom: `${F.nom}-${x.nom}.jpg`, blob: x.blob });
         F.brut = b; F.centreBlob = b[0].blob; F.miniBlob = await versBlob(mini(F.vues.centre.canvas), 0.8);
         /* iPhone memory: a finished side waits as JPEG files, not as images in memory. Without this, the second side ran out
            of memory and its images came out black. It is decoded again, one side at a time, for the assembly. */
@@ -503,10 +567,10 @@ async function restaurer(F) {
   }
 }
 function stockerFace() {
-  S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, rasants: S.rasVues, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes, feuille: S.feuille, etui: S.etui, fond: S.fond };
+  S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, rasants: S.rasVues, extras: S.extras, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes, feuille: S.feuille, etui: S.etui, fond: S.fond };
 }
 function finFace() {
-  if (!S.vues.centre || !['cercle', 'cadre', 'rasant'].includes(S.phase)) return;
+  if (!S.vues.centre || !['cercle', 'cadre', 'rasant', 'balayage', 'lumext'].includes(S.phase)) return;
   regleLampe(false); stockerFace(); journal(`side ${S.faces[S.face].nom} finished (${S.ticks.size} segments)`);
   sauverBrouillon();
   if (S.face + 1 < TYPES[type].faces.length) {
@@ -535,6 +599,7 @@ function dessiner(E) {
   if (!v.videoWidth || !S || S.phase === 'retourner') return;
   const { P } = projection(), g = cadreCible(r);
   croquis(x, r);
+  if (S.phase === 'balayage' || S.phase === 'lumext') return;
   if (S.phase === 'coins') return dessinerCoin(x, r, E, P);
   if (S.phase === 'bords') return dessinerBord(x, r, E, P);
   let cibleTick = null;
@@ -691,7 +756,7 @@ async function assemblerTout2() {
     surface: r.surfaceMesure || null, coins: r.coinsZoom.map(z => z ? { echelle: z.sigma, correlation: z.correlation } : null), bords: r.bordsZoom.map(z => z ? { ok: z.ok, entailles: z.entailles, usure: z.usure } : null),
     fusion: { coins: (faces[i].coins || []).map(c => c ? c.fusion || 1 : null), bords: (faces[i].bords || []).map(c => c ? c.fusion || 1 : null), rasants: (faces[i].rasants || []).map(c => c ? c.fusion || 1 : null) } }));
   const incomplet = faces.length < TYPES[type].faces.length;
-  const brut = diagActif() ? faces.flatMap(F => F.brut || []) : [];
+  const brut = diagActif() || approfondi() ? faces.flatMap(F => F.brut || []) : [];
   const diag = { ...S.diag, duree_s: Math.round((Date.now() - S.debut) / 1000), faces: faces.map(F => ({ nom: F.nom, quads: Object.fromEntries(Object.entries(F.vues).map(([id, v]) => [id, v.quad.map(p => p.map(Math.round))])),
     coins: (F.coins || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), note: +c.note.toFixed(2) } : null),
     bords: (F.bords || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), line: { a: +c.line.a.toFixed(4), b: +c.line.b.toFixed(1) } } : null),
@@ -845,6 +910,8 @@ try { if (localStorage.getItem('assemblage')) { localStorage.removeItem('assembl
 $('#diag').checked = diagActif();
 $('#fStock').onchange = () => { const v = $('#fStock').value; renoter(v ? [v] : [], 'chosen by hand'); };
 $('#diag').onchange = () => { try { localStorage.setItem('diag', $('#diag').checked ? '1' : '0'); } catch (e) {} };
+$('#approfondi').checked = approfondi();
+$('#approfondi').onchange = () => { try { localStorage.setItem('approfondi', $('#approfondi').checked ? '1' : '0'); } catch (e) {} };
 addEventListener('pagehide', fermerCamera);
 
 window.Capture = { renderListe, exporter, esc, TYPES, cat: () => CAT, joueurs: () => joueurParNom, version: APP_VERSION, profilDe, PROFILS, TCG };
