@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.16';
+const APP_VERSION = 'v10.17';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -14,6 +14,7 @@ const RAS_DIRS = [Math.PI, 0, -Math.PI / 2, Math.PI / 2], NOMS_RAS = ['left', 'r
 const NOMS_COINS = ['top left', 'top right', 'bottom right', 'bottom left'];
 const NOMS_BORDS = ['top', 'right', 'bottom', 'left'];
 const SX = [1, -1, -1, 1], SY = [1, 1, -1, -1]; // card side seen from each corner
+const proActif = () => { try { return localStorage.getItem('scanPro') === '1'; } catch (e) { return false; } };
 const approfondi = () => { try { return localStorage.getItem('approfondi') === '1'; } catch (e) { return false; } };
 /* phone tilt from the gyroscope (0° = flat above the card, 90° = upright): the card is no longer recognisable from very low angles */
 let inclinaison = null, inclHist = [];
@@ -161,7 +162,7 @@ $('#btnFermer').onclick = () => {
   if (S.phase !== 'retourner' && S.vues.centre && !S.faces[S.face]) { stockerFace(); sauverBrouillon(); }
   $('#retourne').hidden = true; clearInterval(boucle); boucle = null; setTimeout(assemblerTout, 30);
 };
-$('#btnTerminer').onclick = () => { if (S.phase === 'balayage') return passerBalayage(); if (S.phase === 'lumext') return photoLumExt(); if (S.phase === 'coins') return passerCoin(); if (S.phase === 'bords') return passerBord(); if (S.phase === 'cercle') return finCercle(); if (S.phase === 'rasant') return passerRasant(); finFace(); };
+$('#btnTerminer').onclick = () => { if (S.phase === 'pro') return passerPro(); if (S.phase === 'balayage') return passerBalayage(); if (S.phase === 'lumext') return photoLumExt(); if (S.phase === 'coins') return passerCoin(); if (S.phase === 'bords') return passerBord(); if (S.phase === 'cercle') return finCercle(); if (S.phase === 'rasant') return passerRasant(); finFace(); };
 
 /* Short step screen between stages: "analysing… / validated", no result shown (results come at the end). */
 let pauseJusqua = 0;
@@ -258,6 +259,7 @@ function analyser() {
     petit.width = Math.round(v.videoWidth * k); petit.height = Math.round(v.videoHeight * k);
     petit.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, petit.width, petit.height);
     const E = { q: null, ok: false, msg: '', detail: '' };
+    if (S.phase === 'pro') { analyserPro(E); S.dernier = E; dessiner(E); return; }
     if (S.phase === 'balayage' || S.phase === 'lumext') { analyserExtra(E); S.dernier = E; dessiner(E); return; }
     if (S.phase === 'coins') { analyserCoin(E, k); S.dernier = E; dessiner(E); return; }
     if (S.phase === 'bords') { analyserBord(E, k); S.dernier = E; dessiner(E); return; }
@@ -464,7 +466,7 @@ function debutCercle() {
 
 /* ---------- Low-angle light: phone tilted about 30° toward each side, light on ---------- */
 function finCercle() {
-  if (type !== 'carte' || !(lampeDispo || window.__forcerRasant)) return finFace();
+  if (type !== 'carte' || !(lampeDispo || window.__forcerRasant)) return type === 'carte' && proActif() ? debutPro() : finFace();
   S.phase = 'rasant'; S.rasIdx = 0; S.rasPlats = 0; S.hist = [];
   $('#btnTerminer').textContent = 'Skip this view'; $('#btnTerminer').disabled = false;
   etape('Surface', 'Captured · now low-angle light');
@@ -475,8 +477,56 @@ function garderRas(q, net, refl, k, tilt) {
   const z = { canvas: c, quad: q.map(([x, y]) => [x / k * r, y / k * r]), net, refl, tilt: Math.round(tilt), dir: NOMS_RAS[S.rasIdx] };
   pousser(S.rasTampon, z, R.rasPlats); return z;
 }
-function suivantRasant() { S.rasIdx++; S.rasPlats = 0; S.hist = []; vider(S.rasTampon); if (S.rasIdx >= 4) { if (approfondi()) debutBalayage(); else finFace(); } }
+function suivantRasant() { S.rasIdx++; S.rasPlats = 0; S.hist = []; vider(S.rasTampon); if (S.rasIdx >= 4) { if (approfondi()) debutBalayage(); else if (proActif()) debutPro(); else finFace(); } }
 function passerRasant() { journal(`low-angle view ${S.rasIdx} skipped`); suivantRasant(); }
+
+/* ---------- Pro scan (test): phone held still on a stand, an LED lamp moved around the card (8 directions), then UV.
+   The phone does not move, so all the photos line up by themselves: the relief map (like TAG's) is computed from them.
+   A photo is taken by itself when the picture has changed (lamp moved) and then stays still for a moment. ---------- */
+const PRO_ETAPES = [{ cle: 'ambiant', titre: 'Phone light off, no lamp', aide: 'Put the phone on a stand or on a pile of books, above the card, card fully in the picture. Turn the room light down if you can. The first photo is taken by itself when everything is still.' },
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ cle: 'led-' + (i + 1), led: i, titre: `LED lamp at position ${i + 1} of 8`, aide: 'Hold the lamp on the table, 20–30 cm from the card, shining across it at the place shown in orange. Hold it still: the photo is taken by itself.' })),
+  { cle: 'transparence', uv: true, titre: 'LED lamp behind the card', aide: 'Lift the card onto something clear (an empty toploader or a CD case resting on two piles of books), the LED lamp underneath shining up through the card, phone still above. Room light down. Thick or chrome cards let little light through: take it anyway, or tap Skip.' },
+  { cle: 'uv', uv: true, titre: 'UV lamp', aide: 'Room as dark as possible, LED lamp off. Shine the UV lamp on the card from above and hold still. No UV lamp: tap Skip.' }];
+function vignette() { const c = copieVideo(48), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, v = new Float32Array(d.length / 4); for (let i = 0; i < v.length; i++) v[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; c.width = c.height = 0; return v; }
+const ecartV = (a, b) => { if (!a || !b || a.length !== b.length) return 999; let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
+function debutPro() {
+  S.phase = 'pro'; S.proIdx = 0; S.proRef = null; S.proPrec = null; S.proStable = 0; S.extraOccupe = false; S.proPause = Date.now() + 5000;
+  regleLampe(false); $('#btnTerminer').textContent = 'Skip'; $('#btnTerminer').disabled = false;
+  etape('Pro scan', 'Phone on a stand · LED lamp · UV');
+}
+function passerPro() { journal(`pro step ${PRO_ETAPES[S.proIdx].cle} skipped`); S.proIdx++; S.proStable = 0; S.proPause = Date.now() + 1500; if (S.proIdx >= PRO_ETAPES.length) finFace(); }
+function analyserPro(E) {
+  const et = PRO_ETAPES[S.proIdx]; if (!et) return;
+  E.msg = et.titre; E.detail = et.aide;
+  if (S.extraOccupe || (S.proPause && Date.now() < S.proPause)) return;
+  const v = vignette(), mvt = ecartV(v, S.proPrec); S.proPrec = v;
+  if (mvt < 1.2) S.proStable++; else S.proStable = 0;
+  // a new photo once the picture differs from the last one taken (the lamp has moved) and has been still for ~0.8 s
+  const change = S.proIdx === 0 || ecartV(v, S.proRef) > (et.uv ? 4 : 2.5);
+  if (S.proStable >= 8 && change) {
+    E.ok = true; S.extraOccupe = true;
+    (async () => {
+      try { await prendreExtra(`pro-${et.cle}`, { etape: et.cle }); S.proRef = v; S.proIdx++; S.proStable = 0; S.proPause = Date.now() + 1200;
+        if (S.proIdx >= PRO_ETAPES.length) finFace(); }
+      catch (e) { journal('pro view: ' + (e.message || e)); } finally { S.extraOccupe = false; }
+    })();
+  } else if (S.proStable < 8 && mvt >= 1.2) E.detail = S.proIdx === 0 ? 'Keep the phone still on its stand.' : 'Hold the lamp still…';
+  else if (!change) E.detail = et.aide;
+}
+function dessinerPro(x, r) {
+  const W = Math.min(r.width - 24, 300), H = 200, X = (r.width - W) / 2, Y = r.height - H - 150, et = PRO_ETAPES[S.proIdx] || {};
+  x.save(); x.fillStyle = 'rgba(0,0,0,.62)'; x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, 14) : x.rect(X, Y, W, H); x.fill();
+  const cx = X + W / 2, cy = Y + H / 2 - 6, cw = 52, ch = 74, R = 78;
+  x.strokeStyle = '#f3f4f6'; x.lineWidth = 2; x.strokeRect(cx - cw / 2, cy - ch / 2, cw, ch);
+  x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 11px Barlow, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText('card', cx, cy);
+  // the 8 lamp positions around the card, seen from above (1 = bottom, then clockwise)
+  for (let i = 0; i < 8; i++) { const a = Math.PI / 2 + i * Math.PI / 4, px = cx + Math.cos(a) * R * 0.95, py = cy + Math.sin(a) * R * 0.75, fait = S.proIdx > i + 1, cour = et.led === i;
+    x.fillStyle = fait ? '#22d36b' : cour ? '#ffb020' : 'rgba(255,255,255,.3)'; x.beginPath(); x.arc(px, py, cour ? 9 : 6, 0, 7); x.fill();
+    if (cour) { x.strokeStyle = 'rgba(255,176,32,.8)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (cx - px) * 0.55, py + (cy - py) * 0.55); x.stroke(); } }
+  x.fillStyle = 'rgba(255,255,255,.85)'; x.textAlign = 'left'; x.fillText(`Photo ${Math.min(S.proIdx + 1, PRO_ETAPES.length)} / ${PRO_ETAPES.length}`, X + 12, Y + 16);
+  x.fillText(et.uv ? 'UV from above' : et.led != null ? 'lamp on the table' : 'phone on a stand', X + 12, Y + H - 14);
+  x.restore();
+}
 
 /* ---------- Deep scan (test): low-angle sweep and side lamp, to find which views reveal creases and edge damage ---------- */
 const BAL_ANGLES = [30, 45, 60, 70, 78, 85], BAL_COTES = ['bottom', 'right', 'top', 'left'];
@@ -487,7 +537,7 @@ function debutBalayage() {
   etape('Deep scan', 'Low angles: 4 sides');
 }
 function passerBalayage() { journal(`sweep side ${S.balCote} skipped at ${S.balIdx}`); suivantCoteBal(); }
-function suivantCoteBal() { S.balCote++; S.balIdx = 0; S.balPause = Date.now() + 6000; if (S.balCote >= 4) finFace(); else etape('Turn the card', 'A quarter turn, then lower the phone again'); }
+function suivantCoteBal() { S.balCote++; S.balIdx = 0; S.balPause = Date.now() + 6000; if (S.balCote >= 4) { if (proActif()) debutPro(); else finFace(); } else etape('Turn the card', 'A quarter turn, then lower the phone again'); }
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 async function prendreExtra(nom, info) {
   const c = copieVideo(2200), blob = await versBlob(c, 0.9); c.width = c.height = 0;
@@ -570,7 +620,7 @@ function stockerFace() {
   S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, rasants: S.rasVues, extras: S.extras, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes, feuille: S.feuille, etui: S.etui, fond: S.fond };
 }
 function finFace() {
-  if (!S.vues.centre || !['cercle', 'cadre', 'rasant', 'balayage', 'lumext'].includes(S.phase)) return;
+  if (!S.vues.centre || !['cercle', 'cadre', 'rasant', 'balayage', 'lumext', 'pro'].includes(S.phase)) return;
   regleLampe(false); stockerFace(); journal(`side ${S.faces[S.face].nom} finished (${S.ticks.size} segments)`);
   sauverBrouillon();
   if (S.face + 1 < TYPES[type].faces.length) {
@@ -600,6 +650,7 @@ function dessiner(E) {
   const { P } = projection(), g = cadreCible(r);
   croquis(x, r);
   if (S.phase === 'balayage') return dessinerBalayage(x, r);
+  if (S.phase === 'pro') return dessinerPro(x, r);
   if (S.phase === 'lumext') return;
   if (S.phase === 'coins') return dessinerCoin(x, r, E, P);
   if (S.phase === 'bords') return dessinerBord(x, r, E, P);
@@ -665,7 +716,7 @@ function croquis(x, r) {
     const seg = [[[x0 + 8, y0], [x0 + w - 8, y0]], [[x0 + w, y0 + 10], [x0 + w, y0 + h - 10]], [[x0 + 8, y0 + h], [x0 + w - 8, y0 + h]], [[x0, y0 + 10], [x0, y0 + h - 10]]];
     seg.forEach((s, j) => { const fait = S.bordVues[j], cour = S.phase === 'bords' && j === S.bordIdx; if (!fait && !cour) return; x.strokeStyle = cour ? '#ffb020' : '#22d36b'; x.lineWidth = cour ? 5 : 4; x.beginPath(); x.moveTo(...s[0]); x.lineTo(...s[1]); x.stroke(); });
   }
-  const etapes = type === 'carte' ? ['1 · flat', '2 · 4 corners', '3 · 4 edges', '4 · circle', '5 · low light', ...(approfondi() ? ['6 · side sweep'] : [])] : ['1 · flat', '2 · circle'];
+  const etapes = type === 'carte' ? ['1 · flat', '2 · 4 corners', '3 · 4 edges', '4 · circle', '5 · low light', ...(approfondi() ? ['6 · side sweep'] : []), ...(proActif() ? ['7 · pro lights'] : [])] : ['1 · flat', '2 · circle'];
   const idx = S.phase === 'cadre' ? 0 : S.phase === 'coins' ? 1 : S.phase === 'bords' ? 2 : S.phase === 'cercle' ? 3 : S.phase === 'rasant' ? 4 : etapes.length - 1;
   x.font = '600 13px Barlow, sans-serif'; x.textBaseline = 'top';
   etapes.forEach((t, i) => { x.fillStyle = i === idx ? '#ffffff' : i < idx ? '#22d36b' : 'rgba(255,255,255,.45)'; x.fillText(t, x0 + w + 12, y0 + i * 16 - 1); });
@@ -783,7 +834,7 @@ async function assemblerTout2() {
     surface: r.surfaceMesure || null, coins: r.coinsZoom.map(z => z ? { echelle: z.sigma, correlation: z.correlation } : null), bords: r.bordsZoom.map(z => z ? { ok: z.ok, entailles: z.entailles, usure: z.usure } : null),
     fusion: { coins: (faces[i].coins || []).map(c => c ? c.fusion || 1 : null), bords: (faces[i].bords || []).map(c => c ? c.fusion || 1 : null), rasants: (faces[i].rasants || []).map(c => c ? c.fusion || 1 : null) } }));
   const incomplet = faces.length < TYPES[type].faces.length;
-  const brut = diagActif() || approfondi() ? faces.flatMap(F => F.brut || []) : [];
+  const brut = diagActif() || approfondi() || proActif() ? faces.flatMap(F => F.brut || []) : [];
   const diag = { ...S.diag, duree_s: Math.round((Date.now() - S.debut) / 1000), faces: faces.map(F => ({ nom: F.nom, quads: Object.fromEntries(Object.entries(F.vues).map(([id, v]) => [id, v.quad.map(p => p.map(Math.round))])),
     coins: (F.coins || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), note: +c.note.toFixed(2) } : null),
     bords: (F.bords || []).map(c => c ? { pt: c.pt.map(Math.round), net: Math.round(c.net), line: { a: +c.line.a.toFixed(4), b: +c.line.b.toFixed(1) } } : null),
@@ -938,6 +989,8 @@ $('#diag').checked = diagActif();
 $('#fStock').onchange = () => { const v = $('#fStock').value; renoter(v ? [v] : [], 'chosen by hand'); };
 $('#diag').onchange = () => { try { localStorage.setItem('diag', $('#diag').checked ? '1' : '0'); } catch (e) {} };
 $('#approfondi').checked = approfondi();
+$('#scanPro').checked = proActif();
+$('#scanPro').onchange = () => { try { localStorage.setItem('scanPro', $('#scanPro').checked ? '1' : '0'); } catch (e) {} };
 $('#approfondi').onchange = () => { try { localStorage.setItem('approfondi', $('#approfondi').checked ? '1' : '0'); } catch (e) {} };
 addEventListener('pagehide', fermerCamera);
 
