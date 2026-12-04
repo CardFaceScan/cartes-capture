@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.13';
+const APP_VERSION = 'v10.14';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -487,7 +487,7 @@ function debutBalayage() {
   etape('Deep scan', 'Low angles: 4 sides');
 }
 function passerBalayage() { journal(`sweep side ${S.balCote} skipped at ${S.balIdx}`); suivantCoteBal(); }
-function suivantCoteBal() { S.balCote++; S.balIdx = 0; S.balPause = Date.now() + 4000; if (S.balCote >= 4) debutLumExt(); else etape('Turn the card', 'A quarter turn, then lower the phone again'); }
+function suivantCoteBal() { S.balCote++; S.balIdx = 0; S.balPause = Date.now() + 6000; if (S.balCote >= 4) finFace(); else etape('Turn the card', 'A quarter turn, then lower the phone again'); }
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 async function prendreExtra(nom, info) {
   const c = copieVideo(2200), blob = await versBlob(c, 0.9); c.width = c.height = 0;
@@ -502,7 +502,7 @@ function analyserExtra(E) {
   const cible = BAL_ANGLES[S.balIdx], t = inclinaison, maint = Date.now();
   const recent = inclHist.filter(([d]) => maint - d < 400).map(x => x[1]), stable = recent.length >= 3 && Math.max(...recent) - Math.min(...recent) < 2.5;
   E.msg = `Card edge facing you: ${['1st', '2nd', '3rd', '4th'][S.balCote]} side. Lower the phone slowly toward the table`;
-  E.detail = `Keep the card in the middle of the screen. ${BAL_ANGLES.map((a, i) => i < S.balIdx ? a + '° ✓' : i === S.balIdx ? '[' + a + '°]' : a + '°').join('  ')}${t != null ? ` · now ${Math.round(t)}°` : ''}`;
+  E.detail = `Keep the card in the middle of the screen, as close as it stays sharp. ${BAL_ANGLES.map((a, i) => i < S.balIdx ? a + '° ✓' : i === S.balIdx ? '[' + a + '°]' : a + '°').join('  ')}${t != null ? ` · now ${Math.round(t)}°` : ''}`;
   if (S.balPause && Date.now() < S.balPause) { E.msg = S.balCote ? 'Turn the card a quarter turn' : 'Light on: start with the phone above the card'; E.detail = S.balCote ? 'Then raise the phone above it and lower it again slowly.' : 'Then lower it slowly toward the table, the card edge facing you. Photos are taken by themselves at each angle.'; return; }
   if (t == null || S.extraOccupe) return;
   if (Math.abs(t - cible) <= 3 && stable) {
