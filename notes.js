@@ -49,7 +49,7 @@
   }
   /* ---------- PSA style (single grade, whole numbers, qualifiers) ----------
      Centering limits from PSA's published grading standards: [grade, front max (wider side %), back max]. */
-  const PSA_C = [[10, 55, 75], [9, 60, 90], [8, 65, 90], [7, 70, 90], [6, 80, 90], [5, 85, 90], [4, 85, 90], [3, 90, 90]];
+  const PSA_C = [[10, 55, 75], [9, 60, 90], [8, 70, 90], [7, 75, 90], [6, 80, 90], [5, 85, 90], [4, 85, 90], [3, 90, 90]]; // PSA ranges read at their wide end (8: "65/35 to 70/30", 7: "70/30 to 75/25")
   function centragePSA(recto, verso) {
     if (!recto) return null; const f = recto.pire, b = verso ? verso.pire : 50;
     for (const [n, fm, bm] of PSA_C) if (f <= fm && b <= bm) return n; return 2;
