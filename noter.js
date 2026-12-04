@@ -88,6 +88,15 @@ function noter(res, faces, o) {
     if (impression.some(d => d.force >= 9)) qualifs.push('PD?');
     if (taille && (taille.verdict === 'trimmed' || taille.verdict === 'maybe-trimmed')) qualifs.push('SIZE');
     notes.notre = Notes.notre(notes, qualifs);
+    // major defects (creases, tears) cap every overall grade, as graders do
+    const pl = Notes.plafondDefauts(((notes.details && notes.details.dechirures) || []).length);
+    if (pl) { notes.plafond = pl;
+      if (notes.globale != null) notes.globale = Math.min(notes.globale, pl.note);
+      if (notes.provisoire) notes.provisoire.note = Math.min(notes.provisoire.note, pl.note);
+      if (notes.bgs != null) notes.bgs = Math.min(notes.bgs, pl.note);
+      if (notes.psa) notes.psa.note = Math.min(notes.psa.note, pl.note);
+      if (notes.raisons) notes.raisons.surface.unshift(pl.raison);
+      if (notes.notre) { notes.notre.note = Math.min(notes.notre.note, pl.note); notes.notre.qualifs.push('CREASE'); } }
     notes.confiance = confiances(res, faces, centrage, g, etui);
     for (const k of sp) for (const c of SPECIALES[k].nul) notes.confiance[c] = null; // not graded: no confidence badge
     if (sp.length) notes.confiance.refaire = notes.confiance.refaire.filter(t => !SPECIALES[sp[0]].nul.some(c => t.toLowerCase().startsWith({ centrage: 'centering', coins: 'corners', bords: 'edges' }[c])));

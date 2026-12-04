@@ -261,7 +261,7 @@
     // only on faces with a plain printed border all round: on a full-art face the picture reaches the edge and its strokes mean nothing
     const bordee = a => { const u = a.uni.filter(x => x != null).sort((x, y) => x - y); return u.length >= 2 && u[(u.length - 1) >> 1] >= 0.6; };
     const dechs = A.flatMap((a, f) => bordee(a) ? a.dech.flatMap((l, k) => l.map(t => ({ f, k, ...t }))) : []);
-    if (dechs.length) { bords = Math.min(bords ?? 2, 2); for (const t of dechs.slice(0, 3)) raisons.bords.unshift(`${FACES[A[t.f].fi]} ${COTES[t.k]} edge: crease or tear running into the card`); }
+    if (dechs.length) { bords = Math.min(bords ?? 2, 2); dechs.sort((a, b) => b.profondeur - a.profondeur); for (const t of dechs.slice(0, 4).reverse()) raisons.bords.unshift(`${FACES[A[t.f].fi]} ${COTES[t.k]} edge: crease or tear running into the card`); }
     for (const b of triB.filter(b => b.e > 0.04).slice(0, 3)) raisons.bords.push(`${FACES[A[b.f].fi]} ${COTES[b.k]} edge: ${A[b.f].usure[b.k] * 2 > A[b.f].bords[b.k] ? 'whitening / wear' : 'small nicks'}`);
     if (bords == null) raisons.bords.push('Not graded: the edges could not be told apart from the background.');
     else if (!raisons.bords.length) raisons.bords.push('Clean edges, no visible wear.');

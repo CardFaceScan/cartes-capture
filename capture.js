@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.14';
+const APP_VERSION = 'v10.15';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -501,9 +501,9 @@ function analyserExtra(E) {
   }
   const cible = BAL_ANGLES[S.balIdx], t = inclinaison, maint = Date.now();
   const recent = inclHist.filter(([d]) => maint - d < 400).map(x => x[1]), stable = recent.length >= 3 && Math.max(...recent) - Math.min(...recent) < 2.5;
-  E.msg = `Card edge facing you: ${['1st', '2nd', '3rd', '4th'][S.balCote]} side. Lower the phone slowly toward the table`;
-  E.detail = `Keep the card in the middle of the screen, as close as it stays sharp. ${BAL_ANGLES.map((a, i) => i < S.balIdx ? a + '° ✓' : i === S.balIdx ? '[' + a + '°]' : a + '°').join('  ')}${t != null ? ` · now ${Math.round(t)}°` : ''}`;
-  if (S.balPause && Date.now() < S.balPause) { E.msg = S.balCote ? 'Turn the card a quarter turn' : 'Light on: start with the phone above the card'; E.detail = S.balCote ? 'Then raise the phone above it and lower it again slowly.' : 'Then lower it slowly toward the table, the card edge facing you. Photos are taken by themselves at each angle.'; return; }
+  E.msg = S.balIdx === 0 ? 'Phone above the card, a little tilted toward you' : S.balIdx >= 4 ? 'Lower still, almost down to the table' : 'Now lower the phone slowly toward the table';
+  E.detail = `Keep the card in the middle of the screen, close but sharp. Photo ${S.balIdx + 1} of ${BAL_ANGLES.length}${t != null ? ` · tilt now ${Math.round(t)}°, next at ${cible}°` : ''}.`;
+  if (S.balPause && Date.now() < S.balPause) { E.msg = S.balCote ? 'Turn the card a quarter turn on the table' : 'Side sweep: 4 times, one per edge of the card'; E.detail = S.balCote ? 'The next edge now faces you. Then hold the phone above the card again.' : 'The card stays flat on the table, one edge facing you. You hold the phone above it, then lower it slowly toward the table, like in the drawing below.'; return; }
   if (t == null || S.extraOccupe) return;
   if (Math.abs(t - cible) <= 3 && stable) {
     E.ok = true; S.extraOccupe = true;
@@ -517,7 +517,7 @@ function analyserExtra(E) {
         S.balIdx++; if (S.balIdx >= BAL_ANGLES.length) suivantCoteBal();
       } catch (e) { journal('deep view: ' + (e.message || e)); } finally { S.extraOccupe = false; }
     })();
-  } else if (t > cible + 3) { E.msg = 'A little higher'; }
+  } else if (t > cible + 3) { E.msg = 'Too low: raise the phone a little, then lower it slowly again'; }
 }
 function debutLumExt() {
   S.phase = 'lumext'; S.extIdx = 0; regleLampe(false);
@@ -599,7 +599,8 @@ function dessiner(E) {
   if (!v.videoWidth || !S || S.phase === 'retourner') return;
   const { P } = projection(), g = cadreCible(r);
   croquis(x, r);
-  if (S.phase === 'balayage' || S.phase === 'lumext') return;
+  if (S.phase === 'balayage') return dessinerBalayage(x, r);
+  if (S.phase === 'lumext') return;
   if (S.phase === 'coins') return dessinerCoin(x, r, E, P);
   if (S.phase === 'bords') return dessinerBord(x, r, E, P);
   let cibleTick = null;
@@ -664,10 +665,36 @@ function croquis(x, r) {
     const seg = [[[x0 + 8, y0], [x0 + w - 8, y0]], [[x0 + w, y0 + 10], [x0 + w, y0 + h - 10]], [[x0 + 8, y0 + h], [x0 + w - 8, y0 + h]], [[x0, y0 + 10], [x0, y0 + h - 10]]];
     seg.forEach((s, j) => { const fait = S.bordVues[j], cour = S.phase === 'bords' && j === S.bordIdx; if (!fait && !cour) return; x.strokeStyle = cour ? '#ffb020' : '#22d36b'; x.lineWidth = cour ? 5 : 4; x.beginPath(); x.moveTo(...s[0]); x.lineTo(...s[1]); x.stroke(); });
   }
-  const etapes = type === 'carte' ? ['1 · flat', '2 · 4 corners', '3 · 4 edges', '4 · circle', '5 · low light'] : ['1 · flat', '2 · circle'];
-  const idx = S.phase === 'cadre' ? 0 : S.phase === 'coins' ? 1 : S.phase === 'bords' ? 2 : S.phase === 'cercle' ? 3 : etapes.length - 1;
+  const etapes = type === 'carte' ? ['1 · flat', '2 · 4 corners', '3 · 4 edges', '4 · circle', '5 · low light', ...(approfondi() ? ['6 · side sweep'] : [])] : ['1 · flat', '2 · circle'];
+  const idx = S.phase === 'cadre' ? 0 : S.phase === 'coins' ? 1 : S.phase === 'bords' ? 2 : S.phase === 'cercle' ? 3 : S.phase === 'rasant' ? 4 : etapes.length - 1;
   x.font = '600 13px Barlow, sans-serif'; x.textBaseline = 'top';
   etapes.forEach((t, i) => { x.fillStyle = i === idx ? '#ffffff' : i < idx ? '#22d36b' : 'rgba(255,255,255,.45)'; x.fillText(t, x0 + w + 12, y0 + i * 16 - 1); });
+  x.restore();
+}
+/* Deep scan sweep: a side view (table, card, phone moving down along an arc) and a top view (which edge faces you) */
+function dessinerBalayage(x, r) {
+  const W = Math.min(r.width - 24, 360), H = 190, X = (r.width - W) / 2, Y = r.height - H - 150;
+  x.save(); x.fillStyle = 'rgba(0,0,0,.62)'; x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, 14) : x.rect(X, Y, W, H); x.fill();
+  // side view: table line, the card lying flat, the phone along an arc from above to table level
+  const tx = X + W * 0.62, ty = Y + H - 34, R = H - 70;
+  x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 2; x.beginPath(); x.moveTo(X + 14, ty); x.lineTo(X + W - 14, ty); x.stroke();
+  x.fillStyle = '#ffb020'; x.fillRect(tx - 28, ty - 5, 56, 5); // the card, edge facing the viewer side (left)
+  x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 11px Barlow, sans-serif'; x.textBaseline = 'top'; x.fillText('card', tx - 12, ty + 4); x.fillText('table', X + W - 46, ty + 4);
+  // arc and the angle marks (phone tilt 30°→85° ≈ view from 60° down to 5° above the table)
+  x.strokeStyle = 'rgba(255,255,255,.35)'; x.setLineDash([4, 5]); x.beginPath(); x.arc(tx, ty, R, Math.PI * 1.5, Math.PI * 1.03, true); x.stroke(); x.setLineDash([]);
+  const pos = a => { const e = (90 - a) * Math.PI / 180; return [tx - R * Math.cos(e), ty - R * Math.sin(e), e]; };
+  BAL_ANGLES.forEach((a, i) => { const [px, py] = pos(a); x.fillStyle = i < S.balIdx ? '#22d36b' : i === S.balIdx ? '#ffffff' : 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(px, py, i === S.balIdx ? 6 : 4, 0, 7); x.fill(); });
+  // the phone: animated from the top down to table level, camera looking at the card
+  const t = inclinaison != null ? Math.max(0, Math.min(88, inclinaison)) : 30 + ((Date.now() / 40) % 58);
+  const [px, py, e] = pos(t); x.save(); x.translate(px, py); x.rotate(Math.atan2(ty - 4 - py, tx - 20 - px));
+  x.fillStyle = '#e5e7eb'; x.fillRect(-4, -22, 8, 44); x.fillStyle = '#ffb020'; x.fillRect(2, -14, 3, 6); x.restore();
+  x.strokeStyle = 'rgba(255,176,32,.8)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py); x.lineTo(tx - 20, ty - 4); x.stroke();
+  // top view: the card seen from above, the edge to check (facing you) in orange, with "you" below it
+  const cw = 34, ch = 48, cx0 = X + 22, cy0 = Y + 16; x.strokeStyle = '#f3f4f6'; x.lineWidth = 2; x.strokeRect(cx0, cy0, cw, ch);
+  x.strokeStyle = '#ffb020'; x.lineWidth = 5; x.beginPath(); x.moveTo(cx0 + 4, cy0 + ch); x.lineTo(cx0 + cw - 4, cy0 + ch); x.stroke();
+  x.fillStyle = '#fff'; x.font = '600 12px Barlow, sans-serif'; x.fillText('you', cx0 + 6, cy0 + ch + 6);
+  x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(`Side ${S.balCote + 1} / 4`, cx0 + cw + 12, cy0 + 2);
+  x.fillStyle = 'rgba(255,255,255,.6)'; x.fillText('photos are taken', cx0 + cw + 12, cy0 + 20); x.fillText('by themselves', cx0 + cw + 12, cy0 + 34);
   x.restore();
 }
 function dessinerCoin(x, r, E, P) {
@@ -779,7 +806,7 @@ function enregistrement(champs) {
 
 /* ---------- Summary screen ---------- */
 const LIB = n => n == null ? '' : n >= 10 ? 'Pristine' : n >= 9.5 ? 'Gem Mint' : n >= 9 ? 'Mint' : n >= 8 ? 'NM-MT' : n >= 7 ? 'Near Mint' : n >= 6 ? 'EX-MT' : n >= 5 ? 'Excellent' : n >= 3 ? 'Very Good' : 'Good or lower';
-const QUALIFS = { OC: 'OC: off-center (centering far below the rest)', 'PD?': 'PD?: possible print defect (print line), check by eye', SIZE: 'SIZE: smaller than the standard size, possible trim (graders refuse altered cards)' };
+const QUALIFS = { OC: 'OC: off-center (centering far below the rest)', 'PD?': 'PD?: possible print defect (print line), check by eye', SIZE: 'SIZE: smaller than the standard size, possible trim (graders refuse altered cards)', CREASE: 'Crease or tear: major defect, the overall grade is capped whatever the centering' };
 function afficherFiche() {
   const R2 = S.resultat, N = R2.notes || {}, c = R2.centrage, M = R2.mesures || {};
   const u = b => URL.createObjectURL(b);

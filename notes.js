@@ -24,7 +24,18 @@
     if (v.some(x => x == null || !isFinite(x))) return null;
     const min = Math.min(...v), moy = v.reduce((a, b) => a + b, 0) / 4, x = (min + moy) / 2;
     let n = Math.floor(x * 2) / 2; if (x * 2 - Math.floor(x * 2) > 0.5) n += 0.5;
-    return Math.min(n, min + 1);
+    // Beckett: the overall grade is at most half a point above the lowest sub-grade; a full point only when the lowest is
+    // edges or surface and the three others are well above it (Beckett FAQ and graders' statements)
+    const bas = v.indexOf(min), ecarts = v.reduce((a, y, i) => a + (i === bas ? 0 : y - min), 0);
+    return Math.min(n, min + ((bas === 2 || bas === 3) && ecarts > 4 ? 1 : 0.5));
+  }
+  /* Major defects cap the overall grade whatever the other criteria (PSA standards): one crease → 3 at most ("a crease may be
+     visible"), several creases → 2, heavy creasing or a tear → 1.5 (1 if pieces are missing). Centering cannot lift it. */
+  function plafondDefauts(nPlis) {
+    if (!nPlis) return null;
+    return nPlis >= 3 ? { note: 1.5, raison: 'Several creases or a tear running into the card: graders give 1.5 at most (1 if a piece is missing).' }
+      : nPlis === 2 ? { note: 2, raison: 'Two creases or tears running into the card: graders give 2 at most.' }
+      : { note: 3, raison: 'A crease or tear running into the card: graders give 3 at most.' };
   }
   const libelle = n => n == null ? '—' : n >= 10 ? 'Pristine' : n >= 9.5 ? 'Gem Mint' : n >= 9 ? 'Mint' : n >= 8 ? 'NM-MT' : n >= 7 ? 'Near Mint' : n >= 6 ? 'EX-MT' : n >= 5 ? 'Excellent' : 'VG ou moins';
 
@@ -69,5 +80,5 @@
     return { note: n, qualifs, partiel: ok.length < 4 };
   }
 
-  window.Notes = { centrageBeckett, globale, globalePartielle, libelle, demi, centragePSA, psa, notre };
+  window.Notes = { centrageBeckett, plafondDefauts, globale, globalePartielle, libelle, demi, centragePSA, psa, notre };
 })();
