@@ -5,11 +5,11 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const melange = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
-  const MANCHES = 5;
+  const MANCHES = 10, NIVEAUX = ['easy', 'easy', 'easy', 'easy', 'medium', 'medium', 'medium', 'medium', 'hard', 'hard'];
   const JEUX = {
-    grading: { titre: 'Guess the grade', etiq: 'Grading game', aide: 'Look at the front and back (tap to zoom), then give your grade. The closer you are, the more points: 100 for the exact grade.' },
-    reveal: { titre: 'Name the card', etiq: 'Fast reveal', aide: 'The card uncovers bit by bit. Pick the right name as fast as you can: up to 100 points per card.' },
-    quiz: { titre: 'Know your cards', etiq: 'Card quiz', aide: 'A card is shown with its name hidden. Answer the question: easy 50 points, medium 100, hard 150. A wrong answer comes with the explanation.' },
+    grading: { titre: 'Guess the grade', etiq: 'Grading game', aide: '10 cards. Look at the front and back (tap to zoom), then give your grade. The closer you are, the more points: 100 for the exact grade.' },
+    reveal: { titre: 'Name the card', etiq: 'Fast reveal', aide: '10 cards. The card uncovers bit by bit. Pick the right name as fast as you can: up to 100 points per card.' },
+    quiz: { titre: 'Know your cards', etiq: 'Card quiz', aide: '10 cards, name hidden: 4 easy questions (50 points), 4 medium (100), 2 hard (150). A wrong answer comes with the explanation.' },
   };
   let J = null, urls = [], minuterie = null;
   const url = b => { if (typeof b === 'string') return b; const u = URL.createObjectURL(b); urls.push(u); return u; };
@@ -17,58 +17,64 @@
 
   /* ---------- scores on this phone ---------- */
   const lireScores = () => { try { return JSON.parse(localStorage.getItem('jeuScores') || '{}'); } catch (e) { return {}; } };
-  function noterScore(jeu, pts, cat) { const S = lireScores(); (S[jeu] = S[jeu] || []).push({ pts, cat: cat || '', date: new Date().toISOString() }); try { localStorage.setItem('jeuScores', JSON.stringify(S)); } catch (e) {} }
+  function noterScore(jeu, pts, type) { const S = lireScores(); (S[jeu] = S[jeu] || []).push({ pts, type: type || '', date: new Date().toISOString() }); try { localStorage.setItem('jeuScores', JSON.stringify(S)); } catch (e) {} }
   function classement(jeu, periode) {
     const now = new Date(), debut = periode === 'week' ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)) : periode === 'month' ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(0);
-    const L = (lireScores()[jeu] || []).filter(s => new Date(s.date) >= debut).sort((a, b) => b.pts - a.pts).slice(0, 10);
-    return L.length ? `<ol class="classement">${L.map((s, i) => `<li><b>${i + 1}</b><span>You · ${esc(new Date(s.date).toLocaleDateString())}${s.cat ? ' · ' + esc(s.cat) : ''}</span><em>${s.pts} pts</em></li>`).join('')}</ol>`
+    const L = (lireScores()[jeu] || []).filter(s => (s.type || '') === (J.type || '') && new Date(s.date) >= debut).sort((a, b) => b.pts - a.pts).slice(0, 10);
+    return L.length ? `<ol class="classement">${L.map((s, i) => `<li><b>${i + 1}</b><span>You · ${esc(new Date(s.date).toLocaleDateString())}</span><em>${s.pts} pts</em></li>`).join('')}</ol>`
       : '<p class="small">No game yet in this period.</p>';
   }
-  const blocClassement = jeu => `<h2>Ranking</h2><div class="seg" id="jClPer" role="group" aria-label="Period"><button type="button" data-per="week" aria-pressed="true">This week</button><button type="button" data-per="month" aria-pressed="false">This month</button><button type="button" data-per="all" aria-pressed="false">All time</button></div><div id="jCl">${classement(jeu, 'week')}</div>`;
+  const blocClassement = jeu => `<h2>Ranking · ${esc(libType(J.type))}</h2><div class="seg" id="jClPer" role="group" aria-label="Period"><button type="button" data-per="week" aria-pressed="true">This week</button><button type="button" data-per="month" aria-pressed="false">This month</button><button type="button" data-per="all" aria-pressed="false">All time</button></div><div id="jCl">${classement(jeu, 'week')}</div>`;
 
   /* ---------- which cards can be used ----------
      Guess the grade: cards graded by our app (or with an official grade). Name the card and the quiz: also the game catalogues
      whose official pictures may be shown (Pokémon, Magic). */
-  function pool(jeu, cat) {
-    const C = J.data.cartes.filter(c => !cat || c.cat === cat);
+  function pool(jeu, type) {
+    const C = J.data.cartes.filter(c => dansType(c.cat, type));
     return jeu === 'grading' ? C.filter(c => c.note != null) : C.filter(c => c.nom);
   }
   const catsCatalogue = () => Object.keys(App.JEUX_IMAGES || {});
+  /* card types: '' = mixed, 'g:<group>' = a group of the category list (Sports…), 'c:<category>' */
+  function groupes() { const G = {}; document.querySelectorAll('#hCat optgroup').forEach(g => { G[g.label] = [...g.querySelectorAll('option')].map(o => o.value || o.textContent); }); return G; }
+  const dansType = (cat, type) => !type || (type.startsWith('g:') ? (groupes()[type.slice(2)] || []).includes(cat) : cat === type.slice(2));
+  const libType = t => !t ? 'Mixed' : t.slice(2);
   const avecCatalogue = jeu => jeu !== 'grading';
   const ECRAN = () => $('#jeu');
   const RETOUR = '<button type="button" class="retour rond" data-jsortie aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>';
 
   async function ouvrir(jeu) {
     liberer();
-    J = { jeu, cat: '', diff: 'mixed', data: await App.jeuxDonnees() };
+    J = { jeu, type: (J && J.type) || '', data: await App.jeuxDonnees() };
     App.onglet('jeu', true); intro();
   }
   function intro() {
-    liberer();
-    const { jeu } = J, cats = [...new Set([...pool(jeu, '').map(c => c.cat), ...(avecCatalogue(jeu) ? catsCatalogue() : [])].filter(Boolean))].sort();
-    const n = avecCatalogue(jeu) && (!J.cat || catsCatalogue().includes(J.cat)) ? MANCHES : pool(jeu, J.cat).length;
-    if (J.cat && !cats.includes(J.cat)) J.cat = '';
-    const manque = jeu === 'grading' ? 'cards with a grade (a certified 360 Scan, or an official grade entered on the card)' : 'identified cards with a photo (player or character filled in)';
+    liberer(); ECRAN().classList.remove('enJeu');
+    const { jeu } = J, dispo = [...new Set([...pool(jeu, '').map(c => c.cat), ...(avecCatalogue(jeu) ? catsCatalogue() : [])].filter(Boolean))];
+    const G = groupes(), grp = Object.keys(G).filter(g => G[g].some(c => dispo.includes(c)));
+    if (J.type && !(J.type.startsWith('g:') ? grp.includes(J.type.slice(2)) : dispo.includes(J.type.slice(2)))) J.type = '';
+    const catImg = catsCatalogue().filter(c => dansType(c, J.type)), n = avecCatalogue(jeu) && catImg.length ? MANCHES : Math.min(MANCHES, pool(jeu, J.type).length);
+    const manque = jeu === 'grading' ? 'cards graded by the app (a certified 360 Scan) or with an official grade' : 'identified cards with a photo';
     ECRAN().innerHTML = `<div class="tete">${RETOUR}<h1>${esc(JEUX[jeu].titre)}</h1></div>
       <p class="small" style="margin:0 0 10px">${esc(JEUX[jeu].aide)}</p>
-      <h2>Cards</h2><div class="chips" id="jCats" role="group" aria-label="Card type"><button type="button" data-cat="" aria-pressed="${!J.cat}">All mixed</button>${cats.map(c => `<button type="button" data-cat="${esc(c)}" aria-pressed="${J.cat === c}">${esc(c)}</button>`).join('')}</div>
-      ${jeu === 'quiz' ? `<h2>Level</h2><div class="seg" id="jDiff" role="group" aria-label="Level">${[['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard'], ['mixed', 'Mixed']].map(([k, l]) => `<button type="button" data-diff="${k}" aria-pressed="${J.diff === k}">${l}</button>`).join('')}</div>` : ''}
-      <div class="barre" style="display:grid;margin-top:16px">${n ? `<button type="button" class="prim" id="jGo">Play · ${Math.min(MANCHES, n)} card${Math.min(MANCHES, n) > 1 ? 's' : ''}</button>` : `<p class="alerte">Not enough cards to play: the game uses the ${manque} of your library. Add cards, then come back.</p>`}</div>
-      ${avecCatalogue(jeu) ? '<p class="small" style="margin-top:10px">Pokémon and Magic cards come from the official catalogues (pictures loaded when online). Other cards come from your library.</p>' : ''}
+      <label for="jType">Cards</label><select id="jType"><option value="">Mixed</option>
+       <optgroup label="Categories">${grp.map(g => `<option value="g:${esc(g)}"${J.type === 'g:' + g ? ' selected' : ''}>${esc(g)}</option>`).join('')}</optgroup>
+       ${grp.map(g => `<optgroup label="${esc(g)}">${G[g].filter(c => dispo.includes(c)).sort().map(c => `<option value="c:${esc(c)}"${J.type === 'c:' + c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</optgroup>`).join('')}</select>
+      <div class="barre" style="display:grid;margin-top:16px">${n ? `<button type="button" class="prim" id="jGo">Play · ${n} card${n > 1 ? 's' : ''}</button>` : `<p class="alerte">Not enough cards of this type yet: the game uses the ${manque}. Pick another type or add cards.</p>`}</div>
+      ${avecCatalogue(jeu) ? '<p class="small" style="margin-top:10px">Pokémon and Magic cards come from the official catalogues (pictures loaded when online). Other types come from the scanned cards.</p>' : ''}
       ${blocClassement(jeu)}`;
   }
 
-  /* ---------- a game ---------- */
+  /* ---------- a game: 10 cards; in the quiz 4 easy, 4 medium, 2 hard questions ---------- */
   async function demarrer() {
     const go = $('#jGo'); if (go) { go.disabled = true; go.textContent = 'Getting the cards…'; }
-    let L = melange(pool(J.jeu, J.cat));
-    if (avecCatalogue(J.jeu) && (!J.cat || catsCatalogue().includes(J.cat))) {
-      const k = J.cat ? MANCHES * 2 : MANCHES * 2 - Math.min(L.length, 2);
-      const cat = await App.jeuxCatalogue(J.cat ? [J.cat] : null, k + 4);
-      L = melange([...(J.cat ? L.filter(c => c.cat === J.cat) : L.slice(0, 2)), ...cat]);
+    let L = melange(pool(J.jeu, J.type));
+    const catImg = avecCatalogue(J.jeu) ? catsCatalogue().filter(c => dansType(c, J.type)) : [];
+    if (catImg.length) {
+      const propres = J.type ? L : L.slice(0, 3); // mixed: a few scanned cards among catalogue cards
+      L = melange([...propres, ...(await App.jeuxCatalogue(catImg, MANCHES * 2 + 4))]);
     }
     J.manches = L; J.i = 0; J.n = 0; J.score = 0; J.detail = []; J.total = Math.min(MANCHES, L.length);
-    manche();
+    ECRAN().classList.add('enJeu'); manche();
   }
   /* picture of a card: the user's photo, or the official picture of the catalogue (resolved online) */
   const IMG_CACHE = {};
@@ -98,16 +104,19 @@
   }
   function suivant(pts, txt) {
     J.score += pts; J.detail.push(txt);
+    // only the right answer (and the wrong pick) stay, so that the explanation and "Next" fit on the screen
+    document.querySelectorAll('#jChoix button').forEach(b => { if (!b.classList.contains('bon') && !b.classList.contains('faux')) b.hidden = true; });
+    const h = document.querySelector('#jeu .jQuestion'); if (h) h.hidden = true;
     const b = document.createElement('div'); b.className = 'barre'; b.style.display = 'grid';
     b.innerHTML = `<button type="button" class="prim" id="jSuite">${J.n + 1 < J.total ? 'Next card' : 'See the result'}</button>`;
     ECRAN().appendChild(b); $('#jSuite').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     const p = document.querySelector('#jeu .pts'); if (p) p.textContent = `${J.score} pts`;
   }
   function fin() {
-    liberer(); noterScore(J.jeu, J.score, J.cat);
+    liberer(); ECRAN().classList.remove('enJeu'); noterScore(J.jeu, J.score, J.type);
     ECRAN().innerHTML = `<div class="tete">${RETOUR}<h1 style="font-size:24px">${esc(JEUX[J.jeu].titre)}</h1></div>
       <div class="jeuZone resultat"><p class="small" style="margin:0">Your score</p><div class="gros">${J.score} pts</div><ul class="small" style="text-align:left;margin:8px 0 0;padding-left:18px">${J.detail.map(d => `<li>${d}</li>`).join('')}</ul></div>
-      <div class="barre" style="display:grid"><button type="button" class="prim" id="jGo">Play again</button><button type="button" id="jIntro">Change cards or level</button></div>
+      <div class="barre" style="display:grid"><button type="button" class="prim" id="jGo">Play again</button><button type="button" id="jIntro">Change the cards</button></div>
       ${blocClassement(J.jeu)}`;
   }
 
@@ -156,7 +165,7 @@
     const ch = choixNoms(c);
     ECRAN().innerHTML = `${entete()}
       <div class="jeuZone"><div class="revele"><canvas id="jCan" width="300" height="419" aria-label="The card, uncovering"></canvas></div><div class="minuteur"><i id="jTemps" style="width:100%"></i></div></div>
-      <h2>Who is it?</h2><div class="choix" id="jChoix">${ch.map(n => `<button type="button" data-rep="${esc(n)}">${esc(n)}</button>`).join('')}</div><div id="jRep" aria-live="polite"></div>`;
+      <h2 class="jQuestion">Who is it?</h2><div class="choix" id="jChoix">${ch.map(n => `<button type="button" data-rep="${esc(n)}">${esc(n)}</button>`).join('')}</div><div id="jRep" aria-live="polite"></div>`;
     const tuiles = []; for (let l = 0; l < LIG; l++) for (let k = 0; k < COL; k++) { if (l === LIG - 1 && !c.imgs) continue; tuiles.push([l, k]); }
     const ordre = [...melange(tuiles.filter(t => t[0] > 0)), ...melange(tuiles.filter(t => t[0] === 0))]; // name row last
     const img = new Image(); img.src = J.img;
@@ -192,7 +201,7 @@
   };
   const PTS = { easy: 50, medium: 100, hard: 150 };
   function question(c) {
-    const niveaux = J.diff === 'mixed' ? melange(['easy', 'medium', 'hard']) : [J.diff, 'medium', 'easy'];
+    const v = NIVEAUX[J.n] || 'medium', niveaux = v === 'hard' ? ['hard', 'medium', 'easy'] : v === 'medium' ? ['medium', 'easy', 'hard'] : ['easy', 'medium'];
     for (const niv of niveaux) for (const [champ, q] of melange(QUESTIONS[niv])) {
       if (!c[champ]) continue;
       if (champ === 'numero' && c.source === 'magic' && c.annee < 2008) continue; // old Magic cards have no printed number
@@ -205,7 +214,7 @@
     const Q = question(c); J.q = Q;
     ECRAN().innerHTML = `${entete()}
       <div class="jeuZone"><div class="cache"><img alt="The card, name hidden" src="${esc(J.img)}"><div class="bandeH">name hidden</div></div></div>
-      <p class="small" style="margin:0">${{ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[Q.niv]} · ${PTS[Q.niv]} points</p><h2 style="margin-top:6px">${esc(Q.q)}</h2>
+      <h2 class="jQuestion"><span class="niv niv-${Q.niv}">${{ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[Q.niv]} · ${PTS[Q.niv]}</span>${esc(Q.q)}</h2>
       <div class="choix" id="jChoix">${Q.choix.map(n => `<button type="button" data-rep="${esc(n)}">${esc(n)}</button>`).join('')}</div><div id="jRep" aria-live="polite"></div>`;
   }
   function repondreQuiz(n) {
@@ -231,8 +240,6 @@
     const g = t.closest('[data-jeu]'); if (g) return ouvrir(g.dataset.jeu);
     if (!t.closest('#jeu')) return;
     if (t.closest('[data-jsortie]')) { liberer(); return App.onglet('games'); }
-    const ca = t.closest('#jCats [data-cat]'); if (ca) { J.cat = ca.dataset.cat; return intro(); }
-    const di = t.closest('#jDiff [data-diff]'); if (di) { J.diff = di.dataset.diff; return intro(); }
     const pe = t.closest('#jClPer [data-per]'); if (pe) { document.querySelectorAll('#jClPer button').forEach(b => b.setAttribute('aria-pressed', b === pe)); $('#jCl').innerHTML = classement(J.jeu, pe.dataset.per); return; }
     if (t.closest('#jGo')) return demarrer();
     if (t.closest('#jIntro')) return intro();
@@ -242,6 +249,7 @@
     if (t.closest('#jValider')) return validerGrading();
     const rp = t.closest('#jChoix [data-rep]'); if (rp && !rp.disabled) return J.jeu === 'reveal' ? repondreReveal(rp.dataset.rep) : repondreQuiz(rp.dataset.rep);
   });
+  document.addEventListener('change', e => { if (e.target.id === 'jType') { J.type = e.target.value; intro(); } });
   // leaving the game screen stops the timer
   const ec = document.getElementById('jeu');
   if (ec) new MutationObserver(() => { if (ec.hidden) { clearInterval(minuterie); minuterie = null; document.querySelectorAll('.zoomVue').forEach(v => v.remove()); } }).observe(ec, { attributes: true, attributeFilter: ['hidden'] });
