@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.9';
+const APP_VERSION = 'v11.10';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -1019,7 +1019,7 @@ addEventListener('pagehide', fermerCamera);
 
 window.Capture = { renderListe, exporter, esc, TYPES, cat: () => CAT, joueurs: () => joueurParNom, version: APP_VERSION, profilDe, PROFILS, TCG };
 renderListe();
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); }).catch(() => {}); let rechargee = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (rechargee || !navigator.serviceWorker.controller) return; rechargee = true; const sur = ['accueil','biblio','catalogue','learn','games','compte'].some(i => { const e = document.getElementById(i); return e && !e.hidden; }); if (sur && !document.querySelector('video[srcObject], .modal:not([hidden])')) location.reload(); }); }
 }
 
 /* reference sheet: shown inside the app with a way back (a PDF opened from the installed app has no back button on iPhone) */
