@@ -174,7 +174,7 @@ button.prim.petit{min-height:44px;font-size:15px;padding:6px 14px;border-radius:
 .notes{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.notes>div{padding:10px 12px;text-align:left}.globale+.notes>div:nth-child(5){display:none}.notes>div>b{font-size:26px}.notes .barre-note{margin:6px 0 2px}
 #sousNotes>h2{margin-top:6px}
 #lectureCands:not(:empty){border:1.5px solid var(--orange);background:var(--orange-tint);border-radius:14px;padding:10px 12px;margin:8px 0}
-#lectureCands button{background:var(--panel)}
+#lectureCands button{background:var(--panel)}#aLecture button{min-height:40px;padding:4px 12px;margin:4px 6px 0 0;font-size:14px;border-color:var(--line2);background:var(--panel)}#aLecture summary{cursor:pointer;font-weight:600;color:var(--orange-text)}#aLecture details[open] summary{margin-bottom:6px}#aLecture:not(:empty){border:1.5px solid var(--orange);background:var(--orange-tint);border-radius:14px;padding:10px 12px;margin:8px 0}.cacheInput{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.aPhotos{margin-top:8px}.photoBtn{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0;padding:12px 8px;border:1.5px dashed var(--line2);border-radius:16px;background:var(--card);text-align:center;cursor:pointer;color:inherit}.photoBtn b{font-size:15px}.photoBtn .small{margin:0;font-size:12px}.photoBtn .pv{display:grid;place-items:center;width:64px;height:88px;border-radius:8px;background:var(--panel);color:var(--orange);overflow:hidden}.photoBtn .pv img{width:100%;height:100%;object-fit:cover}.photoBtn.pris{border-style:solid;border-color:var(--orange)}
 #fiche h1{font-size:26px}
 .feuilleCert{background:#fff;color:#0B1020;border-radius:16px;border-top:6px solid var(--orange);padding:14px 16px 16px;margin-bottom:14px}
 .fcTete{display:flex;align-items:center;gap:8px;font:20px "Space Grotesk"}.fcTete b{font-weight:700}
@@ -354,8 +354,9 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
  <h1>Quick add</h1>
  <p class="small">Two simple photos are enough to keep the card in your library. For a grade and our certification, use the certified scan instead.</p>
- <div class="g2"><div><label for="aRecto">Front photo</label><input id="aRecto" type="file" accept="image/*" capture="environment"></div><div><label for="aVerso">Back photo</label><input id="aVerso" type="file" accept="image/*" capture="environment"></div></div>
- <div class="faces" id="aApercu"></div>
+ <div class="g2 aPhotos"><label class="photoBtn" for="aRecto"><span class="pv" id="aPv0"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><b>Front photo</b><span class="small">Photos, files or camera</span></label><input id="aRecto" class="cacheInput" type="file" accept="image/*"><label class="photoBtn" for="aVerso"><span class="pv" id="aPv1"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><b>Back photo</b><span class="small">Optional, helps for sports cards</span></label><input id="aVerso" class="cacheInput" type="file" accept="image/*"></div>
+ <div class="faces" id="aApercu" hidden></div>
+ <p class="small wait" id="aInfo" aria-live="polite"></p>
  <label for="aCat">Category</label><select id="aCat"><option value="">Choose</option><optgroup label="Sports"><option>American football</option><option>Baseball</option><option>Basketball</option><option>Boxing</option><option>Cycling</option><option>Golf</option><option>Ice hockey</option><option>MMA / UFC</option><option>Racing</option><option>Soccer</option><option>Tennis</option><option>Wrestling</option><option>Other sport</option></optgroup>
    <optgroup label="Trading card games"><option>Digimon</option><option>Disney Lorcana</option><option>Dragon Ball</option><option>Flesh and Blood</option><option>Gundam</option><option>Magic: The Gathering</option><option>Naruto (Kayou)</option><option>One Piece</option><option>Pokémon</option><option>Riftbound</option><option>Saint Seiya</option><option>Star Wars: Unlimited</option><option>Union Arena</option><option>Weiss Schwarz</option><option>Yu-Gi-Oh!</option><option>Other TCG</option></optgroup>
    <optgroup label="Non-sport"><option>Marvel / comics</option><option>Movies and TV</option><option>Star Wars</option><option>Other non-sport</option></optgroup></select>
@@ -363,6 +364,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <div class="g2"><div><label for="aAn">Season / year</label><input id="aAn"></div><div><label for="aNum">Number</label><input id="aNum"></div></div>
  <label for="aSerie">Set</label><input id="aSerie" list="dlSeries">
  <label for="aVar">Variant</label><input id="aVar">
+ <div id="aLecture"></div>
  <div id="aCands"></div>
  <label for="aPoss">This card is</label><select id="aPoss"><option value="1">In my cards</option><option value="0">Watchlist (not mine)</option></select>
  <div class="barre" style="margin-top:16px"><button type="button" class="prim" id="aOk">Add to library</button></div>

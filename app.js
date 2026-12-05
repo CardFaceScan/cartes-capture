@@ -443,18 +443,78 @@ async function ouvrirRef(id) {
 
 /* ---------- Quick add ---------- */
 const photosAjout = [null, null];
-function viderAjout() { photosAjout[0] = photosAjout[1] = null; ['#aRecto', '#aVerso', '#aNom', '#aAn', '#aNum', '#aSerie', '#aVar'].forEach(s => $(s).value = ''); $('#aCat').value = (localStorage.getItem('categorie') || ''); $('#aApercu').innerHTML = ''; $('#aCands').innerHTML = ''; $('#aErr').textContent = ''; $('#aPoss').value = '1'; ajoutRef = null; }
+function viderAjout() { photosAjout[0] = photosAjout[1] = null; ['#aRecto', '#aVerso', '#aNom', '#aAn', '#aNum', '#aSerie', '#aVar'].forEach(s => $(s).value = ''); $('#aCat').value = (localStorage.getItem('categorie') || ''); $('#aApercu').innerHTML = ''; $('#aCands').innerHTML = ''; $('#aErr').textContent = ''; $('#aInfo').textContent = ''; $('#aLecture').innerHTML = ''; jetonAjout++;
+  document.querySelectorAll('#ajout .suggere').forEach(e => e.classList.remove('suggere'));
+  [0, 1].forEach(k => { const p = $('#aPv' + k); if (p && p.dataset.vide) p.innerHTML = p.dataset.vide; p && p.closest('.photoBtn').classList.remove('pris'); }); $('#aPoss').value = '1'; ajoutRef = null; }
 async function reduire(file, max) {
   const bmp = await createImageBitmap(file); const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.86));
 }
-let ajoutRef = null;
+let ajoutRef = null, jetonAjout = 0;
 [['#aRecto', 0], ['#aVerso', 1]].forEach(([s, i]) => $(s).addEventListener('change', async () => {
   const f = $(s).files[0]; if (!f) return;
   try { photosAjout[i] = await reduire(f, 1600); } catch (e) { $('#aErr').textContent = 'Could not read this photo.'; return; }
-  $('#aApercu').innerHTML = photosAjout.map((b, k) => b ? `<figure><img alt="${k ? 'back' : 'front'}" src="${url(b)}"><figcaption>${k ? 'Back' : 'Front'}</figcaption></figure>` : '').join('');
+  $('#aErr').textContent = '';
+  const p = $('#aPv' + i); if (!p.dataset.vide) p.dataset.vide = p.innerHTML;
+  p.innerHTML = `<img alt="${i ? 'Back' : 'Front'} photo" src="${url(photosAjout[i])}">`; p.closest('.photoBtn').classList.add('pris');
+  $(s).value = ''; // the same photo can be chosen again
+  identifierAjout();
 }));
+/* Quick add: the card is found in the photo, straightened, then read and compared like at the end of a scan. Suggestions in orange, to check. */
+async function carteDepuisPhoto(blob) {
+  const bmp = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+  const M = window.Assemblage ? Assemblage.MARGE : 0.04;
+  try { const det = Etat.detecter(c, { ratio: 0.714, tolerance: 0.035 }); if (det && det.ok && det.quad) return Etat.redresser(c, det.quad, det.paysage, { marge: M, source: c }); } catch (e) { console.error(e); }
+  // card not found (photo already cropped, busy background): the whole photo is used as the card
+  const W = 750, H = 1050, mx = Math.round(W * M), my = Math.round(H * M), o = document.createElement('canvas'); o.width = W + 2 * mx; o.height = H + 2 * my;
+  const x = o.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.drawImage(c, mx, my, W, H); return o;
+}
+async function identifierAjout() {
+  if (!photosAjout[0] || !window.Lecture) return;
+  const j = ++jetonAjout, info = $('#aInfo'), zone = $('#aLecture');
+  info.textContent = 'Reading the card… (name, number, year, set)'; zone.innerHTML = '';
+  let faces, r;
+  try {
+    faces = []; for (const b of photosAjout) faces.push(b ? await carteDepuisPhoto(b) : null);
+    const cat = $('#aCat').value || null;
+    r = await Lecture.lire(faces, Assemblage.MARGE, Capture.cat(), { categorie: cat, joueurs: nomsJoueurs() });
+  } catch (e) { console.error(e); if (j === jetonAjout) info.textContent = 'Could not read the card automatically: please fill in.'; return; }
+  if (j !== jetonAjout) return; // another photo was chosen meanwhile
+  let vis = [];
+  try { if (window.Vision && Object.keys(Vision.charges()).length) vis = Vision.chercher(faces[0], Assemblage.MARGE, $('#aCat').value || r.categorie, 5); } catch (e) { console.error(e); }
+  if (vis.length) {
+    const v = vis[0], sur = v.distance < 0.72 && (v.ecart || 0) >= 0.12, nn = x => String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+    if (sur) {
+      if (!$('#aCat').value) r.categorie = { pokemon: 'Pokémon', magic: 'Magic: The Gathering', yugioh: 'Yu-Gi-Oh!' }[v.source] || r.categorie;
+      if (!(r.nom && (nn(r.nom) === nn(v.nom) || nn(v.nom).startsWith(nn(r.nom))))) { r.nom = v.nom; r.numero = null; r.total = null; r.serie = null; r.annee = null; }
+      if (!r.numero && v.numero) { r.numero = String(v.numero).replace(/^0+(?=\d)/, ''); r.total = v.total || null; }
+      if (!r.serie && v.serie) r.serie = v.serie;
+      if (!r.annee && v.annee) r.annee = v.annee;
+    }
+  }
+  // earlier suggestions that were not touched make way for the new reading
+  document.querySelectorAll('#ajout .suggere').forEach(e => { if (e.tagName !== 'SELECT') e.value = ''; e.classList.remove('suggere'); });
+  const mettre = (id, v) => { const el = $(id); if (v == null || v === '' || el.value.trim()) return false; if (el.tagName === 'SELECT') { const o = [...el.options].find(o => o.value === v || o.text === v); if (!o) return false; el.value = o.value; } else el.value = v; el.classList.add('suggere'); el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => el.classList.remove('suggere'), { once: true }); return true; };
+  let n = 0;
+  n += mettre('#aCat', r.categorie) ? 1 : 0;
+  n += mettre('#aNom', r.nom) ? 1 : 0;
+  n += mettre('#aNum', r.numero && r.total ? `${r.numero}/${r.total}` : r.numero) ? 1 : 0;
+  n += mettre('#aAn', r.saison || (r.annee ? String(r.annee) : null)) ? 1 : 0;
+  n += mettre('#aSerie', r.serie || r.marque) ? 1 : 0;
+  info.textContent = n ? 'Suggested from the card (orange): please check before adding.' : 'Nothing could be read with confidence: please fill in.';
+  const desc = v => `${esc(v.nom)}${v.serie ? ' · ' + esc(v.serie) : ''}${v.numero ? ' ' + esc(v.numero) + (v.total ? '/' + esc(v.total) : '') : ''}${v.annee ? ' (' + v.annee + ')' : ''}`;
+  let h = '';
+  if (vis.length) h += '<span class="small">Closest pictures among the reference cards:</span><br>' + vis.slice(0, 4).map((v, i) => `<button type="button" data-v="${i}">${desc(v)}</button>`).join('') + '<br>';
+  if (r.candidats && r.candidats.length > 1) h += '<span class="small">Other possible matches:</span><br>' + r.candidats.slice(1, 7).map((c, i) => `<button type="button" data-c="${i + 1}">${esc(c.affichage)} · ${esc(c.set)} ${esc(c.numero)}/${esc(c.total)} (${c.annee})</button>`).join('');
+  zone.innerHTML = h ? (n ? `<details><summary>Not the right card? Other matches</summary>${h}</details>` : h) : '';
+  zone.onclick = e => {
+    const fill = (nom, serie, num, an) => { $('#aNom').value = nom || ''; $('#aSerie').value = serie || ''; $('#aNum').value = num || ''; $('#aAn').value = an || ''; ['#aNom', '#aSerie', '#aNum', '#aAn'].forEach(s => $(s).classList.add('suggere')); candsAjout(); };
+    const bv = e.target.closest('[data-v]'); if (bv) { const v = vis[+bv.dataset.v]; return fill(v.nom, v.serie, v.numero ? (v.total ? `${String(v.numero).replace(/^0+(?=\d)/, '')}/${v.total}` : v.numero) : '', v.annee ? String(v.annee) : ''); }
+    const b = e.target.closest('[data-c]'); if (b) { const c = r.candidats[+b.dataset.c]; fill(c.affichage, c.set, `${c.numero}/${c.total}`, String(c.annee)); }
+  };
+  candsAjout();
+}
 const candsAjout = () => {
   if (!indexer()) return;
   const q = [$('#aNom').value, $('#aAn').value, $('#aSerie').value, $('#aNum').value].join(' ');
@@ -464,7 +524,7 @@ const candsAjout = () => {
 ['#aNom', '#aAn', '#aSerie', '#aNum'].forEach(s => $(s).addEventListener('input', candsAjout));
 $('#aCands').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (!b) return; ajoutRef = ajoutRef === b.dataset.pick ? null : b.dataset.pick; candsAjout(); });
 $('#aOk').onclick = async () => {
-  if (!photosAjout[0]) { $('#aErr').textContent = 'Take at least the front photo.'; return; }
+  if (!photosAjout[0]) { $('#aErr').textContent = 'Add at least the front photo.'; return; }
   const g = s => $(s).value.trim(), r = ajoutRef && getRef(ajoutRef), s = r ? serieParId[r.serie_id] || {} : {};
   const champs = { categorie: g('#aCat') || (r ? s.categorie || 'Basketball' : ''), joueur: g('#aNom') || (r ? (r.joueurs || [])[0] : ''), saison: g('#aAn') || s.saison || '', serie: g('#aSerie') || s.nom || '', numero: g('#aNum') || (r ? r.numero : ''), variante: g('#aVar'), tirage: '', notes: '' };
   const ref = ajoutRef || await trouverRefAuto(champs);
