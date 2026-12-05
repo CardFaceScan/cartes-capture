@@ -127,14 +127,14 @@ function trouverRef(ch) {
 
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
-const ONGLETS = { library: '#biblio', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', certif: '#certificat', copie: '#copie', ref: '#refFiche', ajout: '#ajout' };
+const ONGLETS = { library: '#biblio', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', copie: '#copie', ref: '#refFiche', ajout: '#ajout' };
 let rafraichir = false;
 function onglet(t, empiler) {
   if (!ONGLETS[t]) t = 'scan';
   if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'catalogue', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = ['copie', 'ref', 'ajout', 'compte', 'certif'].includes(t) ? (pile.find(x => ['library', 'catalogue', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
+  const racine = ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu'].includes(t) ? (pile.find(x => ['library', 'catalogue', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'catalogue', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'library') renderBiblio(); if (t === 'catalogue') renderCatalogue(); if (t === 'compte') renderCompte(); if (t === 'scan') { bandeauCertif(); if (window.Capture) Capture.renderListe(); }
@@ -575,7 +575,44 @@ async function renderCompte() {
 }
 
 /* ---------- Called by the scan (capture.js) ---------- */
-window.App = { nomsJoueurs,
+/* ---------- Games: the cards of this library (own photos only) and wrong answers taken from the catalogues ---------- */
+async function jeuxDonnees() {
+  await rechargerSiLibere(); indexer();
+  const { ex, sc } = await charger();
+  const cartes = ex.map(x => {
+    const s = x.dernier_scan ? sc[x.dernier_scan] : null, r = x.carte_ref && getRef(x.carte_ref), se = r ? serieParId[r.serie_id] || {} : {};
+    const imgs = s && s.images && s.images.length ? s.images : x.photos || [];
+    const officielle = x.officiel && parseFloat(String(x.officiel.note).replace(',', '.'));
+    const note = isFinite(officielle) ? officielle : certifie(x, sc) ? noteScan(s) : null;
+    return { id: x.id, imgs: imgs.slice(0, 2), cat: x.champs.categorie || se.categorie || '', nom: x.champs.joueur || (r ? (r.joueurs || [])[0] : '') || '',
+      saison: x.champs.saison || se.saison || '', serie: x.champs.serie || se.nom || '', numero: x.champs.numero || (r ? r.numero : '') || '', variante: x.champs.variante || (r ? r.section : '') || '',
+      note, noteSrc: isFinite(officielle) ? `${x.officiel.organisme} ${x.officiel.note}` : note != null ? 'SpiralGrade' : '' };
+  }).filter(c => c.imgs.length);
+  // the game catalogues of these cards give the wrong answers: fetched once when online, then kept
+  try { await Promise.all([...new Set(cartes.map(c => c.cat).filter(Boolean))].map(c => assurerCategorie(c).catch(() => false))); indexer(); } catch (e) {}
+  return { cartes, leurres };
+}
+/* Wrong answers: other values of the same field, same category first (library, built-in catalogue, game catalogues). */
+function leurres(cat, champ, exclu, n = 3, cartes = []) {
+  const vu = new Set([norm(exclu)]), out = [], prends = v => { v = String(v ?? '').trim(); const k = norm(v); if (!v || vu.has(k)) return; vu.add(k); out.push(v); };
+  const melange = L => { for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
+  const de = { nom: e => (e.c.joueurs || [])[0], saison: e => e.s.saison || e.an, serie: e => e.s.nom || e.s.libelle, numero: e => e.c.numero, variante: e => e.c.section };
+  const pool = [];
+  melange(cartes.filter(c => !cat || c.cat === cat).map(c => c[champ])).forEach(v => pool.push(v));
+  melange(catIndex.filter(e => !cat || e.cat === cat).slice(0, 4000)).slice(0, 300).forEach(e => pool.push(de[champ](e)));
+  for (const F of FICHIERS) {
+    const P = F.produits; if (cat && !P.some(p => p.categorie === cat)) continue;
+    for (let k = 0; k < 300 && F.cartes.length; k++) {
+      const i = Math.floor(Math.random() * F.cartes.length), r = F.cartes[i], p = P[r[0]]; if (cat && p.categorie !== cat) continue;
+      pool.push(champ === 'nom' ? r[3] : champ === 'saison' ? (p.saison || p.annee) : champ === 'serie' ? p.nom : champ === 'numero' ? r[2] : (p.sections[r[1]] || {}).nom);
+    }
+  }
+  for (const v of (cat ? pool : melange(pool))) { prends(v); if (out.length >= n) break; }
+  if (out.length < n && cat) for (const v of leurres('', champ, exclu, n * 3, cartes)) { prends(v); if (out.length >= n) break; } // not enough in this category
+  return out;
+}
+
+window.App = { nomsJoueurs, jeuxDonnees,
   aCertifier: null, onglet,
   async scanEnregistre(rec, exId) {
     await rechargerSiLibere(); indexer();

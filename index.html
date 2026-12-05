@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SpiralGrade">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=11">
 <title>SpiralGrade</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
@@ -186,6 +186,22 @@ button.prim.petit{min-height:44px;font-size:15px;padding:6px 14px;border-radius:
 .fcFaits{display:grid;grid-template-columns:auto 1fr;margin:0;font-size:14px}.fcFaits dt,.fcFaits dd{padding:7px 0;border-top:1px solid #E2E5EB;margin:0}.fcFaits dt{color:#4A5367}.fcFaits dd{text-align:right;font-weight:600}
 .fcVerif{font-size:12px;color:#4A5367;margin:12px 0 0}
 @media print{body{background:#fff!important;padding:0!important}body>*{display:none!important}#certificat{display:block!important;padding:0}#certificat>*{display:none!important}#certificat .feuilleCert{display:block!important;border-radius:0;margin:0}}
+.jeuTuile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--card);box-shadow:none;font-weight:400}
+.jeuTuile.hero{border-color:#3A2A14;margin-bottom:10px}.jeuTuile b{font:700 22px/1.1 "Space Grotesk"}.jeux2 .jeuTuile b{font-size:18px}.jeuTuile>span{font-size:14px;color:#D5DAE4}
+.jeuEtiq{font-size:12px!important;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--orange-text)!important}
+.btnJouer{margin-top:6px;padding:10px 22px;border-radius:12px;background:var(--grad);color:var(--on-orange)!important;font-weight:600}
+.jeux2{gap:10px}.jeux2 .jeuTuile{height:100%}
+.pts{display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--orange);background:var(--orange-tint);color:var(--orange-text);font-weight:600;font-size:14px}
+.jeuZone{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}
+.jeuFaces{display:grid;grid-template-columns:1fr 1fr;gap:8px}.jeuFaces button{padding:0;border:0;background:#000;border-radius:10px;overflow:hidden;min-height:0;box-shadow:none}.jeuFaces img{width:100%;display:block;aspect-ratio:63/88;object-fit:cover}
+.zoomVue{position:fixed;inset:0;z-index:70;background:#000;overflow:auto;touch-action:pan-x pan-y pinch-zoom}.zoomVue img{display:block;margin:0 auto}.zoomVue .zBar{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:12px;display:flex;gap:8px;z-index:2}
+.notesGrille{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.notesGrille button{min-height:48px;padding:0;font:700 18px "Space Grotesk"}.notesGrille button[aria-pressed=true]{border-color:var(--orange);background:var(--orange-tint);color:var(--orange-text)}
+.choix{display:grid;gap:8px}.choix button{justify-content:flex-start;text-align:left;min-height:52px;font-weight:500}.choix button.bon{border-color:var(--ok);background:var(--ok-tint);color:var(--ok-text)}.choix button.faux{border-color:var(--bad);background:#3A1712;color:var(--bad)}
+.revele{position:relative;border-radius:12px;overflow:hidden;background:#000;max-width:260px;margin:0 auto}.revele canvas{display:block;width:100%}
+.minuteur{height:6px;border-radius:3px;background:#232B40;margin:10px 0}.minuteur i{display:block;height:6px;border-radius:3px;background:var(--grad);transition:width .1s linear}
+.cache{position:relative;max-width:260px;margin:0 auto}.cache img{width:100%;display:block;border-radius:12px}.cache .bandeH,.cache .bandeB{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,#121829 0 10px,#1B2236 10px 20px);display:grid;place-items:center;color:var(--mute);font-size:12px;font-weight:600}.cache .bandeH{top:0;height:20%;border-radius:12px 12px 0 0}.cache .bandeB{bottom:0;height:24%;border-radius:0 0 12px 12px}
+.classement{list-style:none;margin:8px 0 0;padding:0}.classement li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px}.classement li+li{border-top:1px solid var(--line)}.classement li b{width:20px;color:var(--orange-text)}.classement li span{flex:1}.classement li em{font-style:normal;font-weight:600}
+.resultat{text-align:center}.resultat .gros{font:700 44px "Space Grotesk";color:var(--orange-text);margin:4px 0}
 </style>
 </head>
 <body>
@@ -282,14 +298,16 @@ button.prim.petit{min-height:44px;font-size:15px;padding:6px 14px;border-radius:
 </section>
 
 <section id="games" class="ecran onglet" data-onglet="games" hidden>
- <div class="tete"><h1>Games</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
- <p class="small" style="margin:0 0 12px">Test your eye on real cards. The games are being built.</p>
- <div class="lignes">
-  <div class="ligne"><div><b>Guess the grade</b><span>Look at a card, pick a grade, see how close you are.</span><span class="bientot">Coming soon</span></div></div>
-  <div class="ligne"><div><b>Card pieces</b><span>Name the card from a few fragments.</span><span class="bientot">Coming soon</span></div></div>
-  <div class="ligne"><div><b>Fast reveal</b><span>The card uncovers slowly. Be the first to name it.</span><span class="bientot">Coming soon</span></div></div>
+ <div class="tete"><h1>Games</h1><span class="small reseau"></span><span class="pts" id="ptsTotal" hidden></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+ <p class="small" style="margin:0 0 12px">Test your eye on the cards of your library.</p>
+ <button type="button" class="jeuTuile hero" data-jeu="grading"><span class="jeuEtiq">Grading game</span><b>Guess the grade</b><span>Look at the front and back, zoom in, give your grade.</span><span class="btnJouer">Play</span></button>
+ <div class="g2 jeux2">
+  <button type="button" class="jeuTuile" data-jeu="reveal"><span class="jeuEtiq">Fast reveal</span><b>Name the card</b><span>The card uncovers bit by bit. The faster you name it, the more points.</span></button>
+  <button type="button" class="jeuTuile" data-jeu="quiz"><span class="jeuEtiq">Card quiz</span><b>Know your cards</b><span>The name is hidden: player, year, set or variant? Easy, medium, hard.</span></button>
  </div>
+ <p class="small" style="margin-top:14px">Scores and rankings stay on this phone for now. Rankings between players come with the online library.</p>
 </section>
+<section id="jeu" class="ecran onglet" data-onglet="jeu" hidden></section>
 <section id="compte" class="ecran onglet" data-onglet="compte" hidden>
  <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Account</h1></div>
  <div class="vert"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12l2 2 3.5-3.5"/></svg><div><b>Everything stays on this phone</b><span class="small" style="color:var(--ok-text)">Sign-in and online sync come with the online library.</span></div></div>
@@ -404,5 +422,6 @@ button.prim.petit{min-height:44px;font-size:15px;padding:6px 14px;border-radius:
 <script src="app.js"></script>
 <script src="capture.js"></script>
 <script src="ui.js"></script>
+<script src="jeux.js"></script>
 </body>
 </html>
