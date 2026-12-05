@@ -3,111 +3,145 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0c0d0f">
+<meta name="theme-color" content="#05070D">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Card scan">
+<meta name="apple-mobile-web-app-title" content="SpiralGrade">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Card scan</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<title>SpiralGrade</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
-/* VOICE: un viseur calme et précis qui parle comme un collectionneur, en phrases courtes.
-   IDEA: le scan de visage en 3D appliqué à une carte : un cadre, un anneau qui se remplit, « retournez la carte ».
-   PICTURE: l'image de la caméra plein écran, le contour de la carte, l'anneau de segments et une flèche de direction.
-   COLOUR and TYPE: noir de chambre noire, vert de validation #22d36b, orange d'attente #ffb020, rouge d'étiquette #d4202c ; Barlow Condensed + Barlow.
-   LAYOUT: plein écran pour le scan ; écrans d'accueil, de fiche et de liste en une colonne. */
-:root{--bg:#0c0d0f;--panel:#16181b;--ink:#f3f4f6;--mute:#a7adb5;--ok:#22d36b;--wait:#ffb020;--red:#d4202c;--line:#2a2d31}
+/* SpiralGrade – 360° card grading. Dark app, one orange action per screen, amber only for the scan and the logo.
+   Fonts are kept in the app (polices/) so that they also show offline. */
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(polices/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(polices/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600 700;font-display:swap;src:url(polices/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:400 500;font-display:swap;src:url(polices/space-grotesk-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:600 700;font-display:swap;src:url(polices/space-grotesk-latin-700-normal.woff2) format("woff2")}
+:root{
+  --bg:#05070D;--panel:#121829;--panel2:#0F1422;--raised:#2A3247;--ink:#FFFFFF;--mute:#B4BCCB;--line:#232B40;--line2:#3A4560;
+  --orange:#FF8A1F;--amber:#FFB224;--grad:linear-gradient(135deg,#FFB224,#FF7A1A);--on-orange:#1A0F00;--orange-tint:#2B1A08;--orange-text:#FFC680;
+  --link:#A9B8FF;--ok:#3DDC97;--ok-tint:#0E2A20;--ok-text:#7CEBB9;--bad:#FF7D6B;--wait:#FFB224;
+  --card:linear-gradient(180deg,#171D30,#0F1422);
+}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
-h1{font-size:36px;text-transform:uppercase}h2{font-size:24px;margin:22px 0 8px}h3{font-size:19px;margin:14px 0 6px}
-button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-button.prim{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.45}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
-.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{min-height:40px;padding:4px 14px;border-color:var(--line)}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.1;margin:0}
+h1{font-size:30px;text-transform:none}h2{font-size:18px;margin:22px 0 8px}h3{font-size:16px;margin:14px 0 6px}
+a{color:var(--link)}
+button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:8px 16px;border-radius:14px;border:1.5px solid #6B7794;background:var(--panel);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button.prim{border:0;background:var(--grad);color:var(--on-orange);box-shadow:0 8px 24px rgba(255,122,26,.35);min-height:56px;font-size:18px}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.seg{display:flex;gap:4px;padding:4px;background:var(--panel2);border-radius:14px;flex-wrap:nowrap}
+.seg button{flex:1;min-height:44px;padding:4px 8px;border:0;border-radius:10px;background:transparent;color:#D5DAE4;font-weight:500;font-size:15px;box-shadow:none}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--ink);font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:0 18px}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line2);background:var(--panel);font-size:15px;font-weight:500}
+.chips button[aria-pressed=true]{border-color:var(--orange);background:var(--orange-tint);color:var(--orange-text);font-weight:600}
 label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px;color:var(--mute)}
-input,select,textarea{width:100%;font:16px Barlow,sans-serif;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+input,select,textarea{width:100%;font:16px Inter,sans-serif;min-height:48px;padding:8px 12px;border:1.5px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--ink)}
+input[type=checkbox]{accent-color:var(--orange)}
 textarea{min-height:64px}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
 .ecran{padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 28px);max-width:620px;margin:0 auto}
-.bande{border-top:5px solid var(--red)}
-.small{font-size:13px;color:var(--mute)}.err{color:#ff8a8a}.ok{color:var(--ok)}.wait{color:var(--wait)}
-.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;border:1.5px solid currentColor}
+.small{font-size:13px;color:var(--mute)}.err{color:var(--bad)}.ok{color:var(--ok)}.wait{color:var(--amber)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;border:1.5px solid var(--orange);color:var(--orange-text)}
 .liste{display:grid;gap:10px;margin-top:8px}
-.item{display:grid;grid-template-columns:62px 62px 1fr auto;gap:10px;align-items:center;background:var(--panel);border-radius:12px;padding:8px}
-.item img{width:62px;height:86px;object-fit:cover;border-radius:5px;background:#000}
-.item b{display:block;font-family:"Barlow Condensed";font-size:18px}
-.faces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.faces figure{margin:0}.faces img{width:100%;border-radius:8px;background:#000;display:block}.faces figcaption{font-size:13px;color:var(--mute);margin-top:3px}
-.coinsZoom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0}.coinsZoom figure{margin:0}.coinsZoom img{width:100%;border-radius:6px;display:block;background:#000}.coinsZoom figcaption{font-size:11px;color:var(--mute)}
-.notes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}.notes div{background:var(--panel);border-radius:10px;padding:8px 4px;text-align:center}.notes b{display:block;font:700 24px "Barlow Condensed"}.notes span{font-size:12px;color:var(--mute)}
-/* summary */
-.bordsZoom{display:grid;grid-template-columns:1fr;gap:6px;margin:6px 0}.bordsZoom figure{margin:0}.bordsZoom img{width:100%;border-radius:6px;display:block;background:#000}.bordsZoom figcaption{font-size:11px;color:var(--mute)}
-.globale{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:baseline;background:var(--panel);border-radius:14px;padding:12px 16px;margin:8px 0;border-left:5px solid var(--red)}
-.globale b{grid-row:1/3;font:700 56px/1 "Barlow Condensed"}.globale span{font:600 20px "Barlow Condensed"}.globale small{color:var(--mute);font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.hero{border-radius:20px;border:1px solid #3A2A14;background:radial-gradient(circle at 18% 50%,rgba(255,138,31,.28),rgba(255,138,31,0) 62%),var(--card)}
+.item{display:grid;grid-template-columns:62px 62px 1fr auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.item img{width:62px;height:86px;object-fit:cover;border-radius:6px;background:#000}
+.item b{display:block;font-family:"Space Grotesk";font-size:17px}
+.faces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.faces figure{margin:0}.faces img{width:100%;border-radius:10px;background:#000;display:block}.faces figcaption{font-size:13px;color:var(--mute);margin-top:3px}
+.coinsZoom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0}.coinsZoom figure{margin:0}.coinsZoom img{width:100%;border-radius:8px;display:block;background:#000}.coinsZoom figcaption{font-size:11px;color:var(--mute)}
+.notes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}.notes div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center}.notes b{display:block;font:700 24px "Space Grotesk"}.notes span{font-size:12px;color:var(--mute)}
+.bordsZoom{display:grid;grid-template-columns:1fr;gap:6px;margin:6px 0}.bordsZoom figure{margin:0}.bordsZoom img{width:100%;border-radius:8px;display:block;background:#000}.bordsZoom figcaption{font-size:11px;color:var(--mute)}
+.globale{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:baseline;border-radius:20px;padding:14px 16px;margin:8px 0;border:1px solid #3A2A14;background:radial-gradient(circle at 85% 40%,rgba(255,138,31,.22),rgba(255,138,31,0) 60%),var(--card)}
+.globale b{grid-row:1/3;font:700 52px/1 "Space Grotesk";color:var(--ink)}.globale span{font:700 18px "Space Grotesk";color:var(--orange-text)}.globale small{color:var(--mute);font-size:13px}
 .pli{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:10px 0;font-weight:600}
 .crit{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
-.crit-n{background:var(--panel);border-radius:10px;text-align:center;padding:6px 2px}.crit-n b{display:block;font:700 26px "Barlow Condensed"}.crit-n span{font-size:12px;color:var(--mute)}
+.crit-n{background:var(--card);border:1px solid var(--line);border-radius:12px;text-align:center;padding:6px 2px}.crit-n b{display:block;font:700 26px "Space Grotesk"}.crit-n span{font-size:12px;color:var(--mute)}
 .crit ul{margin:0;padding-left:18px;font-size:14px}
-.conf{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;margin:0 0 4px;border:1px solid currentColor}.conf-high{color:var(--ok)}.conf-medium{color:var(--wait)}.conf-low{color:#ff8a8a}
+.conf{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;margin:0 0 4px}.conf-high{background:var(--ok-tint);color:var(--ok-text)}.conf-medium{background:#3A2C08;color:#FFD98A}.conf-low{background:#3A1712;color:var(--bad)}
 .equiv{margin:4px 0 8px;color:var(--mute)}.equiv b{color:var(--ink);font-size:18px}
-.alerte{border:1.5px solid var(--wait);border-radius:10px;padding:4px 12px;margin:8px 0;font-size:14px}.alerte p{margin:6px 0}
-.defauts{grid-column:1/-1;margin:0;padding-left:0;list-style:none;font-size:13px}.defauts li{padding:2px 0}.defauts b{display:inline-block;min-width:28px;color:var(--wait)}.defauts li.grave b{color:#ff6b6b}
-#feuilleVue{position:fixed;inset:0;z-index:50;background:#0b0b0d;overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 24px}#feuilleVue>div{max-width:520px;margin:0 auto}#feuilleVue[hidden]{display:none}#controle{position:absolute;inset:0;display:grid;place-items:center;background:#000d;z-index:5;text-align:center;padding:24px}#controle b{display:block;font:700 28px "Barlow Condensed";text-transform:uppercase;color:var(--wait)}#controle p{max-width:420px;margin:10px auto 16px}#controle .barre{justify-content:center;flex-wrap:wrap}.avert{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:12px}
-#paysage{position:fixed;inset:0;display:grid;place-items:center;background:#000e;z-index:60;text-align:center;padding:24px}#paysage[hidden]{display:none}#paysage b{display:block;font:700 28px "Barlow Condensed";text-transform:uppercase;color:var(--wait)}#paysage p{max-width:420px;margin:10px auto 0}
-#etape{position:absolute;inset:0;display:grid;place-items:center;background:#000a;z-index:4;text-align:center}
-#etape .rond{width:84px;height:84px;border-radius:50%;border:5px solid rgba(255,255,255,.25);border-top-color:var(--ok);margin:0 auto 12px;position:relative}
+.alerte{border:1.5px solid var(--orange);background:var(--orange-tint);border-radius:14px;padding:6px 14px;margin:8px 0;font-size:14px}.alerte p{margin:6px 0}
+.defauts{grid-column:1/-1;margin:0;padding-left:0;list-style:none;font-size:13px}.defauts li{padding:2px 0}.defauts b{display:inline-block;min-width:28px;color:var(--amber)}.defauts li.grave b{color:var(--bad)}
+#feuilleVue{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 24px}#feuilleVue>div{max-width:520px;margin:0 auto}#feuilleVue[hidden]{display:none}
+#controle{position:absolute;inset:0;display:grid;place-items:center;background:#05070Ddd;z-index:5;text-align:center;padding:24px}#controle b{display:block;font:700 28px "Space Grotesk";color:var(--amber)}#controle p{max-width:420px;margin:10px auto 16px}#controle .barre{justify-content:center;flex-wrap:wrap}
+.avert{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:12px}
+#paysage{position:fixed;inset:0;display:grid;place-items:center;background:#05070Dee;z-index:60;text-align:center;padding:24px}#paysage[hidden]{display:none}#paysage b{display:block;font:700 28px "Space Grotesk";color:var(--amber)}#paysage p{max-width:420px;margin:10px auto 0}
+#etape{position:absolute;inset:0;display:grid;place-items:center;background:#05070Daa;z-index:4;text-align:center}
+#etape .rond{width:84px;height:84px;border-radius:50%;border:5px solid rgba(255,255,255,.25);border-top-color:var(--amber);margin:0 auto 12px;position:relative}
 #etape.anim .rond{animation:tour .65s linear infinite}#etape.fait .rond{animation:none;border-color:var(--ok);background:var(--ok)}
-#etape.fait .rond::after{content:"";position:absolute;left:26px;top:14px;width:20px;height:36px;border:solid #0c0d0f;border-width:0 6px 6px 0;transform:rotate(45deg)}
-#etape b{display:block;font:700 30px "Barlow Condensed";text-transform:uppercase}#etape span{color:var(--mute)}
+#etape.fait .rond::after{content:"";position:absolute;left:26px;top:14px;width:20px;height:36px;border:solid var(--bg);border-width:0 6px 6px 0;transform:rotate(45deg)}
+#etape b{display:block;font:700 30px "Space Grotesk"}#etape span{color:var(--mute)}
 #etape .etat::before{content:"Analysing…"}#etape.fait .etat::before{content:"Validated"}
 @keyframes tour{to{transform:rotate(360deg)}}
-.suggere{border-color:var(--wait)!important;background:#2a2410!important}
-#lectureCands button{min-height:36px;padding:4px 10px;margin:4px 6px 0 0;font-size:14px;border-color:var(--line)}
-/* scan */
+.suggere{border-color:var(--orange)!important;background:var(--orange-tint)!important}
+#lectureCands button{min-height:40px;padding:4px 12px;margin:4px 6px 0 0;font-size:14px;border-color:var(--line2)}
+/* 360 Scan */
 #vue{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto;background:#000}
-#vue header{padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(#000c,#0000);z-index:2}
+#vue header{padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(#05070Dcc,#05070D00);z-index:2}
+#vue header button{min-height:44px;padding:4px 14px;border-color:#6B7794}
+#btnLampe.on,#btnLampe[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:var(--on-orange)}
 #scene{position:relative;overflow:hidden}
 #scene video,#scene canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#vue footer{padding:10px 18px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(#0000,#000d 30%);z-index:2}
-#consigne{font:700 26px/1.08 "Barlow Condensed",sans-serif;text-wrap:balance;min-height:56px}
+#vue footer{padding:10px 18px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(#05070D00,#05070Ddd 30%);z-index:2}
+#consigne{font:700 26px/1.1 "Space Grotesk",sans-serif;text-wrap:balance;min-height:56px}
 #detail{font-size:14px;color:var(--mute);margin-top:3px;min-height:20px}
 .barre{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-#retourne{position:absolute;inset:0;display:grid;place-items:center;background:#000b;z-index:3;text-align:center;padding:20px}
+#retourne{position:absolute;inset:0;display:grid;place-items:center;background:#05070Dbb;z-index:3;text-align:center;padding:20px}
 #retourne svg{width:120px;height:120px}
 @media(prefers-reduced-motion:no-preference){#retourne svg .c{transform-origin:60px 60px;animation:flip 1.6s ease-in-out infinite}@keyframes flip{0%,20%{transform:scaleX(1)}50%{transform:scaleX(.05)}80%,100%{transform:scaleX(1)}}}
-
-/* tabs and library */
-body{padding-bottom:calc(env(safe-area-inset-bottom) + 74px)}
+/* bottom menu */
+body{padding-bottom:calc(env(safe-area-inset-bottom) + 86px)}
 body:has(#vue:not([hidden])),body:has(#fiche:not([hidden])){padding-bottom:0}
 body:has(#vue:not([hidden])) #tabs,body:has(#fiche:not([hidden])) #tabs{display:none}
-#tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);background:#0c0d0fee;backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:6px 6px calc(env(safe-area-inset-bottom) + 6px)}
-#tabs button{border:0;min-height:54px;flex-direction:column;gap:2px;font-size:12px;font-weight:600;color:var(--mute);padding:4px 2px;border-radius:10px}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;background:var(--panel);border-top:1px solid var(--line);padding:8px 6px calc(env(safe-area-inset-bottom) + 10px)}
+#tabs button{border:0;background:transparent;box-shadow:none;min-height:50px;flex-direction:column;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mute);padding:2px;border-radius:10px}
 #tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-#tabs button[aria-current=page]{color:var(--ink)}#tabs button.centre[aria-current=page]{color:var(--red)}
-.tete{display:flex;align-items:center;gap:10px;margin-bottom:8px}.tete h1{flex:1}.tete .reseau{white-space:nowrap}
-.btnCompte{min-height:40px;width:40px;padding:0;border-radius:50%;border-color:var(--line)}
-.retour{min-height:38px;padding:4px 12px;border-color:var(--line)}
-.menu{display:grid;gap:8px;margin-top:10px}.menu button{display:block;text-align:left;border-color:var(--line);padding:10px 14px}.menu b{display:block}.menu span{display:block;font-weight:400;font-size:13px;color:var(--mute)}
-.nb{font-size:12px;opacity:.7}
-.carte{display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:center;background:var(--panel);border-radius:12px;padding:8px 10px;border:0;text-align:left;min-height:64px;width:100%;color:var(--ink);font:inherit;cursor:pointer}
-.carte .vign{width:54px;height:76px;border-radius:5px;object-fit:cover;background:#26292e;display:grid;place-items:center;color:var(--mute);font-size:11px}
-.carte b{display:block;font:600 18px/1.1 "Barlow Condensed"}.carte .sous{font-size:13px;color:var(--mute)}
-.carte .note{font:700 26px "Barlow Condensed";text-align:center;min-width:42px}.carte .note small{display:block;font:500 11px Barlow;color:var(--mute)}
-.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;padding:1px 7px;border-radius:99px;margin:3px 4px 0 0;border:1px solid currentColor;text-transform:uppercase}
-.b-cert{color:var(--ok)}.b-noncert{color:var(--mute)}.b-ident{color:var(--wait)}.b-graded{color:#7fb3ff}.b-watch{color:#ff9fb0}
+#tabs button[aria-current=page]{color:#FF9A3D;font-weight:700}
+#tabs button.centre{justify-content:flex-end;gap:4px;margin-top:-26px}
+#tabs .rondScan{width:62px;height:62px;flex:none;border-radius:50%;border:4px solid var(--bg);background:var(--grad);color:var(--on-orange);box-shadow:0 6px 20px rgba(255,122,26,.45);display:flex;align-items:center;justify-content:center}
+#tabs .rondScan svg{width:28px;height:28px;stroke-width:2.2}
+/* headers */
+.tete{display:flex;align-items:center;gap:10px;margin-bottom:10px}.tete h1{flex:1}.tete .reseau{white-space:nowrap}
+.marque{display:flex;align-items:center;gap:8px;flex:1;font:20px "Space Grotesk",sans-serif}.marque b{font-weight:700}
+.btnCompte{min-height:44px;width:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--panel)}
+.retour{min-height:44px;padding:4px 14px;border:1px solid var(--line);background:var(--panel)}
+.menu{display:grid;gap:8px;margin-top:10px}.menu button{display:block;text-align:left;border:1px solid var(--line);background:var(--card);padding:10px 14px}.menu b{display:block}.menu span{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.nb{font-size:13px;opacity:.75}
+/* library rows */
+.carte{display:grid;grid-template-columns:54px 1fr auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;text-align:left;min-height:64px;width:100%;color:var(--ink);font:inherit;cursor:pointer}
+.carte .vign{width:50px;height:70px;border-radius:6px;object-fit:cover;background:#1B2236;display:grid;place-items:center;color:var(--mute);font-size:11px}
+.carte b{display:block;font:600 17px/1.15 Inter}.carte .sous{font-size:13px;color:var(--mute)}
+.carte .note{width:46px;height:46px;border-radius:50%;border:3px solid var(--orange);background:var(--orange-tint);display:grid;place-items:center;font:700 19px "Space Grotesk";text-align:center}
+.carte .note small{display:none}
+.carte .note.vide{border:2px dashed var(--line2);background:transparent;color:var(--mute)}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;margin:4px 4px 0 0;border:0;text-transform:none}
+.b-cert{background:var(--ok-tint);color:var(--ok-text)}.b-noncert{background:#232B40;color:#D5DAE4}.b-ident{background:#3A2C08;color:#FFD98A}.b-graded{background:#1C2547;color:var(--link)}.b-watch{background:#3A1A24;color:#FFB3C2}
 dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}dl.faits dt{color:var(--mute);font-size:14px}dl.faits dd{margin:0}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px}
 .paral{list-style:none;padding:0;margin:6px 0}.paral li{padding:5px 0;border-top:1px solid var(--line);font-size:14px}
-.b-r1{color:var(--mute)}.b-r2{color:#9fd0ff}.b-r3{color:var(--wait)}.b-r4{color:#ff9f5a}.b-r5{color:#ff6b9a}
-.apprendre p{margin:4px 0 10px;color:#d5d8dd}
+.b-r1{background:#232B40;color:#D5DAE4}.b-r2{background:#1C2547;color:#9fd0ff}.b-r3{background:#3A2C08;color:#FFD98A}.b-r4{background:#3A2210;color:#FFB27A}.b-r5{background:#3A1A2A;color:#FF9AC0}
+.apprendre p{margin:4px 0 10px;color:#D5DAE4}
+/* lines (Account, Learn, Games) */
+.lignes{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ligne{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 14px;border:0;border-radius:0;background:transparent;color:var(--ink);text-align:left;font:inherit;box-shadow:none}
+.ligne+.ligne{border-top:1px solid var(--line)}.ligne>div{flex:1}.ligne b{display:block;font-weight:600}.ligne span{display:block;font-size:13px;color:var(--mute);font-weight:400}.ligne span.bientot{display:inline-block;color:#D5DAE4}
+.chev{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--mute)}
+.bientot{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:#232B40;color:#D5DAE4;margin-top:6px}
+.vert{display:flex;align-items:center;gap:12px;border:1px solid #1F5A40;background:var(--ok-tint);border-radius:14px;padding:12px 14px;color:var(--ok-text)}.vert b{display:block;color:var(--ink)}
+.horsligne{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;background:var(--ok-tint);color:var(--ok-text);font-size:12px;font-weight:600}.horsligne::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.titreGroupe{font:600 13px Inter;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:20px 0 8px}
 </style>
 </head>
 <body>
 
-<section id="accueil" class="ecran bande onglet" data-onglet="scan">
- <div class="tete"><h1>Scan</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+<section id="accueil" class="ecran onglet" data-onglet="scan">
+ <div class="tete"><div class="marque"><svg viewBox="0 0 120 120" width="32" height="32" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="#3A4560" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="46" fill="none" stroke="#FFB224" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 4.3" transform="rotate(-90 60 60)"/><circle cx="24.2" cy="89" r="7.5" fill="#FFB224"/><rect x="46" y="40" width="28" height="40" rx="3.5" fill="#FFFFFF"/><path d="M40 43V34H49M71 34H80V43M80 77V86H71M49 86H40V77" fill="none" stroke="#A9B8FF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Spiral</b>Grade</span></div><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
  <p id="bandeauCertif" class="alerte" hidden></p>
  <p>Each side: a flat overview, the 4 corners and 4 edges close up, a circle with the light on, and 4 views with the phone tilted. Then flip the card. You get a sharp front and back and a detailed condition report. Works offline.</p>
  <label for="hCat" style="margin-top:0">What are you scanning?</label><select id="hCat"><option value="">Not sure: detect it</option>
@@ -125,14 +159,14 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  <p class="small">Check a grading certificate: ours, or the certificate number of a graded slab.</p>
  <div class="g2"><div><label for="cOrg">Company</label><select id="cOrg"><option value="app">This app</option><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option></select></div><div><label for="cNum">Certificate number</label><input id="cNum" inputmode="text" autocomplete="off"></div></div>
  <div class="barre"><button type="button" id="btnVerif">Verify</button></div><p class="small" id="verifRes" aria-live="polite"></p>
- <p class="small" style="margin-top:18px"><a href="#" id="lienFeuille" style="color:var(--ink)">Print the reference sheet (PDF, A4, at 100 %)</a>: scan the card on it to measure its true size (trimmed cards) and correct the colours. Optional.</p>
+ <p class="small" style="margin-top:18px"><a href="#" id="lienFeuille" style="color:var(--link)">Print the reference sheet (PDF, A4, at 100 %)</a>: scan the card on it to measure its true size (trimmed cards) and correct the colours. Optional.</p>
  <details class="small" style="margin-top:16px"><summary>Shooting tips</summary>
   <p>Best: the card on the printed reference sheet, on the dark area, the 4 black squares in view. Otherwise a plain dark background (cloth), nothing around it, soft light. Take the card out of its sleeve or toploader. 1. Overview: the card fills the white frame, phone flat. 2. Corners: come close (about 10 cm) and set the corner shown in the small sketch in the large bracket. 3. Edges: lay the middle of the edge shown on the white line. 4. Circle: the light turns on, tilt the phone like the frame and follow the arrow all the way round. 5. Low-angle light: tilt the phone much more (about 30°) toward each side shown by the arrow; the light then skims the card and shows creases and dents. "Stop" keeps what is already done.</p>
   <p>Install the app: in Safari, Share → "Add to Home Screen". It then opens even offline.</p>
  </details>
 </section>
 
-<section id="biblio" class="ecran bande onglet" data-onglet="library" hidden>
+<section id="biblio" class="ecran onglet" data-onglet="library" hidden>
  <div class="tete"><h1>Library</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
  <div class="seg" id="bVue" role="group" aria-label="View"><button type="button" data-v="mine" aria-pressed="true">My cards <span class="nb" id="nbMine"></span></button><button type="button" data-v="watch" aria-pressed="false">Watchlist <span class="nb" id="nbWatch"></span></button></div>
  <div class="barre"><button type="button" class="prim" id="btnAjout">+ Add a card</button></div>
@@ -147,7 +181,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  <div class="liste" id="bListe"></div>
 </section>
 
-<section id="catalogue" class="ecran bande onglet" data-onglet="catalogue" hidden>
+<section id="catalogue" class="ecran onglet" data-onglet="catalogue" hidden>
  <div class="tete"><h1>Catalogue</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
  <p class="small" id="catInfo"></p>
  <input id="kRech" type="search" placeholder="Search: player, set, year, number" aria-label="Search the catalogue">
@@ -157,7 +191,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  <div class="barre"><button type="button" id="kPlus" hidden>Show more</button></div>
 </section>
 
-<section id="learn" class="ecran bande onglet" data-onglet="learn" hidden>
+<section id="learn" class="ecran onglet" data-onglet="learn" hidden>
  <div class="tete"><h1>Learn</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
  <h2>Grading game</h2>
  <p>Coming soon: grade real scanned cards yourself (centering, corners, edges, surface), then compare with the certified result. Your answers will also help the app grade better.</p>
@@ -171,7 +205,16 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  </div>
 </section>
 
-<section id="compte" class="ecran bande onglet" data-onglet="compte" hidden>
+<section id="games" class="ecran onglet" data-onglet="games" hidden>
+ <div class="tete"><h1>Games</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+ <p class="small" style="margin:0 0 12px">Test your eye on real cards. The games are being built.</p>
+ <div class="lignes">
+  <div class="ligne"><div><b>Guess the grade</b><span>Look at a card, pick a grade, see how close you are.</span><span class="bientot">Coming soon</span></div></div>
+  <div class="ligne"><div><b>Card pieces</b><span>Name the card from a few fragments.</span><span class="bientot">Coming soon</span></div></div>
+  <div class="ligne"><div><b>Fast reveal</b><span>The card uncovers slowly. Be the first to name it.</span><span class="bientot">Coming soon</span></div></div>
+ </div>
+</section>
+<section id="compte" class="ecran onglet" data-onglet="compte" hidden>
  <div class="tete"><button type="button" class="retour" data-retour>← Back</button></div>
  <h1>Account</h1>
  <p>Sign-in and online sync come with the online library. Until then, everything stays on this phone.</p>
@@ -190,9 +233,9 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  <p class="small" id="versionApp" style="margin-top:20px"></p>
 </section>
 
-<section id="copie" class="ecran bande onglet" data-onglet="copie" hidden></section>
-<section id="refFiche" class="ecran bande onglet" data-onglet="ref" hidden></section>
-<section id="ajout" class="ecran bande onglet" data-onglet="ajout" hidden>
+<section id="copie" class="ecran onglet" data-onglet="copie" hidden></section>
+<section id="refFiche" class="ecran onglet" data-onglet="ref" hidden></section>
+<section id="ajout" class="ecran onglet" data-onglet="ajout" hidden>
  <div class="tete"><button type="button" class="retour" data-retour>← Back</button></div>
  <h1>Quick add</h1>
  <p class="small">Two simple photos are enough to keep the card in your library. For a grade and our certification, use the certified scan instead.</p>
@@ -214,8 +257,9 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
 <nav id="tabs" aria-label="Main">
  <button type="button" data-tab="library"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="6" height="16" rx="1"/><rect x="11" y="4" width="4" height="16" rx="1"/><path d="M17 5l3 .8-3.2 14.4-3-.8z"/></svg>Library</button>
  <button type="button" data-tab="catalogue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>Catalogue</button>
- <button type="button" data-tab="scan" class="centre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8.5" y="7.5" width="7" height="9" rx="1"/></svg>Scan</button>
+ <button type="button" data-tab="scan" class="centre"><span class="rondScan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8.5" y="7.5" width="7" height="9" rx="1"/></svg></span>Scan</button>
  <button type="button" data-tab="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.5V16c3 2 7 2 10 0v-4.5"/></svg>Learn</button>
+ <button type="button" data-tab="games"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><path d="M15.5 11h.01M18 14h.01" stroke-width="2.6"/></svg>Games</button>
 </nav>
 
 <section id="vue" hidden>
@@ -224,15 +268,15 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
   <div id="paysage" hidden><div><b>Hold the phone upright</b><p>The screen turned sideways. Turn the phone back to portrait: a few degrees of tilt are enough.</p></div></div>
   <div id="controle" hidden><div><b>Check</b><p></p><div class="barre"><button type="button" class="prim"></button><button type="button"></button></div></div></div>
   <div id="etape" hidden><div><div class="rond"></div><b>Corners</b><div class="etat small"></div><span></span></div></div>
-  <div id="retourne" hidden><div><svg viewBox="0 0 120 120" aria-hidden="true"><g class="c"><rect x="34" y="18" width="52" height="76" rx="5" fill="#f3f4f6"/><rect x="40" y="24" width="40" height="64" rx="2" fill="#d4202c"/></g><path d="M30 104c18 10 42 10 60 0" stroke="#22d36b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M84 96l8 8-11 3" stroke="#22d36b" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-   <div id="consigne2" style="font:700 30px 'Barlow Condensed'">Flip the card</div><div class="small" style="margin-top:6px">Put it back in the same place, back side up.</div></div></div>
+  <div id="retourne" hidden><div><svg viewBox="0 0 120 120" aria-hidden="true"><g class="c"><rect x="34" y="18" width="52" height="76" rx="5" fill="#FFFFFF"/><rect x="40" y="24" width="40" height="64" rx="2" fill="#3A4560"/></g><path d="M30 104c18 10 42 10 60 0" stroke="#FFB224" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M84 96l8 8-11 3" stroke="#FFB224" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   <div id="consigne2" style="font:700 30px 'Space Grotesk'">Flip the card</div><div class="small" style="margin-top:6px">Put it back in the same place, back side up.</div></div></div>
  </div>
  <footer><div id="consigne" role="status" aria-live="polite">Looking for the card…</div><div id="detail"></div>
   <div class="barre"><button type="button" id="btnTerminer" disabled>Finish this side</button></div></footer>
 </section>
 
   <div id="feuilleVue" hidden><div><div class="barre" style="margin:0 0 10px"><button type="button" id="feuilleFermer">← Back</button><button type="button" class="prim" id="feuillePartager">Print or save the PDF</button></div><img src="feuille-reference.png" alt="Reference sheet" style="width:100%;background:#fff;border-radius:6px"><p class="small">Print at 100 % ("actual size"), never "fit to page". The ruler line must measure 100 mm.</p></div></div>
-<section id="fiche" class="ecran bande" hidden>
+<section id="fiche" class="ecran" hidden>
  <h1 id="ficheTitre">Card scanned</h1>
  <div id="sousNotes"></div>
  <div class="faces" id="faces"></div>

@@ -127,18 +127,18 @@ function trouverRef(ch) {
 
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
-const ONGLETS = { library: '#biblio', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', copie: '#copie', ref: '#refFiche', ajout: '#ajout' };
+const ONGLETS = { library: '#biblio', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', copie: '#copie', ref: '#refFiche', ajout: '#ajout' };
 let rafraichir = false;
 function onglet(t, empiler) {
   if (!ONGLETS[t]) t = 'scan';
-  if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'catalogue', 'scan', 'learn'].includes(t)) pile = [];
+  if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'catalogue', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = ['copie', 'ref', 'ajout', 'compte'].includes(t) ? (pile.find(x => ['library', 'catalogue', 'scan', 'learn'].includes(x)) || 'library') : t;
+  const racine = ['copie', 'ref', 'ajout', 'compte'].includes(t) ? (pile.find(x => ['library', 'catalogue', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'catalogue', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'library') renderBiblio(); if (t === 'catalogue') renderCatalogue(); if (t === 'compte') renderCompte(); if (t === 'scan') { bandeauCertif(); if (window.Capture) Capture.renderListe(); }
-  try { localStorage.setItem('onglet', ['library', 'catalogue', 'scan', 'learn'].includes(t) ? t : racine); } catch (e) {}
+  try { localStorage.setItem('onglet', ['library', 'catalogue', 'scan', 'learn', 'games'].includes(t) ? t : racine); } catch (e) {}
   scrollTo(0, 0);
 }
 function retour() { const p = pile.pop(); onglet(p || 'library'); }
@@ -555,7 +555,7 @@ window.App = { nomsJoueurs,
   trouverRef, indexer, liberer, assurerCategorie
 };
 document.addEventListener('DOMContentLoaded', async () => {
-  const debut = () => { let t = 'scan'; try { t = localStorage.getItem('onglet') || 'scan'; } catch (e) {} onglet(['library', 'catalogue', 'scan', 'learn'].includes(t) ? t : 'scan'); };
+  const debut = () => { let t = 'scan'; try { t = localStorage.getItem('onglet') || 'scan'; } catch (e) {} onglet(['library', 'catalogue', 'scan', 'learn', 'games'].includes(t) ? t : 'scan'); };
   await chargerTopps();
   // picture fingerprints saved earlier on this phone
   try { if (window.Vision) for (const o of (await DB.tout('donnees')).filter(o => String(o.id).startsWith('empreintes-') && o.json)) Vision.charger(JSON.parse(o.json)); } catch (e) { console.error(e); }

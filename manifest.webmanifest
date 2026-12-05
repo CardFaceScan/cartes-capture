@@ -1,12 +1,12 @@
 {
- "name": "Card scan",
- "short_name": "Card scan",
+ "name": "SpiralGrade",
+ "short_name": "SpiralGrade",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",
- "background_color": "#0c0d0f",
- "theme_color": "#0c0d0f",
+ "background_color": "#05070D",
+ "theme_color": "#05070D",
  "lang": "en",
  "icons": [
   {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
