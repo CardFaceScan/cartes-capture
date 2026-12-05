@@ -200,11 +200,26 @@
     hard: [['rarete', () => 'What is the rarity of this card?'], ['numero', () => 'What is the card number in its set?'], ['variante', () => 'Which variant or insert is this?']],
   };
   const PTS = { easy: 50, medium: 100, hard: 150 };
+  /* What must be hidden on the card for each question, and which questions can be fair.
+     Magic (Scryfall rules): the artist and copyright line at the bottom must never be covered, so no question whose answer is printed there
+     (year, number, and on recent cards set code and rarity letter); the set symbol, which shows the rarity by its colour, can be covered. */
+  function jouable(c, champ) {
+    if (c.source !== 'magic') return true;
+    if (champ === 'annee' || champ === 'saison' || champ === 'numero') return false;
+    if (champ === 'rarete' && c.annee >= 2015) return false; // the rarity letter is printed at the bottom (the set code only gives a hint)
+    return true;
+  }
+  function caches(c, champ) {
+    const L = ['nom'];
+    if (c.source === 'magic') { if (champ === 'rarete' || champ === 'serie') L.push('symbole'); }
+    else if (champ !== 'nom') L.push('bas'); // year, number, rarity symbol and set code are at the bottom
+    return L;
+  }
   function question(c) {
     const v = NIVEAUX[J.n] || 'medium', niveaux = v === 'hard' ? ['hard', 'medium', 'easy'] : v === 'medium' ? ['medium', 'easy', 'hard'] : ['easy', 'medium'];
     for (const niv of niveaux) for (const [champ, q] of melange(QUESTIONS[niv])) {
       if (!c[champ]) continue;
-      if (champ === 'numero' && c.source === 'magic' && c.annee < 2008) continue; // old Magic cards have no printed number
+      if (!jouable(c, champ)) continue;
       const faux = J.data.leurres(c.cat, champ, c[champ], 3, J.data.cartes); if (faux.length < 2) continue;
       return { niv, champ, q: q(c), choix: melange([String(c[champ]), ...faux.map(String)]), bon: String(c[champ]) };
     }
@@ -213,14 +228,14 @@
   function mancheQuiz(c) {
     const Q = question(c); J.q = Q;
     ECRAN().innerHTML = `${entete()}
-      <div class="jeuZone"><div class="cache"><img alt="The card, name hidden" src="${esc(J.img)}"><div class="bandeH">name hidden</div></div></div>
+      <div class="jeuZone"><div class="cache"><img alt="The card, partly hidden" src="${esc(J.img)}">${caches(c, Q.champ).map(k => `<div class="masque m-${k}">${k === 'nom' ? 'name hidden' : k === 'bas' ? 'hidden' : ''}</div>`).join('')}</div></div>
       <h2 class="jQuestion"><span class="niv niv-${Q.niv}">${{ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[Q.niv]} · ${PTS[Q.niv]}</span>${esc(Q.q)}</h2>
       <div class="choix" id="jChoix">${Q.choix.map(n => `<button type="button" data-rep="${esc(n)}">${esc(n)}</button>`).join('')}</div><div id="jRep" aria-live="polite"></div>`;
   }
   function repondreQuiz(n) {
     const c = J.manches[J.i], Q = J.q, bon = n === Q.bon, pts = bon ? PTS[Q.niv] : 0;
     document.querySelectorAll('#jChoix button').forEach(b => { b.disabled = true; if (b.dataset.rep === Q.bon) b.classList.add('bon'); else if (b.dataset.rep === n) b.classList.add('faux'); });
-    document.querySelectorAll('.cache .bandeH').forEach(e => e.remove());
+    document.querySelectorAll('.cache .masque').forEach(e => e.remove());
     $('#jRep').innerHTML = `<div class="jeuZone">${bon ? 'Right!' : `Not this one: the answer is <b>${esc(Q.bon)}</b>.`} <b>+${pts} pts</b>.
       <p class="small" style="margin:6px 0 0">It is ${fiche(c)}${!bon ? ' ' + esc(AIDE_CHAMP[Q.champ] || '') : ''}</p></div>`;
     suivant(pts, `${esc(c.nom)} (${Q.niv}): ${bon ? 'right' : 'wrong'} → ${pts} pts`);
