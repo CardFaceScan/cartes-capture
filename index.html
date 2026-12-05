@@ -203,7 +203,7 @@ button.prim.petit{min-height:44px;font-size:15px;padding:6px 14px;border-radius:
 .cache .masque{position:absolute;background:repeating-linear-gradient(135deg,#121829 0 10px,#1B2236 10px 20px);display:grid;place-items:center;color:var(--mute);font-size:12px;font-weight:600}.cache .m-nom{left:0;right:0;top:0;height:12%;border-radius:12px 12px 0 0}.cache .m-bas{left:0;right:0;bottom:0;height:11%;border-radius:0 0 12px 12px}.cache .m-symbole{left:80%;width:17%;top:53%;height:9%;border-radius:6px}.cache .bandeB{bottom:0;height:24%;border-radius:0 0 12px 12px}
 .classement{list-style:none;margin:8px 0 0;padding:0}.classement li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px}.classement li+li{border-top:1px solid var(--line)}.classement li b{width:20px;color:var(--orange-text)}.classement li span{flex:1}.classement li em{font-style:normal;font-weight:600}
 .resultat{text-align:center}.resultat .gros{font:700 44px "Space Grotesk";color:var(--orange-text);margin:4px 0}
-.jeuxListe{display:grid;gap:10px}.jeuTuile .btnJouer{align-self:flex-start}
+.jeuxListe{display:grid;gap:8px}.jeuTuile .btnJouer{align-self:flex-start}.jeuxListe .jeuTuile{position:relative;gap:3px;padding:12px 14px;border-radius:16px}.jeuxListe .jeuTuile b{font-size:20px;padding-right:84px}.jeuxListe .jeuTuile>span:not(.jeuEtiq):not(.btnJouer){font-size:13px;line-height:1.3}.jeuxListe .jeuEtiq{padding-right:84px}.jeuxListe .btnJouer{position:absolute;top:14px;right:14px;margin:0;padding:8px 18px;font-size:15px}
 body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hidden])) #tabs{display:none}
 #jeu.enJeu{padding-top:calc(env(safe-area-inset-top) + 8px)}#jeu.enJeu .tete{margin-bottom:4px}#jeu.enJeu .tete h1{font-size:20px!important}
 #jeu.enJeu .jeuZone{padding:8px;margin:6px 0}
@@ -312,7 +312,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 
 <section id="games" class="ecran onglet" data-onglet="games" hidden>
  <div class="tete"><h1>Games</h1><span class="small reseau"></span><span class="pts" id="ptsTotal" hidden></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
- <p class="small" style="margin:0 0 12px">Four games, 10 rounds each. Play mixed or pick a card type.</p>
+ <p class="small" style="margin:0 0 10px">Four games, 10 rounds each. Play mixed or pick a card type.</p>
  <div class="jeuxListe">
  <button type="button" class="jeuTuile" data-jeu="grading"><span class="jeuEtiq">Grading game</span><b>Guess the grade</b><span>Look at the front and back, zoom in, give your grade.</span><span class="btnJouer">Play</span></button>
  <button type="button" class="jeuTuile" data-jeu="reveal"><span class="jeuEtiq">Fast reveal</span><b>Name the card</b><span>The card uncovers bit by bit. The faster you name it, the more points.</span><span class="btnJouer">Play</span></button>
