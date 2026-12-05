@@ -9,8 +9,8 @@
   const JEUX = {
     grading: { titre: 'Guess the grade', etiq: 'Grading game', aide: '10 cards. Look at the front and back (tap to zoom), then give your grade. The closer you are, the more points: 100 for the exact grade.' },
     reveal: { titre: 'Name the card', etiq: 'Fast reveal', aide: '10 cards. The card uncovers bit by bit. Pick the right name as fast as you can: up to 100 points per card.' },
-    signature: { titre: 'Whose signature?', etiq: 'Autographs', aide: '10 signatures of athletes, shown alone. Pick the right name among 4: 100 points each. Signatures from Wikimedia Commons.' },
-    quiz: { titre: 'Know your cards', etiq: 'Card quiz', aide: '10 cards, name hidden: 4 easy questions (50 points), 4 medium (100), 2 hard (150). A wrong answer comes with the explanation.' },
+    signature: { titre: 'Whose signature?', etiq: 'Autographs', aide: '10 signatures of athletes, shown alone. Pick the right name among 4 within 15 s. A right answer is worth up to 100 points: the faster, the more (at least 20). Signatures from Wikimedia Commons.' },
+    quiz: { titre: 'Know your cards', etiq: 'Card quiz', aide: '10 cards, name hidden: 4 easy questions (up to 50 points, 15 s), 4 medium (up to 100, 20 s), 2 hard (up to 150, 25 s). The faster the right answer, the more points (at least a fifth). A wrong answer comes with the explanation.' },
   };
   let J = null, urls = [], minuterie = null;
   const url = b => { if (typeof b === 'string') return b; const u = URL.createObjectURL(b); urls.push(u); return u; };
@@ -123,6 +123,18 @@
     ECRAN().appendChild(b); $('#jSuite').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     const p = document.querySelector('#jeu .pts'); if (p) p.textContent = `${J.score} pts`;
   }
+  /* Timer for the multiple-choice rounds: starts once the picture is shown; a right answer earns from all the points (instant) down to a fifth (last second) */
+  const BARRE = '<div class="chrono"><div class="minuteur"><i id="jTemps" style="width:100%"></i></div><span id="jSec"></span></div>';
+  function chrono(T, finir) {
+    J.T = T; J.t0 = 0; J.repondu = false;
+    const maj = () => { const t = performance.now() - J.t0, r = Math.min(1, t / T); const e = $('#jTemps'); if (e) e.style.width = ((1 - r) * 100) + '%'; const s = $('#jSec'); if (s) s.textContent = Math.max(0, (T - t) / 1000).toFixed(0) + ' s'; if (r >= 1) finir(null); };
+    const go = () => { if (J.t0 || J.repondu) return; J.t0 = performance.now(); maj(); minuterie = setInterval(maj, 100); };
+    const im = document.querySelector('#jeu .jeuZone img');
+    if (im && !im.complete) { im.addEventListener('load', go); im.addEventListener('error', go); } else go();
+  }
+  function arreter() { clearInterval(minuterie); minuterie = null; J.repondu = true; return J.t0 ? Math.min(J.T, performance.now() - J.t0) : 0; }
+  const ptsVitesse = (max, t) => Math.round(max * (1 - 0.8 * t / J.T));
+  const sec = t => (t / 1000).toFixed(1) + ' s';
   function fin() {
     liberer(); ECRAN().classList.remove('enJeu'); noterScore(J.jeu, J.score, J.type);
     ECRAN().innerHTML = `<div class="tete">${RETOUR}<h1 style="font-size:24px">${esc(JEUX[J.jeu].titre)}</h1></div>
@@ -226,14 +238,16 @@
     const plus = autres.length >= 3 ? [] : melange([...new Set((J.sigs || []).filter(x => x.nom !== c.nom && x.sport !== c.cat).map(x => x.nom))]);
     const ch = melange([c.nom, ...[...autres, ...plus].slice(0, 3)]);
     ECRAN().innerHTML = `${entete()}
-      <div class="jeuZone"><div class="signature"><img alt="A signature" src="${esc(J.img)}"></div></div>
+      <div class="jeuZone"><div class="signature"><img alt="A signature" src="${esc(J.img)}"></div>${BARRE}</div>
       <h2 class="jQuestion">Whose signature is this?</h2><div class="choix" id="jChoix">${ch.map(n => `<button type="button" data-rep="${esc(n)}">${esc(n)}</button>`).join('')}</div><div id="jRep" aria-live="polite"></div>`;
+    chrono(15000, repondreSignature);
   }
   function repondreSignature(n) {
-    const c = J.manches[J.i], bon = n === c.nom, pts = bon ? 100 : 0;
+    if (J.repondu) return; const t = arreter();
+    const c = J.manches[J.i], bon = n === c.nom, pts = bon ? ptsVitesse(100, t) : 0;
     document.querySelectorAll('#jChoix button').forEach(b => { b.disabled = true; if (b.dataset.rep === c.nom) b.classList.add('bon'); else if (b.dataset.rep === n) b.classList.add('faux'); });
-    $('#jRep').innerHTML = `<div class="jeuZone">${bon ? 'Right!' : 'Not this one.'} It is the signature of <b>${esc(c.nom)}</b> (${esc(c.cat)}): <b>+${pts} pts</b>.</div>`;
-    suivant(pts, `${esc(c.nom)}: ${bon ? 'right' : 'wrong'} → ${pts} pts`);
+    $('#jRep').innerHTML = `<div class="jeuZone">${n === null ? 'Time is up.' : bon ? `Right, in ${sec(t)}.` : 'Not this one.'} It is the signature of <b>${esc(c.nom)}</b> (${esc(c.cat)}): <b>+${pts} pts</b>.</div>`;
+    suivant(pts, `${esc(c.nom)}: ${bon ? sec(t) : n === null ? 'time up' : 'wrong'} → ${pts} pts`);
   }
 
   /* Card quiz: the card is shown with its name hidden; one question per card, easy / medium / hard */
@@ -243,7 +257,7 @@
     medium: [['serie', () => 'Which set is this card from?'], ['annee', () => 'In which year did this card come out?']],
     hard: [['rarete', () => 'What is the rarity of this card?'], ['variante', () => 'Which variant or parallel is this (for example Prizm Orange Ice)?']],
   };
-  const PTS = { easy: 50, medium: 100, hard: 150 };
+  const PTS = { easy: 50, medium: 100, hard: 150 }, DELAI = { easy: 15000, medium: 20000, hard: 25000 };
   /* What must be hidden on the card for each question, and which questions can be fair.
      Magic (Scryfall rules): the artist and copyright line at the bottom must never be covered, so no question whose answer is printed there
      (year, number, and on recent cards set code and rarity letter); the set symbol, which shows the rarity by its colour, can be covered. */
@@ -272,17 +286,19 @@
   function mancheQuiz(c) {
     const Q = question(c); J.q = Q;
     ECRAN().innerHTML = `${entete()}
-      <div class="jeuZone"><div class="cache"><img alt="The card, partly hidden" src="${esc(J.img)}">${caches(c, Q.champ).map(k => `<div class="masque m-${k}">${k === 'nom' ? 'name hidden' : k === 'bas' ? 'hidden' : ''}</div>`).join('')}</div></div>
-      <h2 class="jQuestion"><span class="niv niv-${Q.niv}">${{ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[Q.niv]} · ${PTS[Q.niv]}</span>${esc(Q.q)}</h2>
+      <div class="jeuZone"><div class="cache"><img alt="The card, partly hidden" src="${esc(J.img)}">${caches(c, Q.champ).map(k => `<div class="masque m-${k}">${k === 'nom' ? 'name hidden' : k === 'bas' ? 'hidden' : ''}</div>`).join('')}</div>${BARRE}</div>
+      <h2 class="jQuestion"><span class="niv niv-${Q.niv}">${{ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[Q.niv]} · up to ${PTS[Q.niv]}</span>${esc(Q.q)}</h2>
       <div class="choix" id="jChoix">${Q.choix.map(n => `<button type="button" data-rep="${esc(n)}">${esc(n)}</button>`).join('')}</div><div id="jRep" aria-live="polite"></div>`;
+    chrono(DELAI[Q.niv], repondreQuiz);
   }
   function repondreQuiz(n) {
-    const c = J.manches[J.i], Q = J.q, bon = n === Q.bon, pts = bon ? PTS[Q.niv] : 0;
+    if (J.repondu) return; const t = arreter();
+    const c = J.manches[J.i], Q = J.q, bon = n === Q.bon, pts = bon ? ptsVitesse(PTS[Q.niv], t) : 0;
     document.querySelectorAll('#jChoix button').forEach(b => { b.disabled = true; if (b.dataset.rep === Q.bon) b.classList.add('bon'); else if (b.dataset.rep === n) b.classList.add('faux'); });
     document.querySelectorAll('.cache .masque').forEach(e => e.remove());
-    $('#jRep').innerHTML = `<div class="jeuZone">${bon ? 'Right!' : `Not this one: the answer is <b>${esc(Q.bon)}</b>.`} <b>+${pts} pts</b>.
+    $('#jRep').innerHTML = `<div class="jeuZone">${bon ? `Right, in ${sec(t)}.` : `${n === null ? 'Time is up' : 'Not this one'}: the answer is <b>${esc(Q.bon)}</b>.`} <b>+${pts} pts</b>.
       <p class="small" style="margin:6px 0 0">It is ${fiche(c)}${!bon ? ' ' + esc(AIDE_CHAMP[Q.champ] || '') : ''}</p></div>`;
-    suivant(pts, `${esc(c.nom)} (${Q.niv}): ${bon ? 'right' : 'wrong'} → ${pts} pts`);
+    suivant(pts, `${esc(c.nom)} (${Q.niv}): ${bon ? sec(t) : n === null ? 'time up' : 'wrong'} → ${pts} pts`);
   }
 
   /* ---------- zoom on a side ---------- */
