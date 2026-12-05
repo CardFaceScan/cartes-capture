@@ -222,8 +222,8 @@
 
   /* Whose signature? The signature alone, on white, 4 names of the same sport */
   function mancheSignature(c) {
-    const autres = melange((J.sigs || []).filter(x => x.nom !== c.nom && x.sport === c.cat)).map(x => x.nom);
-    const plus = autres.length >= 3 ? [] : melange((J.sigs || []).filter(x => x.nom !== c.nom && x.sport !== c.cat)).map(x => x.nom);
+    const autres = melange([...new Set((J.sigs || []).filter(x => x.nom !== c.nom && x.sport === c.cat).map(x => x.nom))]);
+    const plus = autres.length >= 3 ? [] : melange([...new Set((J.sigs || []).filter(x => x.nom !== c.nom && x.sport !== c.cat).map(x => x.nom))]);
     const ch = melange([c.nom, ...[...autres, ...plus].slice(0, 3)]);
     ECRAN().innerHTML = `${entete()}
       <div class="jeuZone"><div class="signature"><img alt="A signature" src="${esc(J.img)}"></div></div>
