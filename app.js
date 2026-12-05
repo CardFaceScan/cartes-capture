@@ -586,7 +586,8 @@ async function jeuxDonnees() {
     const note = isFinite(officielle) ? officielle : certifie(x, sc) ? noteScan(s) : null;
     return { id: x.id, imgs: imgs.slice(0, 2), cat: x.champs.categorie || se.categorie || '', nom: x.champs.joueur || (r ? (r.joueurs || [])[0] : '') || '',
       saison: x.champs.saison || se.saison || '', serie: x.champs.serie || se.nom || '', numero: x.champs.numero || (r ? r.numero : '') || '', variante: x.champs.variante || (r ? r.section : '') || '',
-      note, noteSrc: isFinite(officielle) ? `${x.officiel.organisme} ${x.officiel.note}` : note != null ? 'SpiralGrade' : '' };
+      note, noteSrc: isFinite(officielle) ? `${x.officiel.organisme} ${x.officiel.note}` : note != null ? 'SpiralGrade' : '',
+      sous: s && s.notes ? { Centering: s.notes.centrage, Corners: s.notes.coins, Edges: s.notes.bords, Surface: s.notes.surface } : null, defauts: s && s.notes && s.notes.defauts ? s.notes.defauts.map(d => d.texte).slice(0, 3) : [], annee: parseInt(x.champs.saison, 10) || '', rarete: '' };
   }).filter(c => c.imgs.length);
   // the game catalogues of these cards give the wrong answers: fetched once when online, then kept
   try { await Promise.all([...new Set(cartes.map(c => c.cat).filter(Boolean))].map(c => assurerCategorie(c).catch(() => false))); indexer(); } catch (e) {}
@@ -596,15 +597,15 @@ async function jeuxDonnees() {
 function leurres(cat, champ, exclu, n = 3, cartes = []) {
   const vu = new Set([norm(exclu)]), out = [], prends = v => { v = String(v ?? '').trim(); const k = norm(v); if (!v || vu.has(k)) return; vu.add(k); out.push(v); };
   const melange = L => { for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
-  const de = { nom: e => (e.c.joueurs || [])[0], saison: e => e.s.saison || e.an, serie: e => e.s.nom || e.s.libelle, numero: e => e.c.numero, variante: e => e.c.section };
+  const de = { nom: e => (e.c.joueurs || [])[0], saison: e => e.s.saison || e.an, annee: e => e.an, serie: e => e.s.nom || e.s.libelle, numero: e => e.c.numero, variante: e => e.c.section, rarete: e => e.c.rarete };
   const pool = [];
   melange(cartes.filter(c => !cat || c.cat === cat).map(c => c[champ])).forEach(v => pool.push(v));
   melange(catIndex.filter(e => !cat || e.cat === cat).slice(0, 4000)).slice(0, 300).forEach(e => pool.push(de[champ](e)));
   for (const F of FICHIERS) {
     const P = F.produits; if (cat && !P.some(p => p.categorie === cat)) continue;
     for (let k = 0; k < 300 && F.cartes.length; k++) {
-      const i = Math.floor(Math.random() * F.cartes.length), r = F.cartes[i], p = P[r[0]]; if (cat && p.categorie !== cat) continue;
-      pool.push(champ === 'nom' ? r[3] : champ === 'saison' ? (p.saison || p.annee) : champ === 'serie' ? p.nom : champ === 'numero' ? r[2] : (p.sections[r[1]] || {}).nom);
+      const i = Math.floor(Math.random() * F.cartes.length), r = F.cartes[i], p = P[r[0]]; if ((cat && p.categorie !== cat) || p.edition === 'Asian') continue;
+      pool.push(champ === 'nom' ? r[3] : champ === 'saison' ? (p.saison || p.annee) : champ === 'annee' ? p.annee : champ === 'serie' ? p.nom : champ === 'numero' ? r[2] : champ === 'rarete' ? (r[6] != null && F.raretes ? (F.raretes[r[6]] || {}).nom : null) : (p.sections[r[1]] || {}).nom);
     }
   }
   for (const v of (cat ? pool : melange(pool))) { prends(v); if (out.length >= n) break; }
@@ -612,7 +613,24 @@ function leurres(cat, champ, exclu, n = 3, cartes = []) {
   return out;
 }
 
-window.App = { nomsJoueurs, jeuxDonnees,
+/* Cards of the game catalogues whose picture may be shown in games (official open sources): Pokémon (TCGdex), Magic (Scryfall). */
+const JEUX_IMAGES = { 'Pokémon': 'pokemon', 'Magic: The Gathering': 'magic' };
+async function jeuxCatalogue(cats, n) {
+  cats = (cats && cats.length ? cats : Object.keys(JEUX_IMAGES)).filter(c => JEUX_IMAGES[c]);
+  await Promise.all(cats.map(c => assurerCategorie(c).catch(() => false))); indexer();
+  const out = [];
+  for (let k = 0; k < n * 8 && out.length < n; k++) {
+    const cat = cats[Math.floor(Math.random() * cats.length)], F = FICHIERS.find(d => d.source === JEUX_IMAGES[cat]); if (!F || !F.cartes.length) continue;
+    const i = Math.floor(Math.random() * F.cartes.length), r = F.cartes[i], p = F.produits[r[0]];
+    if (p.edition === 'Asian' || (p.langues && !p.langues.includes('en')) || !r[3] || !p.annee) continue;
+    const ra = r[6] != null && F.raretes ? F.raretes[r[6]] : null;
+    out.push({ id: `${p.id}:${r[2]}`, cat, nom: r[3], serie: p.nom, annee: p.annee, saison: String(p.annee), numero: r[2], total: p.total_imprime || null, rarete: ra ? ra.nom : '', variante: '',
+      source: JEUX_IMAGES[cat], setId: String(p.id).replace(/^[a-z]+-/, ''), code: p.code || '' });
+  }
+  return out;
+}
+
+window.App = { nomsJoueurs, jeuxDonnees, jeuxCatalogue, JEUX_IMAGES,
   aCertifier: null, onglet,
   async scanEnregistre(rec, exId) {
     await rechargerSiLibere(); indexer();
