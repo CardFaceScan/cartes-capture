@@ -40,13 +40,26 @@ function nomsJoueurs() {
 function liberer() { if (!FICHIERS.length) return; nomsJoueurs(); FICHIERS = []; prodParId = {}; indexe = 0; libere = true; } // during a scan (memory)
 async function rechargerSiLibere() { if (!libere) return false; libere = false; await chargerTopps(); indexer(); return true; }
 const nbFichiers = () => FICHIERS.reduce((n, d) => n + d.cartes.length, 0);
+/* Maker shown and filtered = the publishing company, not the brand or the product line (Hoops is Fleer/SkyBox, Bowman is Topps…). */
+const FAB_SOCIETE = { 'Bowman Gum': 'Topps', 'Bowman': 'Topps', 'Fleer': 'Fleer/SkyBox', 'SkyBox': 'Fleer/SkyBox', 'NBA Hoops (Fleer/SkyBox)': 'Fleer/SkyBox', 'Donruss': 'Panini', 'Prizm': 'Panini',
+  'Nike': 'Other', 'Interlake / Chicago Bulls': 'Other', 'Prism / Jewel': 'Other', 'J. Merchante (Espagne)': 'Other', 'Marketcom': 'Other', 'Kenner': 'Other', 'Time Inc.': 'Other' };
+const societe = f => f ? FAB_SOCIETE[f] || f : '';
+/* Rarity tier from the odds and print runs noted on the reference cards (same tiers as the Topps lists: packs needed for one card). */
+const palierPaquets = n => n <= 10 ? 'Common' : n <= 100 ? 'Uncommon' : n <= 1000 ? 'Rare' : n <= 10000 ? 'Very rare' : 'Ultra rare';
+function rareteNote(note) {
+  const t = String(note || ''), o = t.match(/1\s*:\s*([\d\s'’.,]+)/), num = t.match(/\/\s*(\d+)/);
+  if (o) { const n = parseInt(o[1].replace(/[\s'’.,]/g, ''), 10); if (n) return palierPaquets(n); }
+  if (num) { const n = +num[1]; return n <= 10 ? 'Ultra rare' : n <= 99 ? 'Very rare' : n <= 999 ? 'Rare' : 'Uncommon'; }
+  if (/1 par paquet|1 per pack/i.test(t)) return 'Uncommon';
+  return 'Common';
+}
 function indexer() {
   const C = CAT(); if (!C.cartes || !C.cartes.length) return false;
   const cle = C.cartes.length + nbFichiers() + ':' + FICHIERS.length; if (indexe === cle && catIndex.length) return true;
   serieParId = Object.fromEntries(C.series.map(s => [s.id, s]));
   joueurParNom = Object.fromEntries(C.joueurs.map(j => [norm(j.nom), j]));
   /* Built-in catalogue (small): one entry object per card, as before. */
-  catIndex = C.cartes.map(c => { const s = serieParId[c.serie_id] || {}; return { c, s, cat: c.categorie || s.categorie || 'Basketball', fab: s.fabricant || '', an: parseInt(s.saison, 10) || null, txt: norm([s.libelle, s.nom, s.fabricant, c.id.replace(/-+/g, ' '), c.numero && '#' + c.numero, c.numero, ...(c.joueurs || [])].join(' ')) }; });
+  catIndex = C.cartes.map(c0 => { const s = serieParId[c0.serie_id] || {}, niv = rareteNote(c0.note), c = c0.rarete ? c0 : { ...c0, rarete: niv, niveau: niv }; return { c, s, cat: c.categorie || s.categorie || 'Basketball', fab: societe(s.fabricant), niv: c.niveau || niv, an: parseInt(s.saison, 10) || null, txt: norm([s.libelle, s.nom, s.fabricant, c.id.replace(/-+/g, ' '), c.numero && '#' + c.numero, c.numero, ...(c.joueurs || [])].join(' ')) }; });
   refParId = Object.fromEntries(catIndex.map(x => [x.c.id, x]));
   prodParId = {};
   for (const F of FICHIERS) {
@@ -69,7 +82,7 @@ function entree(F, i) {
   const rarete = ra ? ra.nom || null : sec.rarete || null, niveau = ra ? ra.niveau || null : sec.rarete || null;
   const noms = ni != null && F.noms ? F.noms[ni] : null, variantes = vm && F.variantes ? F.variantes.filter((v, k) => vm & (1 << k)) : null;
   const c = { id: `${se.id}:${si}:${n}`, serie_id: se.id, numero: n, joueurs: [nom], equipe: eq, rc: !!rc, section: sec.nom, sectionIdx: si, src: F.source, rarete, niveau, noms, variantes };
-  return { c, s: se, cat: se.categorie, fab: se.fabricant, an: se.produit.annee, niv: niveau };
+  return { c, s: se, cat: se.categorie, fab: societe(se.fabricant), an: se.produit.annee, niv: niveau };
 }
 const nivRang = (F, i) => { const r = F.cartes[i], ra = r[6] != null && F.raretes ? F.raretes[r[6]] : null; return ra ? ra.niveau : F.produits[r[0]].sections[r[1]].rarete; };
 function getEntree(id) {
@@ -330,11 +343,19 @@ function renderCatalogue() {
   const prods = FICHIERS.flatMap(F => F.produits);
   if ($('#kCat').dataset.cle !== String(indexe)) {
     remplir('#kCat', [...new Set([...catIndex.map(x => x.cat), ...prods.map(p => p.categorie), ...(LISTE_CAT || []).map(c => c.categorie)])].filter(Boolean).sort());
-    remplir('#kFab', [...new Set([...catIndex.map(x => x.fab), ...prods.map(p => p.fabricant)].filter(Boolean))].sort());
-    const nivs = new Set(FICHIERS.flatMap(F => [...(F.raretes || []).map(r => r.niveau), ...F.produits.flatMap(p => p.sections.map(sc => sc.rarete))]));
-    remplir('#kRar', ['Common', 'Uncommon', 'Rare', 'Very rare', 'Ultra rare', 'Hit'].filter(n => nivs.has(n)));
-    remplir('#kAn', [...new Set([...catIndex.map(x => x.an), ...prods.map(p => p.annee)].filter(Boolean))].sort((a, b) => b - a));
-    $('#kCat').dataset.cle = String(indexe);
+    $('#kCat').dataset.cle = String(indexe); $('#kFab').dataset.cle = '';
+  }
+  { // maker, year and rarity lists: only what exists in the chosen category
+    const c0 = $('#kCat').value, cle = indexe + '|' + c0;
+    if ($('#kFab').dataset.cle !== cle) {
+      const dans = c => !c0 || c === c0, ci = catIndex.filter(x => dans(x.cat)), pr = FICHIERS.flatMap(F => F.produits.filter(p => dans(p.categorie)).map(p => ({ p, F })));
+      remplir('#kFab', [...new Set([...ci.map(x => x.fab), ...pr.map(o => societe(o.p.fabricant))].filter(Boolean))].sort((a, b) => (a === 'Other') - (b === 'Other') || a.localeCompare(b)));
+      const nivs = new Set([...ci.map(x => x.niv), ...pr.flatMap(({ p }) => p.sections.flatMap(sc => [sc.rarete, ...(sc.paralleles || []).map(x => x.rarete)]))]);
+      FICHIERS.filter(F => F.raretes && F.produits.some(p => dans(p.categorie))).forEach(F => F.raretes.forEach(r => nivs.add(r.niveau)));
+      remplir('#kRar', ['Common', 'Uncommon', 'Rare', 'Very rare', 'Ultra rare', 'Hit'].filter(n => nivs.has(n)));
+      remplir('#kAn', [...new Set([...ci.map(x => x.an), ...pr.map(o => o.p.annee)].filter(Boolean))].sort((a, b) => b - a));
+      $('#kFab').dataset.cle = cle;
+    }
   }
   const nSeries = new Set(catIndex.map(x => x.c.serie_id)).size + prods.length;
   $('#catInfo').textContent = `${(catIndex.length + nbFichiers()).toLocaleString('en')} cards, ${nSeries.toLocaleString('en')} sets so far. The catalogue grows with the cards you scan.`;
@@ -345,7 +366,7 @@ function renderCatalogue() {
     assurerCategorie(catVoulue).then(ok => { if (ok) renderCatalogue(); else $('#kListe').innerHTML = '<p class="small">This catalogue comes when the phone is online.</p>'; }); return;
   }
   const q = $('#kRech').value, cat = $('#kCat').value, fab = $('#kFab').value, an = +$('#kAn').value || 0, rar = $('#kRar').value;
-  const okP = (c, f, a) => (!cat || c === cat) && (!fab || f === fab) && (!an || a === an);
+  const okP = (c, f, a) => (!cat || c === cat) && (!fab || societe(f) === fab) && (!an || a === an);
   let L;
   if (q.trim()) {
     L = chercherCatalogue(q, 3000, x => okP(x.cat, x.fab, x.an) && (!rar || x.niv === rar));
