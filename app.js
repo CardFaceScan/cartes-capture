@@ -519,6 +519,10 @@ $('#catFichier').addEventListener('change', async () => {
   const f = $('#catFichier').files[0]; if (!f) return; const out = $('#catDonnees');
   try {
     const t = await f.text(), d = JSON.parse(t);
+    if (d.type === 'empreintes' && window.Vision) { // picture fingerprints (recognising a card by its picture)
+      await DB.put({ id: 'empreintes-' + d.source, json: t, charge: new Date().toISOString(), nom: f.name }, 'donnees');
+      const n = Vision.charger(d); out.textContent = `Picture recognition loaded: ${n.toLocaleString('en')} ${d.source} cards.`; return;
+    }
     if (!d.produits || !d.cartes) throw new Error('not a catalogue file');
     const src = String(d.source || 'topps').toLowerCase().replace(/[^a-z0-9]+/g, '-');
     await DB.put({ id: 'catalogue-' + src, json: t, charge: new Date().toISOString(), nom: f.name }, 'donnees');
@@ -527,6 +531,7 @@ $('#catFichier').addEventListener('change', async () => {
 });
 async function renderCompte() {
   $('#catDonnees').textContent = FICHIERS.length ? 'Loaded on this phone: ' + FICHIERS.map(d => `${d.nom || (d.source === 'topps' ? 'Topps checklists' : d.source)}: ${d.produits.length} sets, ${d.cartes.length.toLocaleString('en')} cards (${String(d.charge || '').slice(0, 10)})`).join(' · ') + '. Load a newer file of the same kind to replace it.' : 'Extra checklists can be loaded from a file on this phone (kept on the phone only).';
+  if (window.Vision) { const v = Vision.charges(), k = Object.keys(v); if (k.length) $('#catDonnees').textContent += ' Picture recognition: ' + k.map(x => `${x} ${v[x].toLocaleString('en')} cards`).join(', ') + '.'; }
   renderJeux($('#jeuxCompte'));
   if (window.Capture) { Capture.renderListe(); $('#versionApp').textContent = 'App version ' + Capture.version; }
   try { const e = await navigator.storage.estimate(); $('#stockage').textContent = `Space used on this phone: ${(e.usage / 1048576).toFixed(0)} MB.`; } catch (e) {}
@@ -552,6 +557,8 @@ window.App = { nomsJoueurs,
 document.addEventListener('DOMContentLoaded', async () => {
   const debut = () => { let t = 'scan'; try { t = localStorage.getItem('onglet') || 'scan'; } catch (e) {} onglet(['library', 'catalogue', 'scan', 'learn'].includes(t) ? t : 'scan'); };
   await chargerTopps();
+  // picture fingerprints saved earlier on this phone
+  try { if (window.Vision) for (const o of (await DB.tout('donnees')).filter(o => String(o.id).startsWith('empreintes-') && o.json)) Vision.charger(JSON.parse(o.json)); } catch (e) { console.error(e); }
   for (let i = 0; i < 20 && !indexer(); i++) await new Promise(r => setTimeout(r, 150));
   try { await migrer(); } catch (e) { console.error(e); }
   debut();

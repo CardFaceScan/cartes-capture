@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v10.17';
+const APP_VERSION = 'v10.18';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -944,6 +944,23 @@ async function lireCarte(canvases) {
   let r = null;
   try { r = await Lecture.lire(canvases, Assemblage.MARGE, CAT, { categorie: S0.categorie || null, joueurs: App.nomsJoueurs ? App.nomsJoueurs() : null }); } catch (e) { console.error(e); info.textContent = 'Could not read the card automatically: please fill in.'; return; }
   if (S !== S0 || !S || !S.resultat) return; // the user already left this card
+  // the picture: compared with the reference cards loaded on this phone (fingerprints only)
+  let vis = [];
+  try { if (window.Vision && Object.keys(Vision.charges()).length) vis = Vision.chercher(canvases[0], Assemblage.MARGE, S0.categorie || r.categorie, 5); } catch (e) { console.error(e); }
+  if (vis.length) {
+    r.vision = vis; const v = vis[0], sur = v.distance < 0.72 && (v.ecart || 0) >= 0.12, catV = { pokemon: 'Pokémon', magic: 'Magic: The Gathering', yugioh: 'Yu-Gi-Oh!' }[v.source];
+    const nn = x => String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+    if (sur) {
+      if (!S0.categorie) r.categorie = catV;
+      const memeNom = r.nom && (nn(r.nom) === nn(v.nom) || nn(v.nom).startsWith(nn(r.nom)));
+      // the picture is more reliable than the text read on a damaged or foreign-language card
+      if (!memeNom) { r.nom = v.nom; r.numero = null; r.total = null; r.serie = null; r.annee = null; }
+      if (!r.numero && v.numero) { r.numero = String(v.numero).replace(/^0+(?=\d)/, ''); r.total = v.total || null; }
+      if (!r.serie && v.serie) r.serie = v.serie;
+      if (!r.annee && v.annee) r.annee = v.annee;
+      r.confiance = { ...(r.confiance || {}), image: 'high' };
+    }
+  }
   S.resultat.lecture = r;
   if (r.carteId) { const carte = (CAT.cartes || []).find(x => x.id === r.carteId), sp = Noter.speciale(carte); if (sp && !$('#fStock').value) { $('#fStock').value = sp[0]; await renoter(sp, 'card list: ' + r.carteId); } }
   const mettre = (id, v) => { const el = $(id); if (v == null || v === '' || el.value.trim()) return false; if (el.tagName === 'SELECT') { const o = [...el.options].find(o => o.value === v || o.text === v); if (!o) return false; el.value = o.value; } else el.value = v; el.classList.add('suggere'); el.addEventListener('input', () => el.classList.remove('suggere'), { once: true }); return true; };
@@ -954,10 +971,16 @@ async function lireCarte(canvases) {
   n += mettre('#fSaison', r.saison || (r.annee ? String(r.annee) : null)) ? 1 : 0;
   n += mettre('#fSerie', r.serie || r.marque) ? 1 : 0;
   info.textContent = n ? 'Suggested from the card (orange): please check before saving.' : 'Nothing could be read with confidence: please fill in.';
-  if (r.candidats && r.candidats.length > 1) {
-    cands.innerHTML = '<span class="small">Other possible matches:</span><br>' + r.candidats.slice(1, 7).map((c, i) => `<button type="button" data-c="${i + 1}">${esc(c.affichage)} · ${esc(c.set)} ${esc(c.numero)}/${esc(c.total)} (${c.annee})</button>`).join('');
-    cands.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = r.candidats[+b.dataset.c]; $('#fJoueur').value = c.affichage; $('#fSerie').value = c.set; $('#fNumero').value = `${c.numero}/${c.total}`; $('#fSaison').value = String(c.annee); };
+  if (vis.length) {
+    const desc = v => `${esc(v.nom)}${v.serie ? ' · ' + esc(v.serie) : ''}${v.numero ? ' ' + esc(v.numero) + (v.total ? '/' + esc(v.total) : '') : ''}${v.annee ? ' (' + v.annee + ')' : ''}`;
+    cands.innerHTML = '<span class="small">Closest pictures among the reference cards:</span><br>' + vis.slice(0, 4).map((v, i) => `<button type="button" data-v="${i}">${desc(v)}</button>`).join('') + '<br>';
   }
+  if (r.candidats && r.candidats.length > 1) {
+    cands.innerHTML += '<span class="small">Other possible matches:</span><br>' + r.candidats.slice(1, 7).map((c, i) => `<button type="button" data-c="${i + 1}">${esc(c.affichage)} · ${esc(c.set)} ${esc(c.numero)}/${esc(c.total)} (${c.annee})</button>`).join('');
+  }
+  cands.onclick = e => {
+    const bv = e.target.closest('[data-v]'); if (bv) { const v = vis[+bv.dataset.v]; $('#fJoueur').value = v.nom; $('#fSerie').value = v.serie || ''; $('#fNumero').value = v.numero ? (v.total ? `${String(v.numero).replace(/^0+(?=\d)/, '')}/${v.total}` : v.numero) : ''; $('#fSaison').value = v.annee ? String(v.annee) : ''; return; }
+    const b = e.target.closest('[data-c]'); if (!b) return; const c = r.candidats[+b.dataset.c]; $('#fJoueur').value = c.affichage; $('#fSerie').value = c.set; $('#fNumero').value = `${c.numero}/${c.total}`; $('#fSaison').value = String(c.annee); };
 }
 $('#fJoueur').addEventListener('input', () => {
   const j = joueurParNom[$('#fJoueur').value.trim().toLowerCase()];

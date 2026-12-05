@@ -182,7 +182,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  <div id="jeuxCompte" class="liste"></div>
  <h2>Catalogue data from a file</h2>
  <p class="small" id="catDonnees">Extra checklists can be loaded from a file on this phone (kept on the phone only).</p>
- <label for="catFichier">Load a catalogue file (.json)</label><input id="catFichier" type="file" accept=".json,application/json">
+ <label for="catFichier">Load a catalogue or picture recognition file (.json)</label><input id="catFichier" type="file" accept=".json,application/json">
  <h2>Transfer scans <span class="pill" id="nbLot">0</span> <span class="small" id="nbNouv"></span></h2>
  <div class="barre"><button type="button" id="btnExport" disabled>Export new ones</button><button type="button" id="btnExportTout" disabled>Export all again</button></div>
  <p class="small">Scans stay on the phone after export. Save the exported file in Files (or OneDrive).</p>
@@ -271,6 +271,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
 <script src="mesure.js"></script>
 <script src="vendor/tesseract.min.js"></script>
 <script src="lecture.js"></script>
+<script src="vision.js"></script>
 <script src="zip.js"></script>
 <script src="noter.js"></script>
 <script src="app.js"></script>
