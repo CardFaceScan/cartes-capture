@@ -355,7 +355,7 @@
     const c = out.getContext('2d'); c.drawImage(canvas, 0, 0, out.width, out.height);
     const u = Math.min(out.width, out.height);
     for (const d of defauts) {
-      const x = d.x * out.width, y = d.y * out.height, col = d.grave ? '#ff3b3b' : '#ffb020';
+      const x = d.x * out.width, y = d.y * out.height, col = d.grave ? '#FF7D6B' : '#FFB224';
       c.lineWidth = Math.max(3, u * 0.006); c.strokeStyle = '#000a';
       const trace = () => { c.beginPath();
         if (d.type === 'print') { if (d.horiz) { c.moveTo(out.width * 0.03, y); c.lineTo(out.width * 0.97, y); } else { c.moveTo(x, out.height * 0.03); c.lineTo(x, out.height * 0.97); } }
@@ -366,7 +366,7 @@
       c.lineWidth = Math.max(3, u * 0.006); c.strokeStyle = col; trace(); c.setLineDash([]);
       if (d.numero) { const lx = Math.min(out.width - u * 0.05, Math.max(u * 0.05, x + (d.type === 'print' ? u * 0.06 : 0))), ly = Math.min(out.height - u * 0.05, Math.max(u * 0.05, y - (d.type === 'edge' || d.type === 'print' ? u * 0.06 : (d.r || 0.05) * u + u * 0.04)));
         c.fillStyle = col; c.beginPath(); c.arc(lx, ly, u * 0.035, 0, 7); c.fill();
-        c.fillStyle = '#000'; c.font = `700 ${Math.round(u * 0.045)}px Barlow, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(d.numero), lx, ly + 1); }
+        c.fillStyle = '#000'; c.font = `700 ${Math.round(u * 0.045)}px Inter, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(d.numero), lx, ly + 1); }
     }
     return out;
   }

@@ -56,7 +56,7 @@ textarea{min-height:64px}
 .item b{display:block;font-family:"Space Grotesk";font-size:17px}
 .faces{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.faces figure{margin:0}.faces img{width:100%;border-radius:10px;background:#000;display:block}.faces figcaption{font-size:13px;color:var(--mute);margin-top:3px}
 .coinsZoom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0}.coinsZoom figure{margin:0}.coinsZoom img{width:100%;border-radius:8px;display:block;background:#000}.coinsZoom figcaption{font-size:11px;color:var(--mute)}
-.notes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}.notes div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center}.notes b{display:block;font:700 24px "Space Grotesk"}.notes span{font-size:12px;color:var(--mute)}
+.notes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}.notes>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center}.notes>div>b{display:block;font:700 24px "Space Grotesk"}.notes>div>span{font-size:12px;color:var(--mute)}
 .bordsZoom{display:grid;grid-template-columns:1fr;gap:6px;margin:6px 0}.bordsZoom figure{margin:0}.bordsZoom img{width:100%;border-radius:8px;display:block;background:#000}.bordsZoom figcaption{font-size:11px;color:var(--mute)}
 .globale{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:baseline;border-radius:20px;padding:14px 16px;margin:8px 0;border:1px solid #3A2A14;background:radial-gradient(circle at 85% 40%,rgba(255,138,31,.22),rgba(255,138,31,0) 60%),var(--card)}
 .globale b{grid-row:1/3;font:700 52px/1 "Space Grotesk";color:var(--ink)}.globale span{font:700 18px "Space Grotesk";color:var(--orange-text)}.globale small{color:var(--mute);font-size:13px}
@@ -136,72 +136,148 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
 .vert{display:flex;align-items:center;gap:12px;border:1px solid #1F5A40;background:var(--ok-tint);border-radius:14px;padding:12px 14px;color:var(--ok-text)}.vert b{display:block;color:var(--ink)}
 .horsligne{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:99px;background:var(--ok-tint);color:var(--ok-text);font-size:12px;font-weight:600}.horsligne::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
 .titreGroupe{font:600 13px Inter;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:20px 0 8px}
+.heroScan{display:flex;align-items:center;gap:12px;padding:14px 16px 14px 10px;margin-bottom:12px}.heroScan h1{margin:0 0 6px;font-size:30px}.heroScan p{margin:0 0 8px;font-size:14px;line-height:1.35;color:#D5DAE4}.heroLogo{flex:none;display:flex}
+#accueil>.chips,#accueil>.seg,#accueil>.etapes,#accueil>#btnScan,#accueil>#hCatTout{margin-bottom:12px}#hCatTout label{margin-top:0}
+.etapes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:12px 6px}.etapes div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:500;text-align:center}
+.etapes svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.etapes .o{stroke:var(--orange)}.etapes .a{fill:var(--amber);stroke:none}
+#profondeur button{font-size:14px}
+.lienVerif{display:flex;width:100%;margin-top:10px;border:0;background:transparent;box-shadow:none;color:var(--link);font-size:15px;gap:6px}
+button.prim.petit{min-height:44px;font-size:15px;padding:6px 14px;border-radius:12px;box-shadow:0 6px 18px rgba(255,122,26,.3)}
+.chiffres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.chiffres div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px}.chiffres b{display:block;font:700 26px/1.1 "Space Grotesk"}.chiffres span{font-size:13px;color:var(--mute)}.chiffres .c2 b{color:var(--ok)}.chiffres .c3 b{color:var(--amber)}
+.recherche{display:flex;gap:8px;margin:12px 0}.champRech{flex:1;position:relative;margin:0}.champRech svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round}.champRech input{padding-left:44px}
+.btnFiltres{width:48px;min-height:48px;padding:0;border:1.5px solid var(--line2);border-radius:12px}.btnFiltres svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.btnFiltres[aria-expanded=true]{border-color:var(--orange);color:var(--orange-text)}
+#bFiltresBloc{margin:-4px 0 10px}#bStatut{margin-bottom:12px}#biblio>.seg{margin-bottom:0}
+.filtres{margin:12px -18px}.filtres select{flex:none;width:auto;min-height:44px;padding:0 34px 0 16px;border-radius:99px;font-size:15px;font-weight:500;appearance:none;-webkit-appearance:none;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center/16px}
+.filtres select.actif{border-color:var(--orange);background-color:var(--orange-tint);color:var(--orange-text);font-weight:600}
+.carte .plus{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--orange);background:var(--orange-tint);color:var(--orange-text);display:grid;place-items:center}.carte .plus svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.tuiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.tuile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px;min-height:130px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:none}
+.tuile svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-bottom:4px}.tuile .o{stroke:var(--orange)}.tuile b{font:700 18px "Space Grotesk"}.tuile span{font-size:13px;font-weight:400;color:var(--mute)}.tuile[aria-expanded=true]{border-color:var(--orange)}
+.texteLearn{padding:4px 14px;margin-bottom:10px}.texteLearn h3{margin-top:10px}
+.lignesSep{display:grid;gap:10px}.lignesSep .ligne{border-radius:14px;text-decoration:none}.lignesSep .ligne+.ligne{border-top:1px solid var(--line)}.lignesSep .texteLearn{margin:0}
+.ligne.oeil{border-color:var(--orange);background:linear-gradient(180deg,#2B1A08,#1A1206)}.ligne.oeil b{color:var(--orange-text)}
+.retour.rond{width:44px;padding:0;border-radius:50%}
+.interrupteur{cursor:pointer;margin:0;color:var(--ink);font-size:16px}.interrupteur input{flex:none;appearance:none;-webkit-appearance:none;width:52px;min-height:32px;height:32px;padding:0;border:0;border-radius:99px;background:var(--line2);position:relative;cursor:pointer}
+.interrupteur input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s}.interrupteur input:checked{background:var(--grad)}.interrupteur input:checked::after{left:23px}
+.ligne .visuel{margin:10px 0 4px}.ligne input[type=file]{min-height:44px;padding:8px}
+#stockage{color:var(--mute)}
+.item.jeu{grid-template-columns:1fr auto;padding:12px 14px}.item.jeu b{font:600 16px Inter}.item.jeu>span{display:flex;flex-direction:column;gap:6px}
+.globale{grid-template-columns:1fr auto;grid-template-rows:auto auto auto;align-items:center;padding:16px}
+.globale b{grid-column:2;grid-row:1/4;width:116px;height:116px;border-radius:50%;display:grid;place-items:center;font:700 40px/1 "Space Grotesk";position:relative;
+ background:conic-gradient(from 0deg,#FFB224,#FF7A1A calc(var(--p,0)*360deg),#232B40 0)}
+.globale b::before{content:"";position:absolute;inset:12px;border-radius:50%;background:#121829;z-index:0}.globale b{isolation:isolate}.globale b::before{z-index:-1}
+.globale.sansNote b{background:#232B40}
+.globale span{grid-column:1;font:700 20px "Space Grotesk";color:var(--orange-text)}.globale small{grid-column:1}
+.crit{grid-template-columns:96px 1fr}.crit-n{padding:8px 6px}.crit.limite .crit-n{border-color:#5A2A22}
+.barre-note{height:6px;border-radius:3px;background:#232B40;margin:6px 4px 2px}.barre-note>i{display:block;height:6px;border-radius:3px;background:var(--grad)}.barre-note.limite>i{background:var(--bad)}
+.limiteTxt{display:block;font-style:normal;font-size:11px;font-weight:600;color:var(--bad);margin-top:2px}
+.notes{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.notes>div{padding:10px 12px;text-align:left}.globale+.notes>div:nth-child(5){display:none}.notes>div>b{font-size:26px}.notes .barre-note{margin:6px 0 2px}
+#sousNotes>h2{margin-top:6px}
+#lectureCands:not(:empty){border:1.5px solid var(--orange);background:var(--orange-tint);border-radius:14px;padding:10px 12px;margin:8px 0}
+#lectureCands button{background:var(--panel)}
+#fiche h1{font-size:26px}
+.feuilleCert{background:#fff;color:#0B1020;border-radius:16px;border-top:6px solid var(--orange);padding:14px 16px 16px;margin-bottom:14px}
+.fcTete{display:flex;align-items:center;gap:8px;font:20px "Space Grotesk"}.fcTete b{font-weight:700}
+.feuilleCert h2{font-size:22px;margin:12px 0 2px;color:#0B1020}.fcNum{margin:0 0 12px;font-size:13px;color:#4A5367}
+.fcHaut{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}.fcImgs{display:flex;gap:6px}.fcImgs img{width:54px;height:76px;object-fit:cover;border-radius:6px;background:#E2E5EB}
+.fcNom b{display:block;font:700 17px/1.15 "Space Grotesk"}.fcNom span{font-size:13px;color:#4A5367}
+.fcAnneau{display:block;padding:0;margin:0;border:0;background:none}.fcAnneau b{width:88px;height:88px;font-size:30px;color:#0B1020;background:conic-gradient(from 0deg,#FFB224,#FF7A1A calc(var(--p,0)*360deg),#E2E5EB 0)}.fcAnneau b::before{background:#fff;inset:9px}
+.fcNotes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}.fcNotes div{background:#F3F5F8;border-radius:10px;text-align:center;padding:6px 2px}.fcNotes b{display:block;font:700 22px "Space Grotesk"}.fcNotes span{font-size:12px;color:#4A5367}
+.fcFaits{display:grid;grid-template-columns:auto 1fr;margin:0;font-size:14px}.fcFaits dt,.fcFaits dd{padding:7px 0;border-top:1px solid #E2E5EB;margin:0}.fcFaits dt{color:#4A5367}.fcFaits dd{text-align:right;font-weight:600}
+.fcVerif{font-size:12px;color:#4A5367;margin:12px 0 0}
+@media print{body{background:#fff!important;padding:0!important}body>*{display:none!important}#certificat{display:block!important;padding:0}#certificat>*{display:none!important}#certificat .feuilleCert{display:block!important;border-radius:0;margin:0}}
 </style>
 </head>
 <body>
 
 <section id="accueil" class="ecran onglet" data-onglet="scan">
- <div class="tete"><div class="marque"><svg viewBox="0 0 120 120" width="32" height="32" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="#3A4560" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="46" fill="none" stroke="#FFB224" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 4.3" transform="rotate(-90 60 60)"/><circle cx="24.2" cy="89" r="7.5" fill="#FFB224"/><rect x="46" y="40" width="28" height="40" rx="3.5" fill="#FFFFFF"/><path d="M40 43V34H49M71 34H80V43M80 77V86H71M49 86H40V77" fill="none" stroke="#A9B8FF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Spiral</b>Grade</span></div><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+ <div class="tete"><div class="marque"><svg viewBox="0 0 120 120" width="32" height="32" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="#3A4560" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="46" fill="none" stroke="#FFB224" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 4.3" transform="rotate(-90 60 60)"/><circle cx="24.2" cy="89" r="7.5" fill="#FFB224"/><rect x="46" y="40" width="28" height="40" rx="3.5" fill="#FFFFFF"/><path d="M40 43V34H49M71 34H80V43M80 77V86H71M49 86H40V77" fill="none" stroke="#A9B8FF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Spiral</b>Grade</span></div><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
  <p id="bandeauCertif" class="alerte" hidden></p>
- <p>Each side: a flat overview, the 4 corners and 4 edges close up, a circle with the light on, and 4 views with the phone tilted. Then flip the card. You get a sharp front and back and a detailed condition report. Works offline.</p>
- <label for="hCat" style="margin-top:0">What are you scanning?</label><select id="hCat"><option value="">Not sure: detect it</option>
+ <div class="hero heroScan"><div class="heroLogo"><svg viewBox="0 0 120 120" width="96" height="96" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="#3A4560" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="46" fill="none" stroke="#FFB224" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 4.3" transform="rotate(-90 60 60)"/><circle cx="24.2" cy="89" r="7.5" fill="#FFB224"/><rect x="46" y="40" width="28" height="40" rx="3.5" fill="#FFFFFF"/><path d="M40 43V34H49M71 34H80V43M80 77V86H71M49 86H40V77" fill="none" stroke="#A9B8FF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><h1>Scan a card</h1><p>Front and back, all the way round, with the light on.</p><span class="horsligne">Works offline</span></div></div>
+ <div class="chips" id="hCatChips" role="group" aria-label="What are you scanning?"></div>
+ <div id="hCatTout" hidden><label for="hCat">All card types</label><select id="hCat"><option value="">Not sure: detect it</option>
    <optgroup label="Sports"><option>American football</option><option>Baseball</option><option>Basketball</option><option>Boxing</option><option>Cycling</option><option>Golf</option><option>Ice hockey</option><option>MMA / UFC</option><option>Racing</option><option>Soccer</option><option>Tennis</option><option>Wrestling</option><option>Other sport</option></optgroup>
    <optgroup label="Trading card games"><option>Digimon</option><option>Disney Lorcana</option><option>Dragon Ball</option><option>Flesh and Blood</option><option>Gundam</option><option>Magic: The Gathering</option><option>Naruto (Kayou)</option><option>One Piece</option><option>Pokémon</option><option>Riftbound</option><option>Saint Seiya</option><option>Star Wars: Unlimited</option><option>Union Arena</option><option>Weiss Schwarz</option><option>Yu-Gi-Oh!</option><option>Other TCG</option></optgroup>
    <optgroup label="Non-sport"><option>Marvel / comics</option><option>Movies and TV</option><option>Star Wars</option><option>Other non-sport</option></optgroup>
-  </select>
- <div class="seg" id="choixType" role="group" aria-label="Type"><button type="button" data-type="carte" aria-pressed="true">Raw card</button><button type="button" data-type="boitier" aria-pressed="false">Graded</button></div>
- <div style="margin:14px 0"><button type="button" class="prim" id="btnScan" style="width:100%;min-height:56px;font-size:19px">Scan a card</button></div>
- <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500;margin:-6px 0 12px"><input type="checkbox" id="approfondi" style="width:22px;min-height:22px;margin:0"> Deep scan (test): after each side, extra views from low angles, to find which views reveal creases and edge damage best (about 2 more minutes per side)</label>
- <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500;margin:-6px 0 12px"><input type="checkbox" id="scanPro" style="width:22px;min-height:22px;margin:0"> Pro scan (test): at the end of each side, phone on a stand, an LED lamp moved around the card and behind it, then a UV lamp (about 3 more minutes per side)</label>
+  </select></div>
+ <div class="seg" id="choixType" role="group" aria-label="Raw or graded"><button type="button" data-type="carte" aria-pressed="true">Raw card</button><button type="button" data-type="boitier" aria-pressed="false">Graded slab</button></div>
+ <div class="etapes panel" aria-label="The 5 steps of each side">
+  <div><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="5" width="14" height="22" rx="2"/></svg>Overview</div>
+  <div><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 24V10a2 2 0 0 1 2-2h14"/><circle cx="10" cy="10" r="5" class="o"/></svg>Corners</div>
+  <div><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 6v20"/><path d="M4 12h12M4 20h12" class="o"/></svg>Edges</div>
+  <div><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="12" y="10" width="8" height="12" rx="1"/><path d="M22 5.6A12 12 0 1 1 10 5.6" class="o"/><circle cx="22" cy="5.6" r="2.5" class="a"/></svg>Circle</div>
+  <div><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 9l14 3-3 14-14-3z"/><path d="M4 28h24" class="o"/></svg>Low light</div>
+ </div>
+ <button type="button" class="prim" id="btnScan" style="width:100%"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8.5" y="7.5" width="7" height="9" rx="1"/></svg>Start 360 Scan</button>
+ <div class="seg" id="profondeur" role="group" aria-label="Scan depth"><button type="button" data-p="standard" aria-pressed="true">Standard</button><button type="button" data-p="deep" aria-pressed="false">Deep</button><button type="button" data-p="pro" aria-pressed="false">Pro · lamp + UV</button></div>
+ <p class="small" id="profondeurInfo" style="margin:6px 2px 0"></p>
+ <div hidden><input type="checkbox" id="approfondi"><input type="checkbox" id="scanPro"></div>
  <p class="small err" id="errCam"></p>
- <p class="small" id="exportScan" hidden><button type="button" id="btnExportScan" style="min-height:38px;padding:4px 12px">Export scans (.zip)</button> <span id="nbExportScan"></span></p>
- <h2>Certificate</h2>
- <p class="small">Check a grading certificate: ours, or the certificate number of a graded slab.</p>
- <div class="g2"><div><label for="cOrg">Company</label><select id="cOrg"><option value="app">This app</option><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option></select></div><div><label for="cNum">Certificate number</label><input id="cNum" inputmode="text" autocomplete="off"></div></div>
- <div class="barre"><button type="button" id="btnVerif">Verify</button></div><p class="small" id="verifRes" aria-live="polite"></p>
- <p class="small" style="margin-top:18px"><a href="#" id="lienFeuille" style="color:var(--link)">Print the reference sheet (PDF, A4, at 100 %)</a>: scan the card on it to measure its true size (trimmed cards) and correct the colours. Optional.</p>
- <details class="small" style="margin-top:16px"><summary>Shooting tips</summary>
-  <p>Best: the card on the printed reference sheet, on the dark area, the 4 black squares in view. Otherwise a plain dark background (cloth), nothing around it, soft light. Take the card out of its sleeve or toploader. 1. Overview: the card fills the white frame, phone flat. 2. Corners: come close (about 10 cm) and set the corner shown in the small sketch in the large bracket. 3. Edges: lay the middle of the edge shown on the white line. 4. Circle: the light turns on, tilt the phone like the frame and follow the arrow all the way round. 5. Low-angle light: tilt the phone much more (about 30°) toward each side shown by the arrow; the light then skims the card and shows creases and dents. "Stop" keeps what is already done.</p>
-  <p>Install the app: in Safari, Share → "Add to Home Screen". It then opens even offline.</p>
- </details>
+ <p class="small" id="exportScan" hidden><button type="button" id="btnExportScan" style="min-height:44px;padding:4px 14px">Export scans (.zip)</button> <span id="nbExportScan"></span></p>
+ <button type="button" class="lienVerif" id="lienVerif" aria-expanded="false" aria-controls="blocVerif"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Verify a certificate</button>
+ <div id="blocVerif" class="panel" style="padding:4px 14px 14px" hidden>
+  <p class="small">Check a grading certificate: ours, or the certificate number of a graded slab.</p>
+  <div class="g2"><div><label for="cOrg">Company</label><select id="cOrg"><option value="app">SpiralGrade</option><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option></select></div><div><label for="cNum">Certificate number</label><input id="cNum" inputmode="text" autocomplete="off"></div></div>
+  <div class="barre"><button type="button" id="btnVerif">Verify</button></div><p class="small" id="verifRes" aria-live="polite"></p>
+ </div>
 </section>
 
 <section id="biblio" class="ecran onglet" data-onglet="library" hidden>
- <div class="tete"><h1>Library</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
- <div class="seg" id="bVue" role="group" aria-label="View"><button type="button" data-v="mine" aria-pressed="true">My cards <span class="nb" id="nbMine"></span></button><button type="button" data-v="watch" aria-pressed="false">Watchlist <span class="nb" id="nbWatch"></span></button></div>
- <div class="barre"><button type="button" class="prim" id="btnAjout">+ Add a card</button></div>
+ <div class="tete"><h1>Library</h1><span class="small reseau"></span><button type="button" class="prim petit" id="btnAjout"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add a card</button><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
  <div id="menuAjout" class="menu" hidden>
   <button type="button" data-a="rapide"><b>Quick add</b><span>Two photos, front and back. No grade: the card is “Not certified”.</span></button>
   <button type="button" data-a="catalogue"><b>From the catalogue</b><span>Search the card, no photo needed.</span></button>
-  <button type="button" data-a="scan"><b>Certified scan</b><span>The full guided scan, with the condition report and our certification.</span></button>
+  <button type="button" data-a="scan"><b>Certified scan</b><span>The full 360 Scan, with the condition report and our certificate.</span></button>
  </div>
- <input id="bRech" type="search" placeholder="Search: player, set, year, number" aria-label="Search the library" style="margin-top:12px">
- <div class="g3"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div><label for="bFab">Maker</label><select id="bFab"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="annee">Year</option><option value="note">Grade</option><option value="nom">Name</option></select></div></div>
- <div class="seg" id="bStatut" role="group" aria-label="Status" style="margin-top:10px"><button type="button" data-s="" aria-pressed="true">All</button><button type="button" data-s="certified" aria-pressed="false">Certified</button><button type="button" data-s="not_certified" aria-pressed="false">Not certified</button><button type="button" data-s="to_identify" aria-pressed="false">To identify</button></div>
+ <div class="chiffres" id="bStats"></div>
+ <div class="seg" id="bVue" role="group" aria-label="View"><button type="button" data-v="mine" aria-pressed="true">My cards <span class="nb" id="nbMine"></span></button><button type="button" data-v="watch" aria-pressed="false">Watchlist <span class="nb" id="nbWatch"></span></button></div>
+ <div class="recherche"><label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="bRech" type="search" placeholder="Player, set, year" aria-label="Search the library"></label><button type="button" id="bFiltres" class="btnFiltres" aria-label="Filters and sort" aria-expanded="false" aria-controls="bFiltresBloc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button></div>
+ <div id="bFiltresBloc" hidden><div class="g3"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div><label for="bFab">Maker</label><select id="bFab"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="annee">Year</option><option value="note">Grade</option><option value="nom">Name</option></select></div></div></div>
+ <div class="chips" id="bStatut" role="group" aria-label="Status"><button type="button" data-s="" aria-pressed="true">All</button><button type="button" data-s="certified" aria-pressed="false">Certified</button><button type="button" data-s="not_certified" aria-pressed="false">Not certified</button><button type="button" data-s="to_identify" aria-pressed="false">To identify</button></div>
  <div class="liste" id="bListe"></div>
 </section>
 
 <section id="catalogue" class="ecran onglet" data-onglet="catalogue" hidden>
- <div class="tete"><h1>Catalogue</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
- <p class="small" id="catInfo"></p>
- <input id="kRech" type="search" placeholder="Search: player, set, year, number" aria-label="Search the catalogue">
- <div class="g3"><div><label for="kCat">Category</label><select id="kCat"><option value="">All</option></select></div><div><label for="kFab">Maker</label><select id="kFab"><option value="">All</option></select></div><div><label for="kAn">Year</label><select id="kAn"><option value="">All</option></select></div></div>
- <div class="g3"><div><label for="kRar">Rarity</label><select id="kRar"><option value="">All</option></select></div></div>
+ <div class="tete"><h1>Catalogue</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+ <p class="small" id="catInfo" style="margin:0 0 10px"></p>
+ <label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="kRech" type="search" placeholder="Player, set, year, number" aria-label="Search the catalogue"></label>
+ <div class="chips filtres" role="group" aria-label="Filters">
+  <select id="kCat" aria-label="Category"><option value="">All</option></select>
+  <select id="kFab" aria-label="Maker"><option value="">All</option></select>
+  <select id="kAn" aria-label="Year"><option value="">All</option></select>
+  <select id="kRar" aria-label="Rarity"><option value="">All</option></select>
+ </div>
  <div class="liste" id="kListe"></div>
- <div class="barre"><button type="button" id="kPlus" hidden>Show more</button></div>
+ <div class="barre"><button type="button" id="kPlus" style="width:100%" hidden>Show more</button></div>
 </section>
 
 <section id="learn" class="ecran onglet" data-onglet="learn" hidden>
- <div class="tete"><h1>Learn</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
- <h2>Grading game</h2>
- <p>Coming soon: grade real scanned cards yourself (centering, corners, edges, surface), then compare with the certified result. Your answers will also help the app grade better.</p>
+ <div class="tete"><h1>Learn</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+ <p class="small" style="margin:0 0 6px;font-size:15px">What graders look at, and how to scan a card well.</p>
  <h2>How a card is graded</h2>
+ <div class="tuiles">
+  <button type="button" class="tuile" data-ouvre="t-centrage" aria-expanded="false" aria-controls="t-centrage"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="5" width="16" height="22" rx="2"/><rect x="12" y="9" width="8" height="14" rx="1" class="o"/></svg><b>Centering</b><span>Border widths, left to right and top to bottom.</span></button>
+  <button type="button" class="tuile" data-ouvre="t-coins" aria-expanded="false" aria-controls="t-coins"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 24V10a2 2 0 0 1 2-2h14"/><circle cx="10" cy="10" r="5" class="o"/></svg><b>Corners</b><span>Rounding, white dots, soft tips.</span></button>
+  <button type="button" class="tuile" data-ouvre="t-bords" aria-expanded="false" aria-controls="t-bords"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 6v20"/><path d="M4 12h12M4 20h12" class="o"/></svg><b>Edges</b><span>Chipping, rough cuts, dents.</span></button>
+  <button type="button" class="tuile" data-ouvre="t-surface" aria-expanded="false" aria-controls="t-surface"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="5" width="14" height="22" rx="2"/><path d="M14 12l4-4M13 18l6-6" class="o"/></svg><b>Surface</b><span>Scratches, print lines, creases.</span></button>
+ </div>
  <div class="apprendre">
-  <h3>Centering</h3><p>Compare the border widths left/right and top/bottom. A card is about 55/45 or better on the front for a top grade; the back is judged more loosely.</p>
-  <h3>Corners</h3><p>Look for rounding, white dots where the colour is worn, and soft or dinged tips. Each corner counts: one weak corner limits the grade.</p>
-  <h3>Edges</h3><p>Look for white chipping along coloured borders, rough cuts and dents. Full-colour and dark borders show wear first.</p>
-  <h3>Surface</h3><p>Tilt the card under a light: scratches, print lines, dents, stains and creases appear. A crease is one of the most serious defects.</p>
-  <h3>The final grade</h3><p>Graders start from the weakest area: a card is rarely more than one point above its worst sub-grade.</p>
+  <div id="t-centrage" class="texteLearn panel" hidden><h3>Centering</h3><p>Compare the border widths left/right and top/bottom. A card is about 55/45 or better on the front for a top grade; the back is judged more loosely.</p></div>
+  <div id="t-coins" class="texteLearn panel" hidden><h3>Corners</h3><p>Look for rounding, white dots where the colour is worn, and soft or dinged tips. Each corner counts: one weak corner limits the grade.</p></div>
+  <div id="t-bords" class="texteLearn panel" hidden><h3>Edges</h3><p>Look for white chipping along coloured borders, rough cuts and dents. Full-colour and dark borders show wear first.</p></div>
+  <div id="t-surface" class="texteLearn panel" hidden><h3>Surface</h3><p>Tilt the card under a light: scratches, print lines, dents, stains and creases appear. A crease is one of the most serious defects.</p></div>
+ </div>
+ <div class="lignesSep">
+  <button type="button" class="ligne panel" data-ouvre="t-finale" aria-expanded="false" aria-controls="t-finale"><div><b>The final grade</b><span>Why the weakest area sets the limit</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  <div id="t-finale" class="texteLearn panel apprendre" hidden><p>Graders start from the weakest area: a card is rarely more than one point above its worst sub-grade.</p></div>
+  <button type="button" class="ligne panel" data-ouvre="t-conseils" aria-expanded="false" aria-controls="t-conseils"><div><b>Shooting tips</b><span>Background, light and distance</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  <div id="t-conseils" class="texteLearn panel apprendre" hidden>
+   <p>Best: the card on the printed reference sheet, on the dark area, the 4 black squares in view. Otherwise a plain dark background (cloth), nothing around it, soft light. Take the card out of its sleeve or toploader.</p>
+   <p>1. Overview: the card fills the white frame, phone flat. 2. Corners: come close (about 10 cm) and set the corner shown in the small sketch in the large bracket. 3. Edges: lay the middle of the edge shown on the white line. 4. Circle: the light turns on, tilt the phone like the frame and follow the arrow all the way round. 5. Low-angle light: tilt the phone much more (about 30°) toward each side shown by the arrow; the light then skims the card and shows creases and dents. "Stop" keeps what is already done.</p>
+   <p>Install the app: in Safari, Share → "Add to Home Screen". It then opens even offline.</p>
+  </div>
+  <a href="#" id="lienFeuille" class="ligne panel"><div><b>Reference sheet</b><span>Print it to measure true size and colour</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+  <button type="button" class="ligne panel oeil" data-va="games"><div><b>Test your eye</b><span>Guess the grade in Games</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
  </div>
 </section>
 
@@ -215,28 +291,35 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
  </div>
 </section>
 <section id="compte" class="ecran onglet" data-onglet="compte" hidden>
- <div class="tete"><button type="button" class="retour" data-retour>← Back</button></div>
- <h1>Account</h1>
- <p>Sign-in and online sync come with the online library. Until then, everything stays on this phone.</p>
- <h2>Settings</h2>
- <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="diag" style="width:22px;min-height:22px;margin:0"> Diagnostic mode: also keep all the raw photos of each scan, to improve the grading (heavier)</label>
- <p class="small" id="stockage"></p>
- <h2>Game catalogues</h2>
+ <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Account</h1></div>
+ <div class="vert"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12l2 2 3.5-3.5"/></svg><div><b>Everything stays on this phone</b><span class="small" style="color:var(--ok-text)">Sign-in and online sync come with the online library.</span></div></div>
+ <h2 class="titreGroupe">Settings</h2>
+ <div class="lignes">
+  <label class="ligne interrupteur" for="diag"><div><b>Diagnostic mode</b><span>Also keep all the raw photos of each scan, to improve the grading (heavier)</span></div><input type="checkbox" id="diag" role="switch"></label>
+  <div class="ligne"><div><b>Storage</b><span id="stockage"></span></div></div>
+ </div>
+ <h2 class="titreGroupe">Catalogues</h2>
  <div id="jeuxCompte" class="liste"></div>
- <h2>Catalogue data from a file</h2>
- <p class="small" id="catDonnees">Extra checklists can be loaded from a file on this phone (kept on the phone only).</p>
- <label for="catFichier">Load a catalogue or picture recognition file (.json)</label><input id="catFichier" type="file" accept=".json,application/json">
- <h2>Transfer scans <span class="pill" id="nbLot">0</span> <span class="small" id="nbNouv"></span></h2>
- <div class="barre"><button type="button" id="btnExport" disabled>Export new ones</button><button type="button" id="btnExportTout" disabled>Export all again</button></div>
- <p class="small">Scans stay on the phone after export. Save the exported file in Files (or OneDrive).</p>
- <details class="small"><summary>All scans on this phone</summary><div class="liste" id="liste"></div></details>
+ <div class="lignes" style="margin-top:10px">
+  <div class="ligne" style="display:block"><b>Load a catalogue or picture recognition file</b><span id="catDonnees">Extra checklists can be loaded from a file on this phone (kept on the phone only).</span>
+   <label for="catFichier" class="visuel">Choose a .json file</label><input id="catFichier" type="file" accept=".json,application/json"></div>
+ </div>
+ <h2 class="titreGroupe">Transfer scans</h2>
+ <div class="lignes">
+  <div class="ligne" style="display:block">
+   <div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>Scans to export <span class="small" id="nbNouv"></span></b><span>Scans stay on the phone after export. Save the file in Files (or OneDrive).</span></div><span class="pill" id="nbLot">0</span></div>
+   <div class="barre"><button type="button" class="prim petit" id="btnExport" disabled>Export new ones</button><button type="button" id="btnExportTout" disabled>Export all again</button></div>
+  </div>
+ </div>
+ <details class="small" style="margin-top:12px"><summary>All scans on this phone</summary><div class="liste" id="liste"></div></details>
  <p class="small" id="versionApp" style="margin-top:20px"></p>
 </section>
 
 <section id="copie" class="ecran onglet" data-onglet="copie" hidden></section>
+<section id="certificat" class="ecran onglet" data-onglet="certif" hidden></section>
 <section id="refFiche" class="ecran onglet" data-onglet="ref" hidden></section>
 <section id="ajout" class="ecran onglet" data-onglet="ajout" hidden>
- <div class="tete"><button type="button" class="retour" data-retour>← Back</button></div>
+ <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
  <h1>Quick add</h1>
  <p class="small">Two simple photos are enough to keep the card in your library. For a grade and our certification, use the certified scan instead.</p>
  <div class="g2"><div><label for="aRecto">Front photo</label><input id="aRecto" type="file" accept="image/*" capture="environment"></div><div><label for="aVerso">Back photo</label><input id="aVerso" type="file" accept="image/*" capture="environment"></div></div>
@@ -302,7 +385,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
    <div class="g2"><div><label for="fOrg">Company</label><select id="fOrg"><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option><option>TAG</option><option>Other</option></select></div><div><label for="fNote">Grade</label><input id="fNote" inputmode="decimal" placeholder="9"></div></div>
    <label for="fCert">Certificate number</label><input id="fCert" inputmode="numeric" placeholder="optional"></fieldset>
   <label for="fNotes">Notes</label><textarea id="fNotes"></textarea>
-  <div class="barre" style="margin-top:16px"><button type="submit" class="prim">Save</button><button type="button" id="btnJeter">Delete this scan</button></div>
+  <div class="barre" style="margin-top:16px;display:grid"><button type="submit" class="prim">Save to library</button><button type="button" id="btnJeter">Delete this scan</button></div>
  </form>
 </section>
 
@@ -320,5 +403,6 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
 <script src="noter.js"></script>
 <script src="app.js"></script>
 <script src="capture.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>

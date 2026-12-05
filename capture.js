@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.0';
+const APP_VERSION = 'v11.1';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -132,7 +132,7 @@ async function ouvrirCamera() {
   return true;
 }
 async function regleLampe(on) { if (!lampeDispo) return; try { await piste.applyConstraints({ advanced: [{ torch: on }] }); lampe = on; } catch (e) { lampe = false; } majLampe(); }
-function majLampe() { $('#btnLampe').textContent = lampe ? 'Light: on' : 'Light'; $('#btnLampe').style.borderColor = lampe ? 'var(--wait)' : ''; }
+function majLampe() { $('#btnLampe').textContent = lampe ? 'Light on' : 'Light'; $('#btnLampe').classList.toggle('on', !!lampe); }
 $('#btnLampe').onclick = () => regleLampe(!lampe);
 function fermerCamera() { clearInterval(boucle); boucle = null; if (flux) flux.getTracks().forEach(t => t.stop()); flux = null; piste = null; }
 
@@ -518,10 +518,10 @@ function dessinerPro(x, r) {
   x.save(); x.fillStyle = 'rgba(0,0,0,.62)'; x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, 14) : x.rect(X, Y, W, H); x.fill();
   const cx = X + W / 2, cy = Y + H / 2 - 6, cw = 52, ch = 74, R = 78;
   x.strokeStyle = '#f3f4f6'; x.lineWidth = 2; x.strokeRect(cx - cw / 2, cy - ch / 2, cw, ch);
-  x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 11px Barlow, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText('card', cx, cy);
+  x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 11px Inter, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText('card', cx, cy);
   // the 8 lamp positions around the card, seen from above (1 = bottom, then clockwise)
   for (let i = 0; i < 8; i++) { const a = Math.PI / 2 + i * Math.PI / 4, px = cx + Math.cos(a) * R * 0.95, py = cy + Math.sin(a) * R * 0.75, fait = S.proIdx > i + 1, cour = et.led === i;
-    x.fillStyle = fait ? '#22d36b' : cour ? '#ffb020' : 'rgba(255,255,255,.3)'; x.beginPath(); x.arc(px, py, cour ? 9 : 6, 0, 7); x.fill();
+    x.fillStyle = fait ? '#FFB224' : cour ? '#FFFFFF' : 'rgba(255,255,255,.3)'; x.beginPath(); x.arc(px, py, cour ? 9 : 6, 0, 7); x.fill();
     if (cour) { x.strokeStyle = 'rgba(255,176,32,.8)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (cx - px) * 0.55, py + (cy - py) * 0.55); x.stroke(); } }
   x.fillStyle = 'rgba(255,255,255,.85)'; x.textAlign = 'left'; x.fillText(`Photo ${Math.min(S.proIdx + 1, PRO_ETAPES.length)} / ${PRO_ETAPES.length}`, X + 12, Y + 16);
   x.fillText(et.uv ? 'UV from above' : et.led != null ? 'lamp on the table' : 'phone on a stand', X + 12, Y + H - 14);
@@ -672,16 +672,16 @@ function dessiner(E) {
   }
   if (S.phase === 'cadre' && S.plats) {
     const gx = g.cx - g.w / 2, gy = g.cy - g.h / 2, per = 2 * (g.w + g.h), lon = per * Math.min(1, S.plats / R.platRequis);
-    x.strokeStyle = '#22d36b'; x.lineWidth = 6; x.setLineDash([lon, per]); x.beginPath(); x.moveTo(g.cx, gy); x.lineTo(gx + g.w, gy); x.lineTo(gx + g.w, gy + g.h); x.lineTo(gx, gy + g.h); x.lineTo(gx, gy); x.lineTo(g.cx, gy); x.stroke(); x.setLineDash([]);
+    x.strokeStyle = '#FFB224'; x.lineWidth = 6; x.setLineDash([lon, per]); x.beginPath(); x.moveTo(g.cx, gy); x.lineTo(gx + g.w, gy); x.lineTo(gx + g.w, gy + g.h); x.lineTo(gx, gy + g.h); x.lineTo(gx, gy); x.lineTo(g.cx, gy); x.stroke(); x.setLineDash([]);
   }
   if (E.q) {
     const pts = E.q.map(P);
-    x.strokeStyle = E.ok ? '#22d36b' : '#ffb020'; x.lineWidth = E.ok ? 4 : 3; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.stroke();
+    x.strokeStyle = E.ok ? '#3DDC97' : '#FFB224'; x.lineWidth = E.ok ? 4 : 3; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.stroke();
   }
   if (S.phase === 'rasant') { // big arrow toward the side to tilt to, and progress dots
     const a = RAS_DIRS[S.rasIdx], ax = g.cx + Math.cos(a) * (g.w / 2 + 34), ay = g.cy + Math.sin(a) * (g.h / 2 + 34);
     x.fillStyle = '#ffffff'; x.save(); x.translate(ax, ay); x.rotate(a); x.beginPath(); x.moveTo(22, 0); x.lineTo(-12, -16); x.lineTo(-12, 16); x.closePath(); x.fill(); x.restore();
-    for (let i = 0; i < 4; i++) { x.fillStyle = S.rasVues[i] ? '#ffb020' : i === S.rasIdx ? '#ffffff' : 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(g.cx - 33 + i * 22, g.cy + g.h / 2 + 22, 7, 0, 7); x.fill(); }
+    for (let i = 0; i < 4; i++) { x.fillStyle = S.rasVues[i] ? '#FFB224' : i === S.rasIdx ? '#ffffff' : 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(g.cx - 33 + i * 22, g.cy + g.h / 2 + 22, 7, 0, 7); x.fill(); }
     return;
   }
   if (S.phase !== 'cercle') return;
@@ -689,7 +689,7 @@ function dessiner(E) {
   const pos = (a, d = 0) => [g.cx + Math.cos(a) * (rx + d), g.cy + Math.sin(a) * (ry + d)];
   for (let i = 0; i < R.ticks; i++) {
     const a = i / R.ticks * 2 * Math.PI, lit = S.ticks.has(i), [x0, y0] = pos(a, -7), [x1, y1] = pos(a, 7);
-    x.strokeStyle = lit ? (S.lampeCercle ? '#ffb020' : '#22d36b') : 'rgba(255,255,255,.4)'; x.lineWidth = lit ? 7 : 5; x.lineCap = 'round';
+    x.strokeStyle = lit ? '#FFB224' : 'rgba(255,255,255,.4)'; x.lineWidth = lit ? 7 : 5; x.lineCap = 'round';
     x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke();
   }
   if (cibleTick != null) {
@@ -698,7 +698,7 @@ function dessiner(E) {
   }
   if (E.dir) {
     const m = Math.min(1, E.dir.m / R.tickMax), px = g.cx + Math.cos(E.dir.a) * m * rx, py = g.cy + Math.sin(E.dir.a) * m * ry;
-    x.fillStyle = E.dir.m >= R.tickMin && E.dir.m <= R.tickMax ? '#22d36b' : '#ffb020'; x.beginPath(); x.arc(px, py, 10, 0, 7); x.fill();
+    x.fillStyle = E.dir.m >= R.tickMin && E.dir.m <= R.tickMax ? '#3DDC97' : '#FFB224'; x.beginPath(); x.arc(px, py, 10, 0, 7); x.fill();
   }
 }
 /* Small sketch top left: the card, corners/edges done (green) and the current target (orange), and the steps. */
@@ -710,16 +710,16 @@ function croquis(x, r) {
   if (['coins', 'bords', 'cercle', 'rasant'].includes(S.phase)) pts.forEach((p, i) => {
     const fait = S.coinVues[i], cour = S.phase === 'coins' && i === S.coinIdx;
     if (!fait && !cour) return;
-    x.fillStyle = cour ? '#ffb020' : '#22d36b'; x.beginPath(); x.arc(p[0], p[1], cour ? 6 + 2 * Math.sin(Date.now() / 150) : 5, 0, 7); x.fill();
+    x.fillStyle = cour ? '#FFB224' : '#3DDC97'; x.beginPath(); x.arc(p[0], p[1], cour ? 6 + 2 * Math.sin(Date.now() / 150) : 5, 0, 7); x.fill();
   });
   if (['bords', 'cercle', 'rasant'].includes(S.phase)) {
     const seg = [[[x0 + 8, y0], [x0 + w - 8, y0]], [[x0 + w, y0 + 10], [x0 + w, y0 + h - 10]], [[x0 + 8, y0 + h], [x0 + w - 8, y0 + h]], [[x0, y0 + 10], [x0, y0 + h - 10]]];
-    seg.forEach((s, j) => { const fait = S.bordVues[j], cour = S.phase === 'bords' && j === S.bordIdx; if (!fait && !cour) return; x.strokeStyle = cour ? '#ffb020' : '#22d36b'; x.lineWidth = cour ? 5 : 4; x.beginPath(); x.moveTo(...s[0]); x.lineTo(...s[1]); x.stroke(); });
+    seg.forEach((s, j) => { const fait = S.bordVues[j], cour = S.phase === 'bords' && j === S.bordIdx; if (!fait && !cour) return; x.strokeStyle = cour ? '#FFB224' : '#3DDC97'; x.lineWidth = cour ? 5 : 4; x.beginPath(); x.moveTo(...s[0]); x.lineTo(...s[1]); x.stroke(); });
   }
   const etapes = type === 'carte' ? ['1 · flat', '2 · 4 corners', '3 · 4 edges', '4 · circle', '5 · low light', ...(approfondi() ? ['6 · side sweep'] : []), ...(proActif() ? ['7 · pro lights'] : [])] : ['1 · flat', '2 · circle'];
   const idx = S.phase === 'cadre' ? 0 : S.phase === 'coins' ? 1 : S.phase === 'bords' ? 2 : S.phase === 'cercle' ? 3 : S.phase === 'rasant' ? 4 : etapes.length - 1;
-  x.font = '600 13px Barlow, sans-serif'; x.textBaseline = 'top';
-  etapes.forEach((t, i) => { x.fillStyle = i === idx ? '#ffffff' : i < idx ? '#22d36b' : 'rgba(255,255,255,.45)'; x.fillText(t, x0 + w + 12, y0 + i * 16 - 1); });
+  x.font = '600 13px Inter, sans-serif'; x.textBaseline = 'top';
+  etapes.forEach((t, i) => { x.fillStyle = i === idx ? '#ffffff' : i < idx ? '#FFB224' : 'rgba(255,255,255,.45)'; x.fillText(t, x0 + w + 12, y0 + i * 16 - 1); });
   x.restore();
 }
 /* Deep scan sweep: a side view (table, card, phone moving down along an arc) and a top view (which edge faces you) */
@@ -729,21 +729,21 @@ function dessinerBalayage(x, r) {
   // side view: table line, the card lying flat, the phone along an arc from above to table level
   const tx = X + W * 0.62, ty = Y + H - 34, R = H - 70;
   x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 2; x.beginPath(); x.moveTo(X + 14, ty); x.lineTo(X + W - 14, ty); x.stroke();
-  x.fillStyle = '#ffb020'; x.fillRect(tx - 28, ty - 5, 56, 5); // the card, edge facing the viewer side (left)
-  x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 11px Barlow, sans-serif'; x.textBaseline = 'top'; x.fillText('card', tx - 12, ty + 4); x.fillText('table', X + W - 46, ty + 4);
+  x.fillStyle = '#FFB224'; x.fillRect(tx - 28, ty - 5, 56, 5); // the card, edge facing the viewer side (left)
+  x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 11px Inter, sans-serif'; x.textBaseline = 'top'; x.fillText('card', tx - 12, ty + 4); x.fillText('table', X + W - 46, ty + 4);
   // arc and the angle marks (phone tilt 30°→85° ≈ view from 60° down to 5° above the table)
   x.strokeStyle = 'rgba(255,255,255,.35)'; x.setLineDash([4, 5]); x.beginPath(); x.arc(tx, ty, R, Math.PI * 1.5, Math.PI * 1.03, true); x.stroke(); x.setLineDash([]);
   const pos = a => { const e = (90 - a) * Math.PI / 180; return [tx - R * Math.cos(e), ty - R * Math.sin(e), e]; };
-  BAL_ANGLES.forEach((a, i) => { const [px, py] = pos(a); x.fillStyle = i < S.balIdx ? '#22d36b' : i === S.balIdx ? '#ffffff' : 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(px, py, i === S.balIdx ? 6 : 4, 0, 7); x.fill(); });
+  BAL_ANGLES.forEach((a, i) => { const [px, py] = pos(a); x.fillStyle = i < S.balIdx ? '#FFB224' : i === S.balIdx ? '#ffffff' : 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(px, py, i === S.balIdx ? 6 : 4, 0, 7); x.fill(); });
   // the phone: animated from the top down to table level, camera looking at the card
   const t = inclinaison != null ? Math.max(0, Math.min(88, inclinaison)) : 30 + ((Date.now() / 40) % 58);
   const [px, py, e] = pos(t); x.save(); x.translate(px, py); x.rotate(Math.atan2(ty - 4 - py, tx - 20 - px));
-  x.fillStyle = '#e5e7eb'; x.fillRect(-4, -22, 8, 44); x.fillStyle = '#ffb020'; x.fillRect(2, -14, 3, 6); x.restore();
+  x.fillStyle = '#e5e7eb'; x.fillRect(-4, -22, 8, 44); x.fillStyle = '#FFB224'; x.fillRect(2, -14, 3, 6); x.restore();
   x.strokeStyle = 'rgba(255,176,32,.8)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py); x.lineTo(tx - 20, ty - 4); x.stroke();
   // top view: the card seen from above, the edge to check (facing you) in orange, with "you" below it
   const cw = 34, ch = 48, cx0 = X + 22, cy0 = Y + 16; x.strokeStyle = '#f3f4f6'; x.lineWidth = 2; x.strokeRect(cx0, cy0, cw, ch);
-  x.strokeStyle = '#ffb020'; x.lineWidth = 5; x.beginPath(); x.moveTo(cx0 + 4, cy0 + ch); x.lineTo(cx0 + cw - 4, cy0 + ch); x.stroke();
-  x.fillStyle = '#fff'; x.font = '600 12px Barlow, sans-serif'; x.fillText('you', cx0 + 6, cy0 + ch + 6);
+  x.strokeStyle = '#FFB224'; x.lineWidth = 5; x.beginPath(); x.moveTo(cx0 + 4, cy0 + ch); x.lineTo(cx0 + cw - 4, cy0 + ch); x.stroke();
+  x.fillStyle = '#fff'; x.font = '600 12px Inter, sans-serif'; x.fillText('you', cx0 + 6, cy0 + ch + 6);
   x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(`Side ${S.balCote + 1} / 4`, cx0 + cw + 12, cy0 + 2);
   x.fillStyle = 'rgba(255,255,255,.6)'; x.fillText('photos are taken', cx0 + cw + 12, cy0 + 20); x.fillText('by themselves', cx0 + cw + 12, cy0 + 34);
   x.restore();
@@ -751,12 +751,12 @@ function dessinerBalayage(x, r) {
 function dessinerCoin(x, r, E, P) {
   const i = S.coinIdx, [cx, cy] = cibleCoin(r, i), L = Math.min(r.width, r.height) * 0.28, sx = SX[i], sy = SY[i];
   x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.rect(0, 0, r.width, r.height); x.rect(Math.min(cx, sx > 0 ? r.width : 0), Math.min(cy, sy > 0 ? r.height : 0), Math.abs((sx > 0 ? r.width : 0) - cx), Math.abs((sy > 0 ? r.height : 0) - cy)); x.fill('evenodd');
-  x.strokeStyle = E.ok ? '#22d36b' : 'rgba(255,255,255,.95)'; x.lineWidth = 7; x.lineCap = 'round'; x.lineJoin = 'round';
+  x.strokeStyle = E.ok ? '#3DDC97' : 'rgba(255,255,255,.95)'; x.lineWidth = 7; x.lineCap = 'round'; x.lineJoin = 'round';
   x.beginPath(); x.moveTo(cx + sx * L, cy); x.lineTo(cx, cy); x.lineTo(cx, cy + sy * L); x.stroke();
   if (E.coin && E.coin.pt) {
     const p = P(E.coin.pt), ln = L * 1.1;
     const dv = [E.coin.v.a * sy, sy], dh = [sx, E.coin.h.a * sx], nv = Math.hypot(...dv), nh = Math.hypot(...dh);
-    x.strokeStyle = E.ok ? '#22d36b' : '#ffb020'; x.lineWidth = 3;
+    x.strokeStyle = E.ok ? '#3DDC97' : '#FFB224'; x.lineWidth = 3;
     x.beginPath(); x.moveTo(p[0] + dh[0] / nh * ln, p[1] + dh[1] / nh * ln); x.lineTo(...p); x.lineTo(p[0] + dv[0] / nv * ln, p[1] + dv[1] / nv * ln); x.stroke();
     x.fillStyle = x.strokeStyle; x.beginPath(); x.arc(p[0], p[1], 6, 0, 7); x.fill();
   }
@@ -767,12 +767,12 @@ function dessinerBord(x, r, E, P) {
   x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath();
   if (j === 0) x.rect(0, 0, r.width, cy); else if (j === 2) x.rect(0, cy, r.width, r.height - cy); else if (j === 1) x.rect(cx, 0, r.width - cx, r.height); else x.rect(0, 0, cx, r.height);
   x.fill();
-  x.strokeStyle = E.ok ? '#22d36b' : 'rgba(255,255,255,.95)'; x.lineWidth = 7; x.lineCap = 'round';
+  x.strokeStyle = E.ok ? '#3DDC97' : 'rgba(255,255,255,.95)'; x.lineWidth = 7; x.lineCap = 'round';
   x.beginPath(); if (horiz) { x.moveTo(cx - L, cy); x.lineTo(cx + L, cy); } else { x.moveTo(cx, cy - L); x.lineTo(cx, cy + L); } x.stroke();
   const d = [[0, 1], [-1, 0], [0, -1], [1, 0]][j], ax = cx + d[0] * 34, ay = cy + d[1] * 34;
   x.fillStyle = 'rgba(255,255,255,.8)'; x.save(); x.translate(ax, ay); x.rotate(Math.atan2(d[1], d[0])); x.beginPath(); x.moveTo(12, 0); x.lineTo(-7, -9); x.lineTo(-7, 9); x.closePath(); x.fill(); x.restore();
   if (E.bord && E.bord.pt && E.bord.ligne) {
-    const p = P(E.bord.pt); x.strokeStyle = E.ok ? '#22d36b' : '#ffb020'; x.lineWidth = 3;
+    const p = P(E.bord.pt); x.strokeStyle = E.ok ? '#3DDC97' : '#FFB224'; x.lineWidth = 3;
     x.beginPath(); if (horiz) { x.moveTo(p[0] - L, p[1] - E.bord.ligne.a * L); x.lineTo(p[0] + L, p[1] + E.bord.ligne.a * L); } else { x.moveTo(p[0] - E.bord.ligne.a * L, p[1] - L); x.lineTo(p[0] + E.bord.ligne.a * L, p[1] + L); } x.stroke();
   }
 }
@@ -887,7 +887,7 @@ function afficherFiche() {
     if (N.nonMesure) alertes.push(`Corners, edges and surface could not be graded: ${N.nonMesure} Scan again on the reference sheet or a plain background of a clearly different colour from the card border.`);
     if (M.fond && M.fond.some(f => f && f.faibles.length >= 3)) alertes.push('The background was close to the card border colour on part of the outline: measures there are left out.');
     if (C.refaire && C.refaire.length) alertes.push('For a more reliable result, scan again paying attention to: ' + C.refaire.join(' '));
-    $('#sousNotes').innerHTML = `<h2>Condition summary</h2>
+    $('#sousNotes').innerHTML = `<h2>Condition report</h2>
       <div class="globale"><b id="gNote">—</b><span id="gLib"></span><small>Estimated grade on our scale${no && no.partiel ? ' (partial)' : ''}${no && no.qualifs.length ? ' · ' + no.qualifs.map(esc).join(' ') : ''}</small></div>
       <p class="equiv">PSA style ≈ <b>${ps ? ps.note + (ps.qualif ? ' ' + ps.qualif : '') : '—'}</b> · BGS style ≈ <b>${N.bgs != null ? fmt(N.bgs) : '—'}</b></p>
       ${no && no.qualifs.length ? `<ul class="small">${no.qualifs.map(q => `<li>${esc(QUALIFS[q] || q)}</li>`).join('')}</ul>` : ''}
