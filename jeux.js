@@ -9,6 +9,7 @@
   const JEUX = {
     grading: { titre: 'Guess the grade', etiq: 'Grading game', aide: '10 cards. Look at the front and back (tap to zoom), then give your grade. The closer you are, the more points: 100 for the exact grade.' },
     reveal: { titre: 'Name the card', etiq: 'Fast reveal', aide: '10 cards. The card uncovers bit by bit. Pick the right name as fast as you can: up to 100 points per card.' },
+    signature: { titre: 'Whose signature?', etiq: 'Autographs', aide: '10 signatures of athletes, shown alone. Pick the right name among 4: 100 points each. Signatures from Wikimedia Commons.' },
     quiz: { titre: 'Know your cards', etiq: 'Card quiz', aide: '10 cards, name hidden: 4 easy questions (50 points), 4 medium (100), 2 hard (150). A wrong answer comes with the explanation.' },
   };
   let J = null, urls = [], minuterie = null;
@@ -30,6 +31,7 @@
      Guess the grade: cards graded by our app (or with an official grade). Name the card and the quiz: also the game catalogues
      whose official pictures may be shown (Pokémon, Magic). */
   function pool(jeu, type) {
+    if (jeu === 'signature') return (J.sigs || []).filter(x => dansType(x.sport, type)).map(x => ({ id: 'sig-' + x.id, nom: x.nom, cat: x.sport, sig: x.url }));
     const C = J.data.cartes.filter(c => dansType(c.cat, type));
     return jeu === 'grading' ? C.filter(c => c.note != null) : C.filter(c => c.nom);
   }
@@ -38,13 +40,19 @@
   function groupes() { const G = {}; document.querySelectorAll('#hCat optgroup').forEach(g => { G[g.label] = [...g.querySelectorAll('option')].map(o => o.value || o.textContent); }); return G; }
   const dansType = (cat, type) => !type || (type.startsWith('g:') ? (groupes()[type.slice(2)] || []).includes(cat) : cat === type.slice(2));
   const libType = t => !t ? 'Mixed' : t.slice(2);
-  const avecCatalogue = jeu => jeu !== 'grading';
+  const avecCatalogue = jeu => jeu !== 'grading' && jeu !== 'signature';
+  let SIGS = null;
   const ECRAN = () => $('#jeu');
   const RETOUR = '<button type="button" class="retour rond" data-jsortie aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>';
 
   async function ouvrir(jeu) {
     liberer();
     J = { jeu, type: (J && J.type) || '', data: await App.jeuxDonnees() };
+    if (jeu === 'signature') {
+      if (!SIGS) { try { SIGS = (await (await fetch('donnees/signatures.json')).json()).signatures; } catch (e) { SIGS = []; } }
+      // sports with enough signatures for a game; the best known athletes first (the list is sorted by fame)
+      const n = {}; J.sigs = SIGS.filter(x => (n[x.sport] = (n[x.sport] || 0) + 1) <= 60); const tot = {}; SIGS.forEach(x => { tot[x.sport] = (tot[x.sport] || 0) + 1; }); J.sigs = J.sigs.filter(x => tot[x.sport] >= 10);
+    }
     App.onglet('jeu', true); intro();
   }
   function intro() {
@@ -53,7 +61,7 @@
     const G = groupes(), grp = Object.keys(G).filter(g => G[g].some(c => dispo.includes(c)));
     if (J.type && !(J.type.startsWith('g:') ? grp.includes(J.type.slice(2)) : dispo.includes(J.type.slice(2)))) J.type = '';
     const catImg = catsCatalogue().filter(c => dansType(c, J.type)), n = avecCatalogue(jeu) && catImg.length ? MANCHES : Math.min(MANCHES, pool(jeu, J.type).length);
-    const manque = jeu === 'grading' ? 'cards graded by the app (a certified 360 Scan) or with an official grade' : 'identified cards with a photo';
+    const manque = jeu === 'grading' ? 'cards graded by the app (a certified 360 Scan) or with an official grade' : jeu === 'signature' ? 'signatures of this sport' : 'identified cards with a photo';
     ECRAN().innerHTML = `<div class="tete">${RETOUR}<h1>${esc(JEUX[jeu].titre)}</h1></div>
       <p class="small" style="margin:0 0 10px">${esc(JEUX[jeu].aide)}</p>
       <label for="jType">Cards</label><select id="jType"><option value="">Mixed</option>
@@ -80,6 +88,8 @@
   const IMG_CACHE = {};
   async function image(c, k = 0) {
     if (c.imgs) return c.imgs[k] ? url(c.imgs[k]) : null;
+    if (c.sig && IMG_CACHE[c.id] === undefined) IMG_CACHE[c.id] = imageSignature(c);
+    if (c.sig) return IMG_CACHE[c.id];
     if (IMG_CACHE[c.id] !== undefined) return IMG_CACHE[c.id];
     let u = null;
     try {
@@ -99,6 +109,7 @@
     const u = await image(c); if (!u) { J.i++; return manche(); } // no picture (offline?): next card
     J.img = u; J.manches.slice(J.i + 1, J.i + 2).forEach(x => image(x)); // the next picture loads meanwhile
     if (J.jeu === 'grading') return mancheGrading(c);
+    if (J.jeu === 'signature') return mancheSignature(c);
     if (J.jeu === 'reveal') return mancheReveal(c);
     return mancheQuiz(c);
   }
@@ -192,12 +203,45 @@
     suivant(pts, `${esc(c.nom)}: ${bon ? (r * DUREE / 1000).toFixed(1) + ' s' : 'missed'} → ${pts} pts`);
   }
 
+  /* Signature picture from Commons. Some are scans of documents with the name typed next to it: the text is read on the phone
+     and such a signature is skipped when the name can be read. */
+  async function imageSignature(c) {
+    const u = c.sig; // direct file address on upload.wikimedia.org (allows reading the picture on the phone)
+    try {
+      const im = new Image(); im.crossOrigin = 'anonymous';
+      await new Promise((ok, ko) => { im.onload = ok; im.onerror = ko; im.src = u; });
+      if (window.Lecture && Lecture.texte) {
+        const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0);
+        const lu = Lecture._norm(await Lecture.texte(cv)).split(/[^a-z]+/).filter(m => m.length >= 4);
+        const mots = Lecture._norm(c.nom).split(/[^a-z]+/).filter(m => m.length >= 4);
+        if (mots.some(m => lu.some(t => Lecture._lev(t, m) <= 1))) return null; // the name is printed: too easy
+      }
+      return u;
+    } catch (e) { return null; }
+  }
+
+  /* Whose signature? The signature alone, on white, 4 names of the same sport */
+  function mancheSignature(c) {
+    const autres = melange((J.sigs || []).filter(x => x.nom !== c.nom && x.sport === c.cat)).map(x => x.nom);
+    const plus = autres.length >= 3 ? [] : melange((J.sigs || []).filter(x => x.nom !== c.nom && x.sport !== c.cat)).map(x => x.nom);
+    const ch = melange([c.nom, ...[...autres, ...plus].slice(0, 3)]);
+    ECRAN().innerHTML = `${entete()}
+      <div class="jeuZone"><div class="signature"><img alt="A signature" src="${esc(J.img)}"></div></div>
+      <h2 class="jQuestion">Whose signature is this?</h2><div class="choix" id="jChoix">${ch.map(n => `<button type="button" data-rep="${esc(n)}">${esc(n)}</button>`).join('')}</div><div id="jRep" aria-live="polite"></div>`;
+  }
+  function repondreSignature(n) {
+    const c = J.manches[J.i], bon = n === c.nom, pts = bon ? 100 : 0;
+    document.querySelectorAll('#jChoix button').forEach(b => { b.disabled = true; if (b.dataset.rep === c.nom) b.classList.add('bon'); else if (b.dataset.rep === n) b.classList.add('faux'); });
+    $('#jRep').innerHTML = `<div class="jeuZone">${bon ? 'Right!' : 'Not this one.'} It is the signature of <b>${esc(c.nom)}</b> (${esc(c.cat)}): <b>+${pts} pts</b>.</div>`;
+    suivant(pts, `${esc(c.nom)}: ${bon ? 'right' : 'wrong'} → ${pts} pts`);
+  }
+
   /* Card quiz: the card is shown with its name hidden; one question per card, easy / medium / hard */
   const ESTJEU = c => /pok|magic|yu-gi|lorcana|tcg|one piece|digimon|dragon|gundam|weiss|union|flesh|riftbound|star wars: unl/i.test(c.cat || '');
   const QUESTIONS = {
     easy: [['nom', c => ESTJEU(c) ? 'Which card is this?' : 'Which player is this?']],
     medium: [['serie', () => 'Which set is this card from?'], ['annee', () => 'In which year did this card come out?']],
-    hard: [['rarete', () => 'What is the rarity of this card?'], ['numero', () => 'What is the card number in its set?'], ['variante', () => 'Which variant or insert is this?']],
+    hard: [['rarete', () => 'What is the rarity of this card?'], ['variante', () => 'Which variant or parallel is this (for example Prizm Orange Ice)?']],
   };
   const PTS = { easy: 50, medium: 100, hard: 150 };
   /* What must be hidden on the card for each question, and which questions can be fair.
@@ -262,7 +306,7 @@
     const zm = t.closest('[data-zoom]'); if (zm) return zoom(+zm.dataset.zoom);
     const no = t.closest('#jNotes [data-n]'); if (no && !no.disabled) { J.choisi = +no.dataset.n; document.querySelectorAll('#jNotes button').forEach(b => b.setAttribute('aria-pressed', b === no)); $('#jValider').disabled = false; return; }
     if (t.closest('#jValider')) return validerGrading();
-    const rp = t.closest('#jChoix [data-rep]'); if (rp && !rp.disabled) return J.jeu === 'reveal' ? repondreReveal(rp.dataset.rep) : repondreQuiz(rp.dataset.rep);
+    const rp = t.closest('#jChoix [data-rep]'); if (rp && !rp.disabled) return J.jeu === 'reveal' ? repondreReveal(rp.dataset.rep) : J.jeu === 'signature' ? repondreSignature(rp.dataset.rep) : repondreQuiz(rp.dataset.rep);
   });
   document.addEventListener('change', e => { if (e.target.id === 'jType') { J.type = e.target.value; intro(); } });
   // leaving the game screen stops the timer

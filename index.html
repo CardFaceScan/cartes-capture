@@ -214,6 +214,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 #jeu.enJeu .choix{gap:6px}#jeu.enJeu .choix button{min-height:46px;padding:6px 14px;font-size:15px}
 #jeu.enJeu .barre{margin-top:8px}#jeu.enJeu #jRep .jeuZone{font-size:14px}
 #jeu.enJeu .jeuFaces{max-width:300px;margin:0 auto}#jeu.enJeu .notesGrille button{min-height:44px}
+.signature{background:#fff;border-radius:12px;display:grid;place-items:center;padding:14px;height:calc(100dvh - 470px);min-height:180px}.signature img{max-width:100%;max-height:100%;object-fit:contain}
 </style>
 </head>
 <body>
@@ -311,11 +312,12 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 
 <section id="games" class="ecran onglet" data-onglet="games" hidden>
  <div class="tete"><h1>Games</h1><span class="small reseau"></span><span class="pts" id="ptsTotal" hidden></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
- <p class="small" style="margin:0 0 12px">Three games, 10 cards each. Play mixed or pick a card type.</p>
+ <p class="small" style="margin:0 0 12px">Four games, 10 rounds each. Play mixed or pick a card type.</p>
  <div class="jeuxListe">
  <button type="button" class="jeuTuile" data-jeu="grading"><span class="jeuEtiq">Grading game</span><b>Guess the grade</b><span>Look at the front and back, zoom in, give your grade.</span><span class="btnJouer">Play</span></button>
  <button type="button" class="jeuTuile" data-jeu="reveal"><span class="jeuEtiq">Fast reveal</span><b>Name the card</b><span>The card uncovers bit by bit. The faster you name it, the more points.</span><span class="btnJouer">Play</span></button>
  <button type="button" class="jeuTuile" data-jeu="quiz"><span class="jeuEtiq">Card quiz</span><b>Know your cards</b><span>The name is hidden: player, year, set or rarity, from easy to hard.</span><span class="btnJouer">Play</span></button>
+ <button type="button" class="jeuTuile" data-jeu="signature"><span class="jeuEtiq">Autographs</span><b>Whose signature?</b><span>Recognise athletes from their signature alone. Pick a sport or play mixed.</span><span class="btnJouer">Play</span></button>
  </div>
  <p class="small" style="margin-top:14px">Scores and rankings stay on this phone for now. Rankings between players come with the online library.</p>
 </section>

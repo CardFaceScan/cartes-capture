@@ -191,5 +191,7 @@
     return res;
   }
   async function terminer() { if (worker) { try { await worker.terminate(); } catch (e) {} worker = null; } }
-  window.Lecture = { lire, terminer, _norm: norm, _lev: lev };
+  /* Plain text of a picture (used by the signature game to drop signatures that come with the name printed). */
+  async function texte(source) { const w = await moteur(); await w.setParameters({ tessedit_pageseg_mode: '11' }); const r = await w.recognize(source); return r.data.text || ''; }
+  window.Lecture = { lire, terminer, texte, _norm: norm, _lev: lev };
 })();
