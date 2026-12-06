@@ -15,6 +15,22 @@ const libererUrls = () => urls.splice(0).forEach(u => URL.revokeObjectURL(u));
 const vign = (b, alt) => b ? `<img class="vign" alt="${esc(alt)}" src="${url(b)}">` : '<span class="vign">no photo</span>';
 
 /* ---------- Catalogue helpers ---------- */
+/* League or competition of a sports card: chosen by the user, else read from the set name, else the sport's main league */
+const ligueSerie = (cat, se) => { if (!se || !window.Ligues || !Ligues.de(cat).length) return ''; if (se.lg === undefined || se.lgCat !== cat) { se.lg = Ligues.detecter(cat, [se.libelle, se.nom].join(' ')) || Ligues.defaut(cat) || ''; se.lgCat = cat; } return se.lg; };
+const ligueEx = x => { const c = x.champs || {}; if (c.ligue) return c.ligue; if (!window.Ligues || !Ligues.de(c.categorie).length) return ''; const r = x.carte_ref && getRef(x.carte_ref), se = r && serieParId[r.serie_id]; return (se && ligueSerie(c.categorie, se)) || Ligues.detecter(c.categorie, c.serie) || Ligues.defaut(c.categorie) || ''; };
+/* the League field under a Category field: shown for sports that have leagues, kept when still valid */
+function majLigue(selCat, selLigue, bloc) {
+  const cat = $(selCat).value, el = $(selLigue), v = el.value, L = window.Ligues ? Ligues.de(cat) : [];
+  $(bloc).hidden = !L.length; if (!L.length) { el.innerHTML = ''; el.dataset.cat = ''; return; }
+  if (el.dataset.cat !== cat) { el.innerHTML = Ligues.options(cat, v); el.dataset.cat = cat; el.value = L.some(l => l.nom === v) ? v : ''; }
+}
+/* propose a league (in orange) from the set name, else from the text read on the card */
+function suggererLigue(selCat, selLigue, bloc, serie, texte) {
+  majLigue(selCat, selLigue, bloc); const el = $(selLigue), cat = $(selCat).value;
+  if (!window.Ligues || !Ligues.de(cat).length || (el.value && !el.classList.contains('suggere'))) return false;
+  const l = Ligues.detecter(cat, serie) || Ligues.detecter(cat, texte, { carte: true }); if (!l) return false;
+  el.value = l; el.classList.add('suggere'); el.addEventListener('change', () => el.classList.remove('suggere'), { once: true }); return true;
+}
 const CAT = () => (window.Capture ? Capture.cat() : { cartes: [], series: [], joueurs: [] });
 let serieParId = {}, joueurParNom = {}, catIndex = [], refParId = {}, FICHIERS = [], indexe = 0, prodParId = {};
 /* Catalogue files (Topps checklists, Pokémon, Magic, Yu-Gi-Oh!, Lorcana…): loaded from a file on the phone (Account), kept in IndexedDB under 'catalogue-<source>'. Not published with the app.
@@ -225,11 +241,13 @@ async function renderBiblio() {
   const fabEx = x => (x.carte_ref && (serieParId[(getRef(x.carte_ref) || {}).serie_id] || {}).fabricant) || x.champs.fabricant || '';
   const fabs = [...new Set(ex.map(fabEx).filter(Boolean))].sort(); const fv = $('#bFab').value;
   $('#bFab').innerHTML = '<option value="">All</option>' + fabs.map(c => `<option>${esc(c)}</option>`).join(''); $('#bFab').value = fabs.includes(fv) ? fv : '';
-  const q = norm($('#bRech').value), cat = $('#bCat').value, fab = $('#bFab').value, tri = $('#bTri').value;
+  { const c0 = $('#bCat').value, lg = c0 && window.Ligues && Ligues.de(c0).length ? [...new Set(ex.filter(x => x.champs.categorie === c0).map(ligueEx).filter(Boolean))].sort() : [], lv = $('#bLigue').value;
+    $('#bLigueBloc').hidden = lg.length < 2; $('#bLigue').innerHTML = '<option value="">All</option>' + lg.map(c => `<option>${esc(c)}</option>`).join(''); $('#bLigue').value = lg.includes(lv) ? lv : ''; }
+  const q = norm($('#bRech').value), cat = $('#bCat').value, fab = $('#bFab').value, tri = $('#bTri').value, lig = $('#bLigueBloc').hidden ? '' : $('#bLigue').value;
   let L;
   if (bVue === 'mine') {
     L = mine.map(x => ({ x, s: sc[x.dernier_scan], cert: certifie(x, sc) }));
-    L = L.filter(o => (!cat || o.x.champs.categorie === cat) && (!fab || fabEx(o.x) === fab)
+    L = L.filter(o => (!cat || o.x.champs.categorie === cat) && (!lig || ligueEx(o.x) === lig) && (!fab || fabEx(o.x) === fab)
       && (!bStatut || (bStatut === 'certified' ? o.cert : bStatut === 'not_certified' ? !o.cert : o.x.ident === 'to_identify'))
       && (!q || norm([nomEx(o.x), o.x.champs.serie, o.x.champs.saison, o.x.champs.numero, o.x.carte_ref && libelleRef(getRef(o.x.carte_ref) || {})].join(' ')).includes(q)));
     L.sort(tri === 'annee' ? (a, b) => (parseInt(b.x.champs.saison, 10) || 0) - (parseInt(a.x.champs.saison, 10) || 0) : tri === 'note' ? (a, b) => (noteScan(b.s) ?? -1) - (noteScan(a.s) ?? -1) : tri === 'nom' ? (a, b) => nomEx(a.x).localeCompare(nomEx(b.x)) : (a, b) => String(b.x.modifie || b.x.cree).localeCompare(String(a.x.modifie || a.x.cree)));
@@ -259,7 +277,7 @@ function ligneRef(r, watched) {
 }
 $('#bVue').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; bVue = b.dataset.v; document.querySelectorAll('#bVue [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBiblio(); });
 $('#bStatut').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; bStatut = b.dataset.s; document.querySelectorAll('#bStatut [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBiblio(); });
-['#bRech', '#bCat', '#bFab', '#bTri'].forEach(s => $(s).addEventListener('input', () => renderBiblio()));
+['#bRech', '#bCat', '#bLigue', '#bFab', '#bTri'].forEach(s => $(s).addEventListener('input', () => renderBiblio()));
 $('#btnAjout').onclick = () => { $('#menuAjout').hidden = !$('#menuAjout').hidden; };
 $('#menuAjout').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; $('#menuAjout').hidden = true;
@@ -297,6 +315,7 @@ async function ouvrirEx(id) {
    <h2>Details</h2>
    <form id="xForm" autocomplete="off">
     <label for="xCat">Category</label><select id="xCat">${$('#aCat').innerHTML}</select>
+    <div id="xLigueBloc" hidden><label for="xLigue">League / competition</label><select id="xLigue"></select></div>
     <label for="xNom">Player or character</label><input id="xNom" list="dlJoueurs" value="${v('joueur')}">
     <div class="g2"><div><label for="xAn">Season / year</label><input id="xAn" value="${v('saison')}"></div><div><label for="xNum">Number</label><input id="xNum" value="${v('numero')}"></div></div>
     <label for="xSerie">Set</label><input id="xSerie" list="dlSeries" value="${v('serie')}">
@@ -307,6 +326,7 @@ async function ouvrirEx(id) {
     <div class="barre"><button type="submit" class="prim">Save</button><button type="button" data-action="suppr">Remove from library</button></div>
    </form>`;
   $('#xCat').value = x.champs.categorie || ''; $('#xPoss').value = x.possede ? '1' : '0';
+  majLigue('#xCat', '#xLigue', '#xLigueBloc'); $('#xLigue').value = ligueEx(x) || ''; $('#xCat').onchange = () => majLigue('#xCat', '#xLigue', '#xLigueBloc');
   const C = $('#copie');
   C.onclick = async e => {
     const a = e.target.closest('[data-action]'); if (!a) return;
@@ -324,7 +344,7 @@ async function ouvrirEx(id) {
   const xr = $('#xRech'); if (xr) xr.oninput = () => { $('#xCands').innerHTML = chercherCatalogue(xr.value, 8).map(o => `<button type="button" class="carte" data-action="lier" data-id="${esc(o.c.id)}"><span class="vign">catalogue</span><span><b>${esc((o.c.joueurs || []).join(', '))}</b><span class="sous">${esc(libelleRef(o.c))}</span></span><span>Link</span></button>`).join(''); };
   $('#xForm').onsubmit = async e => {
     e.preventDefault(); const g = id => $(id).value.trim();
-    Object.assign(x.champs, { categorie: g('#xCat'), joueur: g('#xNom'), saison: g('#xAn'), numero: g('#xNum'), serie: g('#xSerie'), variante: g('#xVar'), notes: g('#xNotes') });
+    Object.assign(x.champs, { ligue: $('#xLigueBloc').hidden ? '' : g('#xLigue'), categorie: g('#xCat'), joueur: g('#xNom'), saison: g('#xAn'), numero: g('#xNum'), serie: g('#xSerie'), variante: g('#xVar'), notes: g('#xNotes') });
     x.prix_paye = g('#xPrix'); x.possede = $('#xPoss').value === '1'; x.modifie = new Date().toISOString();
     if (!x.carte_ref) { const ref = await trouverRefAuto(x.champs); if (ref) { x.carte_ref = ref; x.ident = 'identified'; } }
     await DB.put(x, 'exemplaires'); if (!x.possede) await suivre('exemplaire', x.id, true);
@@ -339,7 +359,7 @@ const rangR = r => ({ 'Common': 1, 'Uncommon': 2, 'Rare': 3, 'Very rare': 4, 'Ul
 let kMax = 40;
 function renderCatalogue() {
   if (!indexer()) { $('#kListe').innerHTML = '<p class="small">Loading the catalogue…</p>'; setTimeout(renderCatalogue, 400); return; }
-  const NOMF = { '#kCat': 'Category', '#kFab': 'Maker', '#kAn': 'Year', '#kRar': 'Rarity' };
+  const NOMF = { '#kLigue': 'League', '#kCat': 'Category', '#kFab': 'Maker', '#kAn': 'Year', '#kRar': 'Rarity' };
   const remplir = (sel, vals, lib = v => v) => { const v0 = $(sel).value; $(sel).innerHTML = `<option value="">${NOMF[sel] || 'All'}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(lib(v))}</option>`).join(''); $(sel).value = vals.map(String).includes(v0) ? v0 : ''; };
   const prods = FICHIERS.flatMap(F => F.produits);
   if ($('#kCat').dataset.cle !== String(indexe)) {
@@ -356,6 +376,8 @@ function renderCatalogue() {
       remplir('#kRar', ['Common', 'Uncommon', 'Rare', 'Very rare', 'Ultra rare', 'Hit'].filter(n => nivs.has(n)));
       remplir('#kAn', [...new Set([...ci.map(x => x.an), ...pr.map(o => o.p.annee)].filter(Boolean))].sort((a, b) => b - a));
       $('#kFab').dataset.cle = cle;
+      const lgs = c0 && window.Ligues && Ligues.de(c0).length ? [...new Set([...ci.map(x => ligueSerie(c0, x.s)), ...pr.map(o => ligueSerie(c0, serieParId[o.p.id]))].filter(Boolean))].sort() : [];
+      remplir('#kLigue', lgs); $('#kLigue').hidden = lgs.length < 2; if (lgs.length < 2) $('#kLigue').value = '';
     }
   }
   const nSeries = new Set(catIndex.map(x => x.c.serie_id)).size + prods.length;
@@ -366,19 +388,19 @@ function renderCatalogue() {
     $('#kListe').innerHTML = `<p class="small">Getting the ${esc(catVoulue)} catalogue…</p>`; $('#kPlus').hidden = true;
     assurerCategorie(catVoulue).then(ok => { if (ok) renderCatalogue(); else $('#kListe').innerHTML = '<p class="small">This catalogue comes when the phone is online.</p>'; }); return;
   }
-  const q = $('#kRech').value, cat = $('#kCat').value, fab = $('#kFab').value, an = +$('#kAn').value || 0, rar = $('#kRar').value;
-  const okP = (c, f, a) => (!cat || c === cat) && (!fab || societe(f) === fab) && (!an || a === an);
+  const q = $('#kRech').value, cat = $('#kCat').value, fab = $('#kFab').value, an = +$('#kAn').value || 0, rar = $('#kRar').value, lig = $('#kLigue').hidden ? '' : $('#kLigue').value;
+  const okP = (c, f, a, se) => (!cat || c === cat) && (!fab || societe(f) === fab) && (!an || a === an) && (!lig || ligueSerie(c, se) === lig);
   let L;
   if (q.trim()) {
-    L = chercherCatalogue(q, 3000, x => okP(x.cat, x.fab, x.an) && (!rar || x.niv === rar));
+    L = chercherCatalogue(q, 3000, x => okP(x.cat, x.fab, x.an, x.s) && (!rar || x.niv === rar));
     L = L.map((x, i) => [x, i]).sort((a, b) => (b[0].an || 0) - (a[0].an || 0) || String(a[0].s.libelle).localeCompare(String(b[0].s.libelle)) || a[1] - b[1]).map(y => y[0]);
   } else {
     /* No search: sets newest first, cards in order, stop as soon as the page is full. */
     const groupes = [];
-    const base = catIndex.filter(x => okP(x.cat, x.fab, x.an) && (!rar || x.niv === rar));
+    const base = catIndex.filter(x => okP(x.cat, x.fab, x.an, x.s) && (!rar || x.niv === rar));
     const parS = new Map(); base.forEach(x => { if (!parS.has(x.c.serie_id)) parS.set(x.c.serie_id, []); parS.get(x.c.serie_id).push(x); });
     for (const [, xs] of parS) groupes.push({ an: xs[0].an || 0, lib: String(xs[0].s.libelle || ''), liste: () => xs });
-    for (const F of FICHIERS) F.produits.forEach((p, pi) => { if (okP(p.categorie, p.fabricant, p.annee) && F.debut[pi] >= 0) groupes.push({ an: p.annee || 0, lib: p.nom, liste: lim => { const o = []; for (let i = F.debut[pi]; i < F.cartes.length && F.cartes[i][0] === pi && o.length < lim; i++) if (!rar || nivRang(F, i) === rar) o.push(entree(F, i)); return o; } }); });
+    for (const F of FICHIERS) F.produits.forEach((p, pi) => { if (okP(p.categorie, p.fabricant, p.annee, serieParId[p.id]) && F.debut[pi] >= 0) groupes.push({ an: p.annee || 0, lib: p.nom, liste: lim => { const o = []; for (let i = F.debut[pi]; i < F.cartes.length && F.cartes[i][0] === pi && o.length < lim; i++) if (!rar || nivRang(F, i) === rar) o.push(entree(F, i)); return o; } }); });
     groupes.sort((a, b) => b.an - a.an || a.lib.localeCompare(b.lib));
     L = [];
     for (const g of groupes) { if (L.length > kMax) break; L.push(...g.liste(kMax + 1 - L.length)); }
@@ -390,7 +412,7 @@ function renderCatalogue() {
   $('#kListe').innerHTML = L.length ? L.slice(0, kMax).map(o => ligneRef(o.c, false)).join('') : '<p class="small">No card found. Tell us about it: add it to your library with a quick add, it will be identified and added to the catalogue.</p>';
   $('#kPlus').hidden = L.length <= kMax;
 }
-['#kRech', '#kCat', '#kFab', '#kAn', '#kRar'].forEach(s => $(s).addEventListener('input', () => { kMax = 40; renderCatalogue(); }));
+['#kRech', '#kCat', '#kLigue', '#kFab', '#kAn', '#kRar'].forEach(s => $(s).addEventListener('input', () => { kMax = 40; renderCatalogue(); }));
 $('#kPlus').onclick = () => { kMax += 40; renderCatalogue(); };
 async function ouvrirRef(id) {
   indexer();
@@ -444,7 +466,7 @@ async function ouvrirRef(id) {
 
 /* ---------- Quick add ---------- */
 const photosAjout = [null, null];
-function viderAjout() { photosAjout[0] = photosAjout[1] = null; ['#aRecto', '#aVerso', '#aNom', '#aAn', '#aNum', '#aSerie', '#aVar'].forEach(s => $(s).value = ''); $('#aCat').value = (localStorage.getItem('categorie') || ''); $('#aApercu').innerHTML = ''; $('#aCands').innerHTML = ''; $('#aErr').textContent = ''; $('#aInfo').textContent = ''; $('#aLecture').innerHTML = ''; jetonAjout++;
+function viderAjout() { photosAjout[0] = photosAjout[1] = null; ['#aRecto', '#aVerso', '#aNom', '#aAn', '#aNum', '#aSerie', '#aVar'].forEach(s => $(s).value = ''); $('#aCat').value = (localStorage.getItem('categorie') || ''); $('#aLigue').value = ''; $('#aLigue').dataset.cat = ''; $('#aLigue').classList.remove('suggere'); majLigue('#aCat', '#aLigue', '#aLigueBloc'); $('#aApercu').innerHTML = ''; $('#aCands').innerHTML = ''; $('#aErr').textContent = ''; $('#aInfo').textContent = ''; $('#aLecture').innerHTML = ''; jetonAjout++;
   document.querySelectorAll('#ajout .suggere').forEach(e => e.classList.remove('suggere'));
   [0, 1].forEach(k => { const p = $('#aPv' + k); if (p && p.dataset.vide) p.innerHTML = p.dataset.vide; p && p.closest('.photoBtn').classList.remove('pris'); }); $('#aPoss').value = '1'; ajoutRef = null; }
 async function reduire(file, max) {
@@ -503,6 +525,7 @@ async function identifierAjout() {
   n += mettre('#aNum', r.numero && r.total ? `${r.numero}/${r.total}` : r.numero) ? 1 : 0;
   n += mettre('#aAn', r.saison || (r.annee ? String(r.annee) : null)) ? 1 : 0;
   n += mettre('#aSerie', r.serie || r.marque) ? 1 : 0;
+  n += suggererLigue('#aCat', '#aLigue', '#aLigueBloc', $('#aSerie').value, r.texte) ? 1 : 0;
   info.textContent = n ? 'Suggested from the card (orange): please check before adding.' : 'Nothing could be read with confidence: please fill in.';
   const desc = v => `${esc(v.nom)}${v.serie ? ' · ' + esc(v.serie) : ''}${v.numero ? ' ' + esc(v.numero) + (v.total ? '/' + esc(v.total) : '') : ''}${v.annee ? ' (' + v.annee + ')' : ''}`;
   let h = '';
@@ -527,7 +550,7 @@ $('#aCands').addEventListener('click', e => { const b = e.target.closest('[data-
 $('#aOk').onclick = async () => {
   if (!photosAjout[0]) { $('#aErr').textContent = 'Add at least the front photo.'; return; }
   const g = s => $(s).value.trim(), r = ajoutRef && getRef(ajoutRef), s = r ? serieParId[r.serie_id] || {} : {};
-  const champs = { categorie: g('#aCat') || (r ? s.categorie || 'Basketball' : ''), joueur: g('#aNom') || (r ? (r.joueurs || [])[0] : ''), saison: g('#aAn') || s.saison || '', serie: g('#aSerie') || s.nom || '', numero: g('#aNum') || (r ? r.numero : ''), variante: g('#aVar'), tirage: '', notes: '' };
+  const champs = { ligue: $('#aLigueBloc').hidden ? '' : g('#aLigue'), categorie: g('#aCat') || (r ? s.categorie || 'Basketball' : ''), joueur: g('#aNom') || (r ? (r.joueurs || [])[0] : ''), saison: g('#aAn') || s.saison || '', serie: g('#aSerie') || s.nom || '', numero: g('#aNum') || (r ? r.numero : ''), variante: g('#aVar'), tirage: '', notes: '' };
   const ref = ajoutRef || await trouverRefAuto(champs);
   const minis = []; for (const b of photosAjout) minis.push(b ? await reduire(b, 300) : null);
   const x = { id: uid('x'), cree: new Date().toISOString(), modifie: new Date().toISOString(), origine: 'rapide', possede: $('#aPoss').value === '1', carte_ref: ref, ident: ref ? 'identified' : 'to_identify',
@@ -725,8 +748,9 @@ window.App = { nomsJoueurs, jeuxDonnees, jeuxCatalogue, JEUX_IMAGES,
     const m = { '#fCat': 'categorie', '#fJoueur': 'joueur', '#fSaison': 'saison', '#fSerie': 'serie', '#fNumero': 'numero', '#fVariante': 'variante' };
     for (const [id, k] of Object.entries(m)) if (x.champs[k] && !$(id).value) $(id).value = x.champs[k];
     $('#fStatut').value = x.possede ? 'In my cards' : 'Watchlist (not mine)';
+    majLigue('#fCat', '#fLigue', '#fLigueBloc'); if (x.champs.ligue && !$('#fLigue').value) $('#fLigue').value = x.champs.ligue;
   },
-  trouverRef, indexer, liberer, assurerCategorie
+  trouverRef, indexer, liberer, assurerCategorie, majLigue, suggererLigue
 };
 /* Learn: key figures. Catalogues and signatures are the app's; scans and library are this phone's (shared figures come with the server). */
 async function renderStats() {
@@ -749,6 +773,12 @@ async function renderStats() {
     + tuile(f(scans.length), 'scans on this phone')
     + tuile(f(ex.length), `cards in your library${nCert ? `, ${f(nCert)} certified` : ''}`);
 }
+document.addEventListener('change', e => {
+  if (e.target.id === 'fCat') majLigue('#fCat', '#fLigue', '#fLigueBloc');
+  if (e.target.id === 'aCat') majLigue('#aCat', '#aLigue', '#aLigueBloc');
+});
+['#fSerie', '#aSerie'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => id === '#fSerie' ? suggererLigue('#fCat', '#fLigue', '#fLigueBloc', el.value, '') : suggererLigue('#aCat', '#aLigue', '#aLigueBloc', el.value, '')); });
+{ const f = $('#fiche'); if (f) new MutationObserver(() => { if (!f.hidden) majLigue('#fCat', '#fLigue', '#fLigueBloc'); }).observe(f, { attributes: true, attributeFilter: ['hidden'] }); }
 document.addEventListener('DOMContentLoaded', async () => {
   const debut = () => onglet('scan'); // the app always opens on Scan, its centre
   await chargerTopps();

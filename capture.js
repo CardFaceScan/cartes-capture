@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.15';
+const APP_VERSION = 'v11.16';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -970,6 +970,7 @@ async function lireCarte(canvases) {
   n += mettre('#fNumero', r.numero && r.total ? `${r.numero}/${r.total}` : r.numero) ? 1 : 0;
   n += mettre('#fSaison', r.saison || (r.annee ? String(r.annee) : null)) ? 1 : 0;
   n += mettre('#fSerie', r.serie || r.marque) ? 1 : 0;
+  if (App.suggererLigue) n += App.suggererLigue('#fCat', '#fLigue', '#fLigueBloc', $('#fSerie').value, r.texte) ? 1 : 0;
   info.textContent = n ? 'Suggested from the card (orange): please check before saving.' : 'Nothing could be read with confidence: please fill in.';
   if (vis.length) {
     const desc = v => `${esc(v.nom)}${v.serie ? ' · ' + esc(v.serie) : ''}${v.numero ? ' ' + esc(v.numero) + (v.total ? '/' + esc(v.total) : '') : ''}${v.annee ? ' (' + v.annee + ')' : ''}`;
@@ -995,7 +996,7 @@ $('#form').addEventListener('submit', async ev => {
   ev.preventDefault();
   const v = id => $(id).value.trim();
   const off = [v('#fOrg'), v('#fNote'), v('#fCert') && 'cert ' + v('#fCert')].filter(Boolean).join(' ');
-  const champs = { possede: v('#fStatut') !== 'Watchlist (not mine)', categorie: v('#fCat'), joueur: v('#fJoueur'), saison: v('#fSaison'), serie: v('#fSerie'), numero: v('#fNumero'), variante: v('#fVariante'), stock: v('#fStock'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
+  const champs = { possede: v('#fStatut') !== 'Watchlist (not mine)', categorie: v('#fCat'), ligue: $('#fLigueBloc').hidden ? '' : v('#fLigue'), joueur: v('#fJoueur'), saison: v('#fSaison'), serie: v('#fSerie'), numero: v('#fNumero'), variante: v('#fVariante'), stock: v('#fStock'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
     suggestions_gardees: [...document.querySelectorAll('#form .suggere')].map(e => e.id), officiel: v('#fNote') ? off : '', officiel_organisme: v('#fNote') ? v('#fOrg') : '', officiel_note: v('#fNote'), officiel_certificat: v('#fCert') };
   let rec = null; try { rec = enregistrement(champs); await DB.put(rec); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
   const ex = S.exemplaire; S = null; $('#fiche').hidden = true; renderListe();

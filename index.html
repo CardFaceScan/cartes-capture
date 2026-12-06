@@ -261,7 +261,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <div class="chiffres" id="bStats"></div>
  <div class="seg" id="bVue" role="group" aria-label="View"><button type="button" data-v="mine" aria-pressed="true">My cards <span class="nb" id="nbMine"></span></button><button type="button" data-v="watch" aria-pressed="false">Watchlist <span class="nb" id="nbWatch"></span></button></div>
  <div class="recherche"><label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="bRech" type="search" placeholder="Player, set, year" aria-label="Search the library"></label><button type="button" id="bFiltres" class="btnFiltres" aria-label="Filters and sort" aria-expanded="false" aria-controls="bFiltresBloc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button></div>
- <div id="bFiltresBloc" hidden><div class="g3"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div><label for="bFab">Maker</label><select id="bFab"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="annee">Year</option><option value="note">Grade</option><option value="nom">Name</option></select></div></div></div>
+ <div id="bFiltresBloc" hidden><div class="g3"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div id="bLigueBloc" hidden><label for="bLigue">League</label><select id="bLigue"><option value="">All</option></select></div><div><label for="bFab">Maker</label><select id="bFab"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="annee">Year</option><option value="note">Grade</option><option value="nom">Name</option></select></div></div></div>
  <div class="chips" id="bStatut" role="group" aria-label="Status"><button type="button" data-s="" aria-pressed="true">All</button><button type="button" data-s="certified" aria-pressed="false">Certified</button><button type="button" data-s="not_certified" aria-pressed="false">Not certified</button><button type="button" data-s="to_identify" aria-pressed="false">To identify</button></div>
  <div class="liste" id="bListe"></div>
 </section>
@@ -272,6 +272,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="kRech" type="search" placeholder="Player, set, year, number" aria-label="Search the catalogue"></label>
  <div class="chips filtres" role="group" aria-label="Filters">
   <select id="kCat" aria-label="Category"><option value="">All</option></select>
+  <select id="kLigue" aria-label="League" hidden><option value="">League</option></select>
   <select id="kFab" aria-label="Maker"><option value="">All</option></select>
   <select id="kAn" aria-label="Year"><option value="">All</option></select>
   <select id="kRar" aria-label="Rarity"><option value="">All</option></select>
@@ -367,6 +368,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <label for="aCat">Category</label><select id="aCat"><option value="">Choose</option><optgroup label="Sports"><option>American football</option><option>Baseball</option><option>Basketball</option><option>Boxing</option><option>Cycling</option><option>Golf</option><option>Ice hockey</option><option>MMA / UFC</option><option>Racing</option><option>Soccer</option><option>Tennis</option><option>Wrestling</option><option>Other sport</option></optgroup>
    <optgroup label="Trading card games"><option>Digimon</option><option>Disney Lorcana</option><option>Dragon Ball</option><option>Flesh and Blood</option><option>Gundam</option><option>Magic: The Gathering</option><option>Naruto (Kayou)</option><option>One Piece</option><option>Pokémon</option><option>Riftbound</option><option>Saint Seiya</option><option>Star Wars: Unlimited</option><option>Union Arena</option><option>Weiss Schwarz</option><option>Yu-Gi-Oh!</option><option>Other TCG</option></optgroup>
    <optgroup label="Non-sport"><option>Marvel / comics</option><option>Movies and TV</option><option>Star Wars</option><option>Other non-sport</option></optgroup></select>
+ <div id="aLigueBloc" hidden><label for="aLigue">League / competition</label><select id="aLigue"></select></div>
  <label for="aNom">Player or character</label><input id="aNom" list="dlJoueurs">
  <div class="g2"><div><label for="aAn">Season / year</label><input id="aAn"></div><div><label for="aNum">Number</label><input id="aNum"></div></div>
  <label for="aSerie">Set</label><input id="aSerie" list="dlSeries">
@@ -413,6 +415,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
    <optgroup label="Trading card games"><option>Digimon</option><option>Disney Lorcana</option><option>Dragon Ball</option><option>Flesh and Blood</option><option>Gundam</option><option>Magic: The Gathering</option><option>Naruto (Kayou)</option><option>One Piece</option><option>Pokémon</option><option>Riftbound</option><option>Saint Seiya</option><option>Star Wars: Unlimited</option><option>Union Arena</option><option>Weiss Schwarz</option><option>Yu-Gi-Oh!</option><option>Other TCG</option></optgroup>
    <optgroup label="Non-sport"><option>Marvel / comics</option><option>Movies and TV</option><option>Star Wars</option><option>Other non-sport</option></optgroup>
   </select>
+  <div id="fLigueBloc" hidden><label for="fLigue">League / competition</label><select id="fLigue"></select></div>
   <p class="small wait" id="lectureInfo" aria-live="polite"></p><div id="lectureCands"></div>
   <label for="fJoueur" id="lJoueur">Player or character</label><input id="fJoueur" list="dlJoueurs" placeholder="Type a name">
   <div class="small" id="refInfo"></div>
@@ -442,6 +445,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 <script src="vision.js"></script>
 <script src="zip.js"></script>
 <script src="noter.js"></script>
+<script src="ligues.js"></script>
 <script src="app.js"></script>
 <script src="capture.js"></script>
 <script src="ui.js"></script>
