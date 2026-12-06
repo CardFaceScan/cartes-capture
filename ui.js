@@ -8,7 +8,7 @@
   /* ---- Category chips (source of the value: #hCat) ---- */
   const FAVORIS = ['Basketball', 'Pokémon', 'Soccer', 'Baseball', 'Magic: The Gathering', 'Yu-Gi-Oh!'];
   function majChips() {
-    const sel = $('#hCat'), box = $('#hCatChips'); if (!sel || !box) return;
+    const sel = $('#hCat'), box = $('#hCatChips'); if (!sel || !box || box.hidden) return;
     const v = sel.value, liste = ['', ...FAVORIS];
     if (v && !liste.includes(v)) liste.splice(1, 0, v); // the chosen type always shows
     const tout = !$('#hCatTout').hidden;
