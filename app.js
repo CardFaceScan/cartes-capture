@@ -50,7 +50,7 @@ function nomsJoueurs() {
   if (nomsSport && (libere || !FICHIERS.length)) return nomsSport;
   // [name, teams] pairs: the team printed on the card tells apart players with similar names
   const S = new Map(), aj = (n, eq) => { n = String(n || '').trim(); if (n.length < 5 || !/\s/.test(n)) return; const e = S.get(n) || new Set(); if (eq) e.add(String(eq)); S.set(n, e); };
-  for (const F of FICHIERS) { if (/pok|magic|yu-gi|lorcana/i.test(F.source || '')) continue; for (const r of F.cartes) if (r[3]) { const ps = String(r[3]).split(/\s*\/\s*/), es = String(r[4] || '').split(/\s*\/\s*/); ps.forEach((p, i) => aj(p, es[i] || es[0])); } }
+  for (const F of FICHIERS) { if (/pok|magic|yu-gi|lorcana|seiya/i.test(F.source || '')) continue; for (const r of F.cartes) if (r[3]) { const ps = String(r[3]).split(/\s*\/\s*/), es = String(r[4] || '').split(/\s*\/\s*/); ps.forEach((p, i) => aj(p, es[i] || es[0])); } }
   for (const j of CAT().joueurs || []) aj(j.nom, j.equipe);
   nomsSport = [...S].map(([n, e]) => [n, [...e].join(' / ')]); return nomsSport;
 }
@@ -356,7 +356,7 @@ async function ouvrirEx(id) {
 }
 
 /* ---------- Catalogue ---------- */
-const titre = t => t && t !== String(t).toUpperCase() ? String(t) : String(t || '').toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\b(Rc|Ssp|Sp|Fdi|Mlb|Nfl|Nba|Ufc|Wwe|Mls|Ii|Iii|Iv|Uefa|Gpk)\b/g, m => m.toUpperCase());
+const titre = t => t && (t !== String(t).toUpperCase() || /^[A-Z]{1,4}★?$/.test(String(t))) ? String(t) : String(t || '').toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase()).replace(/\b(Rc|Ssp|Sp|Fdi|Mlb|Nfl|Nba|Ufc|Wwe|Mls|Ii|Iii|Iv|Uefa|Gpk)\b/g, m => m.toUpperCase());
 const rangR = r => ({ 'Common': 1, 'Uncommon': 2, 'Rare': 3, 'Very rare': 4, 'Ultra rare': 5, 'Hit': 4 }[r] || 0);
 let kMax = 40;
 function renderCatalogue() {
@@ -616,7 +616,7 @@ $('#btnVerif').onclick = async () => {
 let LISTE_CAT = null;
 async function listeCatalogues() { if (!LISTE_CAT) { try { LISTE_CAT = (await (await fetch('catalogues/index.json', { cache: 'no-cache' })).json()).catalogues; } catch (e) { LISTE_CAT = []; } } return LISTE_CAT; }
 /* Game catalogues are fetched by themselves the first time they are needed (until the server database exists). */
-const SOURCE_CAT = { 'Pokémon': 'pokemon', 'Magic: The Gathering': 'magic', 'Yu-Gi-Oh!': 'yugioh', 'Disney Lorcana': 'lorcana', 'Disney': 'lorcana' };
+const SOURCE_CAT = { 'Pokémon': 'pokemon', 'Magic: The Gathering': 'magic', 'Yu-Gi-Oh!': 'yugioh', 'Disney Lorcana': 'lorcana', 'Disney': 'lorcana', 'Saint Seiya': 'saintseiya' };
 const enCoursCat = {};
 async function assurerCatalogue(source) {
   if (!source || FICHIERS.some(d => d.source === source)) return false;
