@@ -19,11 +19,24 @@
   /* ---------- scores on this phone ---------- */
   const lireScores = () => { try { return JSON.parse(localStorage.getItem('jeuScores') || '{}'); } catch (e) { return {}; } };
   function noterScore(jeu, pts, type) { const S = lireScores(); (S[jeu] = S[jeu] || []).push({ pts, type: type || '', date: new Date().toISOString() }); try { localStorage.setItem('jeuScores', JSON.stringify(S)); } catch (e) {} }
-  function classement(jeu, periode) {
+  /* Ranking: one line per player (best score of the period), shown with the player's nickname.
+     Top 10, then the player's own line if it is further down. For now only this phone's scores: the shared ranking comes with the online accounts. */
+  const pseudo = () => { try { return localStorage.getItem('pseudo') || ''; } catch (e) { return ''; } };
+  function participants(jeu, periode) {
     const now = new Date(), debut = periode === 'week' ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)) : periode === 'month' ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(0);
-    const L = (lireScores()[jeu] || []).filter(s => (s.type || '') === (J.type || '') && new Date(s.date) >= debut).sort((a, b) => b.pts - a.pts).slice(0, 10);
-    return L.length ? `<ol class="classement">${L.map((s, i) => `<li><b>${i + 1}</b><span>You · ${esc(new Date(s.date).toLocaleDateString())}</span><em>${s.pts} pts</em></li>`).join('')}</ol>`
-      : '<p class="small">No game yet in this period.</p>';
+    const L = (lireScores()[jeu] || []).filter(s => (s.type || '') === (J.type || '') && new Date(s.date) >= debut);
+    if (!L.length) return [];
+    const best = L.reduce((m, s) => s.pts > m.pts ? s : m);
+    return [{ nom: pseudo() || 'You', pts: best.pts, parties: L.length, moi: true }];
+  }
+  function classement(jeu, periode) {
+    const P = participants(jeu, periode).sort((a, b) => b.pts - a.pts);
+    if (!P.length) return '<p class="small">No game yet in this period.</p>';
+    const ligne = (p, r) => `<li${p.moi ? ' class="moi"' : ''}><b>${r}</b><span>${esc(p.nom)}${p.moi && p.parties ? ` <small>· best of ${p.parties} game${p.parties > 1 ? 's' : ''}</small>` : ''}</span><em>${p.pts} pts</em></li>`;
+    const top = P.slice(0, 10), i = P.findIndex(p => p.moi);
+    let h = top.map((p, k) => ligne(p, k + 1)).join('');
+    if (i >= 10) h += `<li class="ellipse" aria-hidden="true">…</li>` + ligne(P[i], i + 1);
+    return `<ol class="classement">${h}</ol>` + (pseudo() ? '' : '<p class="small">Choose a nickname in Account to appear in the rankings.</p>');
   }
   const blocClassement = jeu => `<h2>Ranking · ${esc(libType(J.type))}</h2><div class="seg" id="jClPer" role="group" aria-label="Period"><button type="button" data-per="week" aria-pressed="true">This week</button><button type="button" data-per="month" aria-pressed="false">This month</button><button type="button" data-per="all" aria-pressed="false">All time</button></div><div id="jCl">${classement(jeu, 'week')}</div>`;
 

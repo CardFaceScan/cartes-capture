@@ -201,7 +201,7 @@ button.prim.petit{min-height:44px;font-size:15px;padding:6px 14px;border-radius:
 .minuteur{height:6px;border-radius:3px;background:#232B40;margin:10px 0}.chrono{display:flex;align-items:center;gap:8px;margin-top:8px}.chrono .minuteur{flex:1;margin:0!important}.chrono #jSec{min-width:30px;text-align:right;font:600 13px/1 Inter;color:var(--amber)}.minuteur i{display:block;height:6px;border-radius:3px;background:var(--grad);transition:width .1s linear}
 .cache{position:relative;max-width:260px;margin:0 auto}.cache img{width:100%;display:block;border-radius:12px}.cache .bandeH,.cache .bandeB{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,#121829 0 10px,#1B2236 10px 20px);display:grid;place-items:center;color:var(--mute);font-size:12px;font-weight:600}.cache .bandeH{top:0;height:12%;border-radius:12px 12px 0 0}
 .cache .masque{position:absolute;background:repeating-linear-gradient(135deg,#121829 0 10px,#1B2236 10px 20px);display:grid;place-items:center;color:var(--mute);font-size:12px;font-weight:600}.cache .m-nom{left:0;right:0;top:0;height:12%;border-radius:12px 12px 0 0}.cache .m-bas{left:0;right:0;bottom:0;height:11%;border-radius:0 0 12px 12px}.cache .m-symbole{left:80%;width:17%;top:53%;height:9%;border-radius:6px}.cache .bandeB{bottom:0;height:24%;border-radius:0 0 12px 12px}
-.classement{list-style:none;margin:8px 0 0;padding:0}.classement li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px}.classement li+li{border-top:1px solid var(--line)}.classement li b{width:20px;color:var(--orange-text)}.classement li span{flex:1}.classement li em{font-style:normal;font-weight:600}
+.classement{list-style:none;margin:8px 0 0;padding:0}.classement li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px}.classement li+li{border-top:1px solid var(--line)}.classement li b{width:20px;color:var(--orange-text)}.classement li span{flex:1}.classement li em{font-style:normal;font-weight:600}.classement li.moi{background:var(--orange-tint)}.classement li small{color:var(--muted,#8b93a7);font-size:12px}.classement li.ellipse{justify-content:center;color:var(--muted,#8b93a7);padding:2px}
 .resultat{text-align:center}.resultat .gros{font:700 44px "Space Grotesk";color:var(--orange-text);margin:4px 0}
 .jeuxListe{display:grid;gap:8px}.jeuTuile .btnJouer{align-self:flex-start}.jeuxListe .jeuTuile{position:relative;gap:3px;padding:12px 14px;border-radius:16px}.jeuxListe .jeuTuile b{font-size:20px;padding-right:84px}.jeuxListe .jeuTuile>span:not(.jeuEtiq):not(.btnJouer){font-size:13px;line-height:1.3}.jeuxListe .jeuEtiq{padding-right:84px}.jeuxListe .btnJouer{position:absolute;top:14px;right:14px;margin:0;padding:8px 18px;font-size:15px}
 body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hidden])) #tabs{display:none}
@@ -214,7 +214,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 #jeu.enJeu .choix{gap:6px}#jeu.enJeu .choix button{min-height:46px;padding:6px 14px;font-size:15px}
 #jeu.enJeu .barre{margin-top:8px}#jeu.enJeu #jRep .jeuZone{font-size:14px}
 #jeu.enJeu .jeuFaces{max-width:300px;margin:0 auto}#jeu.enJeu .notesGrille button{min-height:44px}
-.signature{background:#fff;border-radius:12px;display:grid;place-items:center;padding:14px;height:calc(100dvh - 470px);min-height:180px}.signature img{max-width:100%;max-height:100%;object-fit:contain}
+.signature{background:#fff;border-radius:12px;display:grid;place-items:center;padding:14px;height:calc(100dvh - 470px);min-height:180px;overflow:hidden}.signature img{width:100%;height:100%;min-height:0;object-fit:contain}
 </style>
 </head>
 <body>
@@ -325,6 +325,11 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 <section id="compte" class="ecran onglet" data-onglet="compte" hidden>
  <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Account</h1></div>
  <div class="vert"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12l2 2 3.5-3.5"/></svg><div><b>Everything stays on this phone</b><span class="small" style="color:var(--ok-text)">Sign-in and online sync come with the online library.</span></div></div>
+ <h2 class="titreGroupe">Profile</h2>
+ <div class="lignes">
+  <div class="ligne" style="display:block"><label for="pseudo"><b>Nickname</b></label><span>Shown in the game rankings instead of your name. 3 to 20 letters or numbers.</span>
+   <input id="pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="e.g. CardHunter" style="margin-top:8px"><span class="small" id="pseudoInfo" aria-live="polite"></span></div>
+ </div>
  <h2 class="titreGroupe">Settings</h2>
  <div class="lignes">
   <label class="ligne interrupteur" for="diag"><div><b>Diagnostic mode</b><span>Also keep all the raw photos of each scan, to improve the grading (heavier)</span></div><input type="checkbox" id="diag" role="switch"></label>

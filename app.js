@@ -737,3 +737,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   debut();
 });
 })();
+
+/* Nickname for the rankings: the only personal detail asked, with the email when online accounts come */
+(() => {
+  const el = document.getElementById('pseudo'); if (!el) return;
+  try { el.value = localStorage.getItem('pseudo') || ''; } catch (e) {}
+  el.addEventListener('change', () => {
+    const v = el.value.trim();
+    if (v && !/^[\p{L}\p{N}_.\- ]{3,20}$/u.test(v)) { document.getElementById('pseudoInfo').textContent = '3 to 20 letters, numbers, spaces, - _ or .'; return; }
+    try { v ? localStorage.setItem('pseudo', v) : localStorage.removeItem('pseudo'); } catch (e) {}
+    document.getElementById('pseudoInfo').textContent = v ? 'Saved.' : 'Removed.';
+  });
+})();
