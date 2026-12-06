@@ -80,6 +80,7 @@ function indexer() {
   prodParId = {};
   for (const F of FICHIERS) {
     if (F.cartes.some((r, i) => i && r[0] < F.cartes[i - 1][0])) F.cartes.sort((x, y) => x[0] - y[0]); // rows grouped by set
+    F.produits.forEach(p => { if (p.categorie === 'Other sport' && /olympi/i.test(p.nom || '')) p.categorie = 'Olympic sports'; }); // the old catch-all category is gone
     F.P = F.produits.map((p, pi) => { const se = { id: p.id, nom: p.nom, libelle: p.nom, saison: p.saison, fabricant: p.fabricant, categorie: p.categorie, produit: p }; serieParId[p.id] = se; prodParId[p.id] = { F, pi }; return se; });
     F.ptxt = F.produits.map(p => norm([p.nom, p.saison, p.annee, ...Object.values(p.noms || {}), p.code, p.categorie, p.fabricant, ...(p.sections || []).flatMap(sc => [sc.nom, sc.rarete])].join(' ')));
     F.ntxt = (F.noms || []).map(o => norm(Object.values(o || {}).join(' ')));

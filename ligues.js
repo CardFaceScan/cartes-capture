@@ -26,8 +26,6 @@
       ["Women's football (NWSL, UWCL)", 'League', [/\bNWSL\b/, /\bUWCL\b/, /women'?s champions league/]],
       ['Copa América', 'Competition', [/copa am[eé]rica/]],
       ['K League', 'League', [/k.?league/]],
-      ['Other national league', 'League', [/eredivisie/, /liga portugal/, /saudi/, /roshn/, /scottish premiership/, /\bJ.?League\b/, /liga mx/, /super league/]],
-      ['Other competition', 'Other', []],
     ],
     'Basketball': [
       ['NBA', 'League', [/\bNBA\b/, /national basketball association/]],
@@ -38,13 +36,11 @@
       ['NBL (Australia)', 'League', [/\bNBL\b/]],
       ['G League', 'League', [/g.?league/]],
       ['FIBA and Olympics', 'International', [/\bfiba\b/, /olympi/]],
-      ['Other league', 'Other', []],
     ],
     'American football': [
       ['NFL', 'League', [/\bNFL\b/, /national football league/]],
       ['College (NCAA)', 'College and youth', [/bowman u(niversity)?\b/, /\bcollege\b/, /\bncaa\b/, /draft picks/, /contenders draft/]],
       ['UFL', 'League', [/\bUFL\b/, /\bXFL\b/, /\bUSFL\b/]],
-      ['Other league', 'Other', [/\bCFL\b/]],
     ],
     'Baseball': [
       ['MLB', 'League', [/\bMLB\b/, /major league baseball/]],
@@ -52,7 +48,6 @@
       ['NPB (Japan)', 'League', [/\bNPB\b/, /\bBBM\b/, /nippon/]],
       ['World Baseball Classic and Olympics', 'International', [/samurai japan/, /world baseball classic/, /\bWBC\b/, /olympi/]],
       ['College (NCAA)', 'College and youth', [/bowman u(niversity)?\b/, /\bcollege\b/, /\bncaa\b/]],
-      ['Other league', 'Other', [/\bKBO\b/]],
     ],
     'Ice hockey': [
       ['NHL', 'League', [/\bNHL\b/, /national hockey league/]],
@@ -61,7 +56,6 @@
       ['AHL', 'League', [/\bAHL\b/]],
       ['International (Team Canada, USA Hockey, Olympics)', 'International', [/\bIIHF\b/, /olympi/, /world juniors/, /team canada/, /usa hockey/, /4 nations/]],
       ['European leagues and KHL', 'League', [/\bKHL\b/, /national league/, /\bSHL\b/, /\bDEL\b/, /liiga/, /swiss/]],
-      ['Other league', 'Other', []],
     ],
     'Racing': [
       ['Formula 1', 'Series', [/formula ?1\b/, /\bF1\b/, /mclaren/, /ferrari/, /red bull racing/, /mercedes.?amg/]],
@@ -69,26 +63,77 @@
       ['IndyCar', 'Series', [/indy ?car/]],
       ['Formula 2 and 3', 'Series', [/formula ?[23]\b/, /\bF[23]\b/]],
       ['MotoGP', 'Series', [/moto ?gp/]],
-      ['Other series', 'Other', []],
     ],
     'MMA / UFC': [
       ['UFC', 'Organisation', [/\bUFC\b/]],
       ['PFL and Bellator', 'Organisation', [/\bPFL\b/, /bellator/, /professional fighters/]],
-      ['Other organisation', 'Other', []],
     ],
     'Wrestling': [
       ['WWE', 'Organisation', [/\bWWE\b/, /\bWWF\b/]],
       ['AEW', 'Organisation', [/\bAEW\b/]],
-      ['Other organisation', 'Other', []],
     ],
     'Golf': [
       ['PGA Tour', 'Tour', [/\bPGA\b/]],
       ['LIV Golf', 'Tour', [/\bLIV\b/]],
-      ['Other', 'Other', [/\bLPGA\b/]],
     ],
     'Tennis': [
       ['ATP and WTA tours', 'Tour', [/\bATP\b/, /\bWTA\b/, /tennis/]],
-      ['Other', 'Other', []],
+    ],
+    'Australian rules football': [
+      ['AFL', 'League', [/\bAFL\b(?!W)/, /footy stars/, /teamcoach/]],
+      ['AFLW (women)', 'League', [/\bAFLW\b/]],
+    ],
+    'Rugby league': [
+      ['NRL', 'League', [/\bNRL\b(?!W)/, /traders/, /rivalry/, /league heroes/]],
+      ['NRLW (women)', 'League', [/\bNRLW\b/]],
+      ['State of Origin', 'Competition', [/state of origin/]],
+    ],
+    'Rugby union': [
+      ['International (national teams)', 'International', [/springbok/, /all blacks/, /six nations/, /rugby world cup/, /wallabies/, /weet.?bix/, /collectaboks/]],
+      ['Premiership (England)', 'League', [/premiership/, /exeter chiefs/, /northampton/, /blindside/]],
+      ['Japan Rugby League One', 'League', [/league one/, /japan rugby/]],
+    ],
+    'Cricket': [
+      ['International (national teams)', 'International', [/england cricket/, /cricket australia/, /\bECB\b/, /ashes/, /legends of the game/]],
+      ['The Hundred', 'Competition', [/the hundred/]],
+      ['IPL', 'League', [/\bIPL\b/, /indian premier league/]],
+      ['Big Bash League', 'League', [/big bash/, /\bBBL\b/]],
+    ],
+    'Darts': [
+      ['PDC World Championship', 'Competition', [/world championship/, /world darts championship/]],
+      ['PDC Premier League', 'Competition', [/premier league/]],
+      ['PDC World Cup', 'Competition', [/world cup/]],
+    ],
+    'Lacrosse': [
+      ['PLL (Premier Lacrosse League)', 'League', [/\bPLL\b/, /premier lacrosse/]],
+      ['NLL (National Lacrosse League)', 'League', [/\bNLL\b/, /national lacrosse league/]],
+      ['Athletes Unlimited', 'League', [/athletes unlimited/, /\bAU\b/]],
+      ['College (NCAA)', 'College and youth', [/college/, /ncaa/, /nittany/]],
+    ],
+    'Softball': [
+      ['AUSL (Athletes Unlimited)', 'League', [/\bAUSL\b/, /athletes unlimited/, /\bAU\b/]],
+      ['College (NCAA)', 'College and youth', [/college/, /ncaa/, /wildcats/, /huskies/]],
+    ],
+    'Volleyball': [
+      ['Athletes Unlimited and LOVB', 'League', [/athletes unlimited/, /\bLOVB\b/, /\bAU\b/]],
+      ['National teams', 'International', [/national team/, /olympi/]],
+    ],
+    'Bull riding and rodeo': [
+      ['PBR (Professional Bull Riders)', 'Organisation', [/\bPBR\b/, /bull riders/]],
+    ],
+    'Pickleball': [
+      ['PPA Tour', 'Tour', [/\bPPA\b/, /pickleball/]],
+    ],
+    'Cycling': [
+      ['Tour de France', 'Race', [/tour de france/]],
+      ["Giro d'Italia", 'Race', [/giro/]],
+    ],
+    'Disc golf': [
+      ['Disc Golf Pro Tour', 'Tour', [/\bDGPT\b/, /disc golf pro tour/]],
+    ],
+    'Olympic sports': [
+      ['Summer Olympics', 'Games', [/summer/, /paris 2024/, /london 2012/, /\bLA ?28\b/]],
+      ['Winter Olympics', 'Games', [/winter/, /milano cortina/]],
     ],
   };
   const DEFAUT = { 'Basketball': 'NBA', 'American football': 'NFL', 'Baseball': 'MLB', 'Ice hockey': 'NHL', 'MMA / UFC': 'UFC', 'Wrestling': 'WWE' };
@@ -97,6 +142,8 @@
     'Baseball': ['College (NCAA)', 'NPB (Japan)', 'World Baseball Classic and Olympics', 'Prospects (Minor leagues)', 'MLB'],
     'Soccer': ["Women's football (NWSL, UWCL)", 'Club World Cup', 'Champions League / UEFA clubs', 'FIFA World Cup', 'UEFA Euro', 'Copa América', 'K League', 'MLS', 'Premier League', 'LaLiga', 'Bundesliga', 'Serie A', 'Ligue 1'],
     'Racing': ['Formula 2 and 3', 'Formula 1'],
+    'Australian rules football': ['AFLW (women)', 'AFL'],
+    'Rugby league': ['NRLW (women)', 'State of Origin', 'NRL'],
     'Ice hockey': ['PWHL (women)', 'International (Team Canada, USA Hockey, Olympics)', 'Junior hockey (CHL)', 'AHL', 'European leagues and KHL', 'NHL'] };
   const sports = () => Object.keys(L);
   const de = sport => (L[sport] || []).map(([nom, groupe]) => ({ nom, groupe }));
