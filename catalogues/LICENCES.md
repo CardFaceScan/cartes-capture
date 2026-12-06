@@ -17,3 +17,8 @@ Card codes and character names as published in the public CGC Cards population r
 ## Dragon Ball (catalogue-dragonball.json)
 
 Source: TCGCSV (https://tcgcsv.com), a public daily mirror of TCGplayer catalogue data. Only facts are kept: card name, number, rarity, set and release year. No images, no prices, no descriptions. Games covered: Dragon Ball Super Fusion World, Dragon Ball Super Card Game (Masters), Dragon Ball Z TCG. Card names and game names belong to Bandai / Toei Animation / Bird Studio.
+
+Additional Dragon Ball sources (added 2026-12-06, facts only, no images):
+- Carddass Le Grand Combat (Bandai France, 1996-97), Parts 2-9: card numbers and rarity read from the file names of https://github.com/arthelius/APP-Carddass-DB (Unlicense). Card names are not included in that source.
+- Score Dragon Ball Z / GT CCG (2000-2006): name, number, set and rarity from https://github.com/kizmt/dbz-ccg-data (no licence stated; only facts are kept, with the user's agreement). Fan-made sets excluded.
+- Bandai Dragon Ball CCG (2008-2009): name, number, set and rarity from https://github.com/eddiecp426/dragonball-ccg-raw-data (MIT License, Copyright (c) 2018 xxninjabunnyxx).
