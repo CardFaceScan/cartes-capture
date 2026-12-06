@@ -7,10 +7,10 @@
   const melange = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
   const MANCHES = 10, NIVEAUX = ['easy', 'easy', 'easy', 'easy', 'medium', 'medium', 'medium', 'medium', 'hard', 'hard'];
   const JEUX = {
-    grading: { titre: 'Guess the grade', etiq: 'Grading game', aide: '10 cards. Look at the front and back (tap to zoom), then give your grade. The closer you are, the more points: 100 for the exact grade.' },
-    reveal: { titre: 'Name the card', etiq: 'Fast reveal', aide: '10 cards. The card uncovers bit by bit. Pick the right name as fast as you can: up to 100 points per card.' },
-    signature: { titre: 'Whose signature?', etiq: 'Autographs', aide: '10 signatures of athletes, shown alone. Pick the right name among 4 within 15 s. A right answer is worth up to 100 points: the faster, the more (at least 20). Signatures from Wikimedia Commons.' },
-    quiz: { titre: 'Know your cards', etiq: 'Card quiz', aide: '10 cards, name hidden: 4 easy questions (up to 50 points, 15 s), 4 medium (up to 100, 20 s), 2 hard (up to 150, 25 s). The faster the right answer, the more points (at least a fifth). A wrong answer comes with the explanation.' },
+    grading: { court: 'Grade', titre: 'Guess the grade', etiq: 'Grading game', aide: '10 cards. Look at the front and back (tap to zoom), then give your grade. The closer you are, the more points: 100 for the exact grade.' },
+    reveal: { court: 'Reveal', titre: 'Name the card', etiq: 'Fast reveal', aide: '10 cards. The card uncovers bit by bit. Pick the right name as fast as you can: up to 100 points per card.' },
+    signature: { court: 'Signature', titre: 'Whose signature?', etiq: 'Autographs', aide: '10 signatures of athletes, shown alone. Pick the right name among 4 within 15 s. A right answer is worth up to 100 points: the faster, the more (at least 20). Signatures from Wikimedia Commons.' },
+    quiz: { court: 'Quiz', titre: 'Know your cards', etiq: 'Card quiz', aide: '10 cards, name hidden: 4 easy questions (up to 50 points, 15 s), 4 medium (up to 100, 20 s), 2 hard (up to 150, 25 s). The faster the right answer, the more points (at least a fifth). A wrong answer comes with the explanation.' },
   };
   let J = null, urls = [], minuterie = null;
   const url = b => { if (typeof b === 'string') return b; const u = URL.createObjectURL(b); urls.push(u); return u; };
@@ -22,15 +22,15 @@
   /* Ranking: one line per player (best score of the period), shown with the player's nickname.
      Top 10, then the player's own line if it is further down. For now only this phone's scores: the shared ranking comes with the online accounts. */
   const pseudo = () => { try { return localStorage.getItem('pseudo') || ''; } catch (e) { return ''; } };
-  function participants(jeu, periode) {
+  function participants(jeu, periode, type) {
     const now = new Date(), debut = periode === 'week' ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)) : periode === 'month' ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(0);
-    const L = (lireScores()[jeu] || []).filter(s => (s.type || '') === (J.type || '') && new Date(s.date) >= debut);
+    const L = (lireScores()[jeu] || []).filter(s => (s.type || '') === (type || '') && new Date(s.date) >= debut);
     if (!L.length) return [];
     const best = L.reduce((m, s) => s.pts > m.pts ? s : m);
     return [{ nom: pseudo() || 'You', pts: best.pts, parties: L.length, moi: true }];
   }
-  function classement(jeu, periode) {
-    const P = participants(jeu, periode).sort((a, b) => b.pts - a.pts);
+  function classement(jeu, periode, type = J.type) {
+    const P = participants(jeu, periode, type).sort((a, b) => b.pts - a.pts);
     if (!P.length) return '<p class="small">No game yet in this period.</p>';
     const ligne = (p, r) => `<li${p.moi ? ' class="moi"' : ''}><b>${r}</b><span>${esc(p.nom)}${p.moi && p.parties ? ` <small>· best of ${p.parties} game${p.parties > 1 ? 's' : ''}</small>` : ''}</span><em>${p.pts} pts</em></li>`;
     const top = P.slice(0, 10), i = P.findIndex(p => p.moi);
@@ -83,6 +83,22 @@
       <div class="barre" style="display:grid;margin-top:16px">${n ? `<button type="button" class="prim" id="jGo">Play · ${n} card${n > 1 ? 's' : ''}</button>` : `<p class="alerte">Not enough cards of this type yet: the game uses the ${manque}. Pick another type or add cards.</p>`}</div>
       ${avecCatalogue(jeu) ? '<p class="small" style="margin-top:10px">Pokémon and Magic cards come from the official catalogues (pictures loaded when online). Other types come from the scanned cards.</p>' : ''}
       ${blocClassement(jeu)}`;
+  }
+
+  /* ---------- Rankings screen: every game, one card type at a time (or mixed), never mixed together ---------- */
+  function rankings(jeu, type) {
+    liberer(); const S = lireScores();
+    jeu = jeu || (J && J.jeu) || 'grading';
+    const types = [...new Set((S[jeu] || []).map(x => x.type || ''))].filter(Boolean).sort((a, b) => libType(a).localeCompare(libType(b)));
+    if (type && !types.includes(type)) type = '';
+    J = { ...(J || {}), jeu, type: type || '', rk: true };
+    ECRAN().classList.remove('enJeu');
+    ECRAN().innerHTML = `<div class="tete">${RETOUR}<h1>Rankings</h1></div>
+      <div class="seg rkJeux" id="rkJeu" role="group" aria-label="Game">${['grading', 'reveal', 'quiz', 'signature'].map(k => `<button type="button" data-rkjeu="${k}" aria-pressed="${k === jeu}">${esc(JEUX[k].court)}</button>`).join('')}</div>
+      <label for="rkType">Cards</label><select id="rkType"><option value="">Mixed</option>${types.map(t => `<option value="${esc(t)}"${t === type ? ' selected' : ''}>${esc(libType(t))}</option>`).join('')}</select>
+      ${blocClassement(jeu)}
+      <p class="small" style="margin-top:14px">One line per player: the best score of the period. Scores stay on this phone for now; rankings between players come with the online accounts.</p>`;
+    App.onglet('jeu', true);
   }
 
   /* ---------- a game: 10 cards; in the quiz 4 easy, 4 medium, 2 hard questions ---------- */
@@ -326,6 +342,8 @@
   document.addEventListener('click', e => {
     const t = e.target;
     const g = t.closest('[data-jeu]'); if (g) return ouvrir(g.dataset.jeu);
+    if (t.closest('#btnRankings')) return rankings();
+    const rj = t.closest('[data-rkjeu]'); if (rj) return rankings(rj.dataset.rkjeu, J.type);
     if (!t.closest('#jeu')) return;
     if (t.closest('[data-jsortie]')) { liberer(); return App.onglet('games'); }
     const pe = t.closest('#jClPer [data-per]'); if (pe) { document.querySelectorAll('#jClPer button').forEach(b => b.setAttribute('aria-pressed', b === pe)); $('#jCl').innerHTML = classement(J.jeu, pe.dataset.per); return; }
@@ -337,7 +355,7 @@
     if (t.closest('#jValider')) return validerGrading();
     const rp = t.closest('#jChoix [data-rep]'); if (rp && !rp.disabled) return J.jeu === 'reveal' ? repondreReveal(rp.dataset.rep) : J.jeu === 'signature' ? repondreSignature(rp.dataset.rep) : repondreQuiz(rp.dataset.rep);
   });
-  document.addEventListener('change', e => { if (e.target.id === 'jType') { J.type = e.target.value; intro(); } });
+  document.addEventListener('change', e => { if (e.target.id === 'jType') { J.type = e.target.value; intro(); } if (e.target.id === 'rkType') rankings(J.jeu, e.target.value); });
   // leaving the game screen stops the timer
   const ec = document.getElementById('jeu');
   if (ec) new MutationObserver(() => { if (ec.hidden) { clearInterval(minuterie); minuterie = null; document.querySelectorAll('.zoomVue').forEach(v => v.remove()); } }).observe(ec, { attributes: true, attributeFilter: ['hidden'] });

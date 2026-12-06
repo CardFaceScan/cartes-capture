@@ -150,11 +150,12 @@ function onglet(t, empiler) {
   const racine = ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu'].includes(t) ? (pile.find(x => ['library', 'catalogue', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'catalogue', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
+  if (t === 'learn') renderStats();
   if (t === 'library') renderBiblio(); if (t === 'catalogue') renderCatalogue(); if (t === 'compte') renderCompte(); if (t === 'scan') { bandeauCertif(); if (window.Capture) Capture.renderListe(); }
   try { localStorage.setItem('onglet', ['library', 'catalogue', 'scan', 'learn', 'games'].includes(t) ? t : racine); } catch (e) {}
   scrollTo(0, 0);
 }
-function retour() { const p = pile.pop(); onglet(p || 'library'); }
+function retour() { const p = pile.pop(); onglet(p || 'scan'); }
 document.addEventListener('click', e => {
   const t = e.target.closest('#tabs [data-tab]'); if (t) { if (t.dataset.tab !== 'scan') App.aCertifier = null; return onglet(t.dataset.tab); }
   if (e.target.closest('.btnCompte')) return onglet('compte', true);
@@ -727,8 +728,29 @@ window.App = { nomsJoueurs, jeuxDonnees, jeuxCatalogue, JEUX_IMAGES,
   },
   trouverRef, indexer, liberer, assurerCategorie
 };
+/* Learn: key figures. Catalogues and signatures are the app's; scans and library are this phone's (shared figures come with the server). */
+async function renderStats() {
+  const el = document.getElementById('lStats'); if (!el) return;
+  const f = n => Number(n || 0).toLocaleString('en');
+  let cats = [], sig = [];
+  try { cats = await listeCatalogues(); } catch (e) {}
+  try { sig = (await (await fetch('donnees/signatures.json')).json()).signatures || []; } catch (e) {}
+  const C = CAT() || {}, propres = FICHIERS.filter(d => !cats.some(c => c.source === d.source));
+  const nCartes = cats.reduce((a, c) => a + (c.cartes || 0), 0) + (C.cartes || []).length + propres.reduce((a, d) => a + (d.cartes || []).length, 0);
+  const nSets = cats.reduce((a, c) => a + (c.series || 0), 0) + (C.series || []).length + propres.reduce((a, d) => a + (d.produits || []).length, 0);
+  const { ex, sc } = await charger(), scans = Object.values(sc), nCert = ex.filter(x => certifie(x, sc)).length;
+  const athletes = new Set(sig.map(s => s.nom)).size, sports = new Set(sig.map(s => s.sport)).size;
+  const vis = window.Vision ? Object.values(Vision.charges()).reduce((a, b) => a + b, 0) : 0;
+  const tuile = (n, t, cls) => `<div${cls ? ` class="${cls}"` : ''}><b>${n}</b><span>${t}</span></div>`;
+  el.innerHTML = tuile(f(nCartes), `cards in the catalogues, across ${f(nSets)} sets`, 'large')
+    + tuile(f(cats.length), 'card games with a full catalogue')
+    + tuile(f(sig.length), `signatures of ${f(athletes)} athletes, ${f(sports)} sports`)
+    + (vis ? tuile(f(vis), 'reference pictures for recognition on this phone', 'large') : '')
+    + tuile(f(scans.length), 'scans on this phone')
+    + tuile(f(ex.length), `cards in your library${nCert ? `, ${f(nCert)} certified` : ''}`);
+}
 document.addEventListener('DOMContentLoaded', async () => {
-  const debut = () => { let t = 'scan'; try { t = localStorage.getItem('onglet') || 'scan'; } catch (e) {} onglet(['library', 'catalogue', 'scan', 'learn', 'games'].includes(t) ? t : 'scan'); };
+  const debut = () => onglet('scan'); // the app always opens on Scan, its centre
   await chargerTopps();
   // picture fingerprints saved earlier on this phone
   try { if (window.Vision) for (const o of (await DB.tout('donnees')).filter(o => String(o.id).startsWith('empreintes-') && o.json)) Vision.charger(JSON.parse(o.json)); } catch (e) { console.error(e); }
