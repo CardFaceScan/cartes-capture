@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.22';
+const APP_VERSION = 'v11.23';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -74,6 +74,15 @@ const categorieAccueil = () => { try { return localStorage.getItem('categorie') 
 $('#hCat').value = categorieAccueil();
 $('#hCat').onchange = () => { try { localStorage.setItem('categorie', $('#hCat').value); } catch (e) {} };
 $('#fCat').addEventListener('change', () => appliquerProfil($('#fCat').value));
+/* What to grade: the card, the card and its autograph, or the autograph only (short signature scan, no 360 Scan). */
+let aNoter = (() => { try { return localStorage.getItem('aNoter') || 'carte'; } catch (e) { return 'carte'; } })();
+const majNoter = () => {
+  document.querySelectorAll('#choixNoter [data-n]').forEach(x => x.setAttribute('aria-pressed', x.dataset.n === aNoter));
+  const b = $('#btnScan'); if (b && b.lastChild) b.lastChild.textContent = aNoter === 'auto' ? 'Start autograph scan' : 'Start 360 Scan';
+  const et = document.querySelector('#accueil .etapes'); if (et) et.hidden = aNoter === 'auto';
+};
+document.querySelectorAll('#choixNoter [data-n]').forEach(b => b.onclick = () => { aNoter = b.dataset.n; try { localStorage.setItem('aNoter', aNoter); } catch (e) {} majNoter(); });
+majNoter();
 document.querySelectorAll('#choixType [data-type]').forEach(b => b.onclick = () => { type = b.dataset.type; document.querySelectorAll('#choixType [data-type]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 const urls = [];
 async function renderListe() {
@@ -103,10 +112,11 @@ async function exporter(tout) {
     for (const [nom, b] of Object.entries(c.coins || {})) { const chemin = `cartes/${c.id}/${nom}.jpg`; fichiers.push({ nom: chemin, donnees: b }); f[nom] = chemin; }
     for (const [nom, b] of Object.entries(c.bords || {})) { const chemin = `cartes/${c.id}/${nom}.jpg`; fichiers.push({ nom: chemin, donnees: b }); f[nom] = chemin; }
     for (const [nom, b] of Object.entries(c.annotes || {})) { const chemin = `cartes/${c.id}/annote-${nom}.jpg`; fichiers.push({ nom: chemin, donnees: b }); f['annote-' + nom] = chemin; }
+    if (c.signature && c.signature.photos) for (const x of c.signature.photos) { const chemin = `cartes/${c.id}/${x.nom}.jpg`; fichiers.push({ nom: chemin, donnees: x.blob }); f[x.nom] = chemin; }
     const brut = [];
     for (const x of c.brut || []) { const chemin = `cartes/${c.id}/brut/${x.nom}`; fichiers.push({ nom: chemin, donnees: x.blob }); brut.push(chemin); }
     if (c.brouillon) { cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: [], fichiers: {}, champs: {}, brouillon: true, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION }); continue; }
-    cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, lecture: c.lecture ? { ...c.lecture, texte: undefined } : null, texte_lu: c.lecture ? c.lecture.texte : null, centrage: c.centrage, notes: c.notes, mesures: c.mesures || null, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION });
+    cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, lecture: c.lecture ? { ...c.lecture, texte: undefined } : null, texte_lu: c.lecture ? c.lecture.texte : null, centrage: c.centrage, notes: c.notes, mesures: c.mesures || null, a_noter: c.a_noter || 'carte', signature: c.signature ? { ...c.signature, photos: c.signature.photos.map(x => ({ nom: x.nom, lampe: x.lampe, angle: x.angle })) } : null, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION });
   }
   fichiers.unshift({ nom: 'manifest.json', donnees: JSON.stringify({ format: 'capture-cartes', version: 4, version_app: APP_VERSION, exporte: new Date().toISOString(), cartes }, null, 1) });
   const zip = await Zip.creer(fichiers), nom = `lot-cartes-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.zip`;
@@ -147,8 +157,10 @@ $('#btnScan').onclick = async () => {
   if (approfondi() && type === 'carte') await demanderOrientation(); // asked here: iPhone only allows it right after a tap
   if (window.App && App.liberer) App.liberer(); // the catalogue files take memory the camera images need
   if (!(await ouvrirCamera())) return;
-  S = { exemplaire: App.aCertifier || null, categorie: type === 'carte' ? categorieAccueil() : '', faces: [], debut: Date.now(), idFiche: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, version_app: APP_VERSION, journal: [] } };
+  S = { exemplaire: App.aCertifier || null, categorie: type === 'carte' ? categorieAccueil() : '', faces: [], debut: Date.now(), idFiche: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, version_app: APP_VERSION, journal: [] },
+    aNoter, sig: [], sigFait: aNoter === 'carte' };
   nouvelleFace(0);
+  if (aNoter === 'auto') debutSignature();
   document.querySelectorAll('.onglet').forEach(x => x.hidden = true); $('#fiche').hidden = true; $('#vue').hidden = false;
   clearInterval(boucle); boucle = setInterval(analyser, R.periode);
 };
@@ -156,13 +168,14 @@ const journal = m => { if (S && S.diag) { S.diag.journal.push(`${((Date.now() - 
 /* "Stop": keeps everything already captured. */
 $('#btnFermer').onclick = () => {
   const aDeja = S && (S.faces.some(Boolean) || (S.vues && S.vues.centre));
+  if (S && S.aNoter === 'auto' && S.sig && S.sig.length) { clearInterval(boucle); boucle = null; regleLampe(false); return enregistrerSignatureSeule(); }
   if (!aDeja) { fermerCamera(); S = null; $('#vue').hidden = true; App.onglet('scan'); renderListe(); return; }
   journal('stop requested');
   regleLampe(false);
   if (S.phase !== 'retourner' && S.vues.centre && !S.faces[S.face]) { stockerFace(); sauverBrouillon(); }
   $('#retourne').hidden = true; clearInterval(boucle); boucle = null; setTimeout(assemblerTout, 30);
 };
-$('#btnTerminer').onclick = () => { if (S.phase === 'pro') return passerPro(); if (S.phase === 'balayage') return passerBalayage(); if (S.phase === 'lumext') return photoLumExt(); if (S.phase === 'coins') return passerCoin(); if (S.phase === 'bords') return passerBord(); if (S.phase === 'cercle') return finCercle(); if (S.phase === 'rasant') return passerRasant(); finFace(); };
+$('#btnTerminer').onclick = () => { if (S.phase === 'signature') return photoSignature(); if (S.phase === 'pro') return passerPro(); if (S.phase === 'balayage') return passerBalayage(); if (S.phase === 'lumext') return photoLumExt(); if (S.phase === 'coins') return passerCoin(); if (S.phase === 'bords') return passerBord(); if (S.phase === 'cercle') return finCercle(); if (S.phase === 'rasant') return passerRasant(); finFace(); };
 
 /* Short step screen between stages: "analysing… / validated", no result shown (results come at the end). */
 let pauseJusqua = 0;
@@ -260,6 +273,7 @@ function analyser() {
     petit.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, petit.width, petit.height);
     const E = { q: null, ok: false, msg: '', detail: '' };
     if (S.phase === 'pro') { analyserPro(E); S.dernier = E; dessiner(E); return; }
+    if (S.phase === 'signature') { analyserSignature(E); S.dernier = E; dessiner(E); return; }
     if (S.phase === 'balayage' || S.phase === 'lumext') { analyserExtra(E); S.dernier = E; dessiner(E); return; }
     if (S.phase === 'coins') { analyserCoin(E, k); S.dernier = E; dessiner(E); return; }
     if (S.phase === 'bords') { analyserBord(E, k); S.dernier = E; dessiner(E); return; }
@@ -580,6 +594,49 @@ async function photoLumExt() {
     if (S.extIdx >= 4) { S.extraOccupe = false; return finFace(); } etape('Turn the card', 'A quarter turn'); } finally { S.extraOccupe = false; }
 }
 
+/* ---------- Autograph views: taken by hand with the button, kept as photos for the autograph grade (to come) ---------- */
+const SIG_ETAPES = [
+  { cle: 'ensemble', titre: 'Whole card', aide: 'Card flat on the table, signature side up, the whole card in the picture. Phone light off.', lampe: false, seul: true },
+  { cle: 'proche', titre: 'Signature close up', aide: 'Phone straight above the signature, as close as it stays sharp, the whole signature in the picture. Phone light off.', lampe: false },
+  { cle: 'lumiere', titre: 'Signature with the light', aide: 'Same view with the phone light on: it shows smudges, fading and gaps in the ink.', lampe: true },
+  { cle: 'rasant', titre: 'Signature at a low angle', aide: 'Light on. Lower the phone toward the table (about 30°), signature in the middle of the screen: the light skims the ink and shows the pen groove.', lampe: true },
+  { cle: 'uv', titre: 'Signature under UV', aide: 'Room dark, phone light off, UV lamp shining on the signature.', lampe: false, pro: true }];
+const etapesSig = () => SIG_ETAPES.filter(e => (!e.seul || S.aNoter === 'auto') && (!e.pro || proActif()));
+function debutSignature() {
+  S.phase = 'signature'; S.sigIdx = 0; const e = etapesSig()[0]; regleLampe(e.lampe);
+  $('#titre').textContent = 'Autograph'; $('#btnTerminer').textContent = 'Take photo'; $('#btnTerminer').disabled = false;
+  etape('Autograph', S.aNoter === 'auto' ? 'A few photos of the signature' : 'Now a few photos of the signature');
+}
+function analyserSignature(E) {
+  const L = etapesSig(), e = L[S.sigIdx]; if (!e) return;
+  E.msg = `${e.titre} · ${S.sigIdx + 1} / ${L.length}`; E.detail = e.aide + ' Then tap “Take photo”.'; E.ok = true;
+}
+async function photoSignature() {
+  if (S.extraOccupe) return; const L = etapesSig(), e = L[S.sigIdx]; if (!e) return; S.extraOccupe = true;
+  try {
+    const c = copieVideo(2400), blob = await versBlob(c, 0.92); c.width = c.height = 0;
+    S.sig.push({ nom: `signature-${e.cle}`, blob, lampe: !!lampe, angle: inclinaison != null ? Math.round(inclinaison) : null }); journal(`autograph view ${e.cle}`);
+    S.sigIdx++;
+    if (S.sigIdx >= L.length) { S.sigFait = true; regleLampe(false); S.extraOccupe = false; return finSignature(); }
+    const n = L[S.sigIdx]; await regleLampe(n.lampe); etape(n.titre, `${S.sigIdx + 1} / ${L.length}`);
+  } finally { S.extraOccupe = false; }
+}
+function finSignature() {
+  if (S.aNoter === 'auto') { clearInterval(boucle); boucle = null; etape('Autograph', 'Captured · saving'); setTimeout(enregistrerSignatureSeule, 1300); return; }
+  S.phase = 'cercle'; finFace(); // card + auto: back to the end of the front side, then the flip
+}
+/* Autograph only: no 360 Scan, so no card grade. The photos are kept with the scan for the autograph grade. */
+async function enregistrerSignatureSeule() {
+  fermerCamera();
+  const ens = S.sig.find(x => x.nom === 'signature-ensemble') || S.sig[0];
+  let miniB = null; try { const bmp = await createImageBitmap(ens.blob), t = document.createElement('canvas'); t.width = bmp.width; t.height = bmp.height; t.getContext('2d').drawImage(bmp, 0, 0); miniB = await versBlob(mini(t), 0.8); t.width = t.height = 0; } catch (e) { console.error(e); }
+  S.resultat = { categorie: S.categorie || '', images: [ens.blob], minis: [miniB || ens.blob], surfaces: {}, coins: {}, bords: {}, centrage: null, notes: null, faces: ['recto'], capture: [], incomplet: false, brut: [],
+    diag: { ...S.diag, duree_s: Math.round((Date.now() - S.debut) / 1000) }, annotes: {}, mesures: null, empreinte: null };
+  S.assemble = true;
+  try { await DB.put(enregistrement({})); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
+  afficherFiche();
+}
+
 /* ---------- End of a side, flip ---------- */
 /* Raw images of finished sides are stored right away: if assembly fails (memory), nothing is lost. */
 let brouillonEnCours = Promise.resolve();
@@ -621,6 +678,7 @@ function stockerFace() {
 }
 function finFace() {
   if (!S.vues.centre || !['cercle', 'cadre', 'rasant', 'balayage', 'lumext', 'pro'].includes(S.phase)) return;
+  if (S.face === 0 && !S.sigFait) return debutSignature(); // card + auto: the signature views, before the flip
   regleLampe(false); stockerFace(); journal(`side ${S.faces[S.face].nom} finished (${S.ticks.size} segments)`);
   sauverBrouillon();
   if (S.face + 1 < TYPES[type].faces.length) {
@@ -651,7 +709,7 @@ function dessiner(E) {
   croquis(x, r);
   if (S.phase === 'balayage') return dessinerBalayage(x, r);
   if (S.phase === 'pro') return dessinerPro(x, r);
-  if (S.phase === 'lumext') return;
+  if (S.phase === 'lumext' || S.phase === 'signature') return;
   if (S.phase === 'coins') return dessinerCoin(x, r, E, P);
   if (S.phase === 'bords') return dessinerBord(x, r, E, P);
   let cibleTick = null;
@@ -850,7 +908,8 @@ function enregistrement(champs) {
   const R2 = S.resultat;
   return { id: S.idFiche, type, cree: new Date(S.debut).toISOString(), faces: R2.faces, images: R2.images, mini: R2.minis, surfaces: R2.surfaces, coins: R2.coins, bords: R2.bords,
     notes: R2.notes, champs, lecture: R2.lecture || null, centrage: R2.centrage, capture: R2.capture, incomplet: R2.incomplet, brut: R2.brut, diag: R2.diag, version_app: APP_VERSION,
-    annotes: R2.annotes || {}, mesures: R2.mesures || null, empreinte: R2.empreinte || null };
+    annotes: R2.annotes || {}, mesures: R2.mesures || null, empreinte: R2.empreinte || null,
+    a_noter: S.aNoter || 'carte', signature: S.aNoter && S.aNoter !== 'carte' ? { photos: (S.sig || []).map(x => ({ nom: x.nom, blob: x.blob, lampe: x.lampe, angle: x.angle })), note: null, authenticite: null, statut: 'coming soon' } : null };
 }
 
 /* Confidence of each sub-grade, from what could actually be measured, and the step to redo when it is low. */
@@ -903,8 +962,14 @@ function afficherFiche() {
     $('#gNote').textContent = f == null ? '—' : String(f); $('#gLib').textContent = LIB(f);
     repetition(R2);
   } else $('#sousNotes').innerHTML = '';
+  if (S.aNoter && S.aNoter !== 'carte') {
+    const ph = (S.sig || []).map(x => `<figure><img alt="${esc(x.nom)}" src="${u(x.blob)}"><figcaption>${esc(x.nom.replace('signature-', '').replace('ensemble', 'whole card').replace('proche', 'close up').replace('lumiere', 'with light').replace('rasant', 'low angle').replace('uv', 'UV'))}</figcaption></figure>`).join('');
+    const bloc = `<h2>Autograph</h2><div class="crit"><div class="crit-n"><b>—</b><span>Autograph</span></div><div><ul><li>Autograph grade: coming soon. The photos below are kept with this scan and will be graded when the autograph grade is ready.</li><li>Authenticity: can't tell yet.</li></ul></div></div>${ph ? `<div class="coinsZoom">${ph}</div>` : ''}`;
+    if (S.aNoter === 'auto') $('#sousNotes').innerHTML = `<h2>Autograph scan</h2><p class="small">Autograph only: the card itself was not scanned in 360°, so it has no card grade.</p>` + bloc.replace('<h2>Autograph</h2>', '');
+    else $('#sousNotes').insertAdjacentHTML('beforeend', bloc);
+  }
   $('#form').reset(); if (R2.categorie) $('#fCat').value = R2.categorie; appliquerProfil(R2.categorie || $('#fCat').value); $('#refInfo').textContent = ''; $('#lectureInfo').textContent = ''; $('#lectureCands').innerHTML = ''; document.querySelectorAll('.suggere').forEach(e => e.classList.remove('suggere'));
-  $('#ficheTitre').textContent = (type === 'carte' ? 'Card scanned' : 'Slab scanned') + (R2.incomplet ? ' (partial)' : '');
+  $('#ficheTitre').textContent = S.aNoter === 'auto' ? 'Autograph scanned' : (type === 'carte' ? 'Card scanned' : 'Slab scanned') + (R2.incomplet ? ' (partial)' : '');
   if (S.noir) { const p = document.createElement('p'); p.className = 'alerte'; p.textContent = 'The phone ran short of memory while putting the images together, so they came out black and the card could not be graded. The raw images are kept: export the scan (button on the Scan tab). Then close other apps and scan again.'; $('#faces').before(p); }
   $('#ficheInfo').textContent = 'Already saved on the phone' + (R2.brut.length ? `, with ${R2.brut.length} raw images (diagnostic mode)` : '') + '. Fill in the details if you wish.';
   $('#vue').hidden = true; $('#fiche').hidden = false; scrollTo(0, 0);
@@ -1020,7 +1085,7 @@ addEventListener('pagehide', fermerCamera);
 
 window.Capture = { renderListe, exporter, esc, TYPES, cat: () => CAT, joueurs: () => joueurParNom, version: APP_VERSION, profilDe, PROFILS, TCG };
 renderListe();
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); }).catch(() => {}); let rechargee = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (rechargee || !navigator.serviceWorker.controller) return; rechargee = true; const sur = ['accueil','biblio','catalogue','learn','games','compte'].some(i => { const e = document.getElementById(i); return e && !e.hidden; }); if (sur && !document.querySelector('video[srcObject], .modal:not([hidden])')) location.reload(); }); }
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); }).catch(() => {}); let rechargee = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (rechargee || !navigator.serviceWorker.controller) return; rechargee = true; const sur = ['accueil','biblio','catalogue','market','learn','games','compte'].some(i => { const e = document.getElementById(i); return e && !e.hidden; }); if (sur && !document.querySelector('video[srcObject], .modal:not([hidden])')) location.reload(); }); }
 }
 
 /* reference sheet: shown inside the app with a way back (a PDF opened from the installed app has no back button on iPhone) */

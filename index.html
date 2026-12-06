@@ -102,6 +102,8 @@ body:has(#vue:not([hidden])) #tabs,body:has(#fiche:not([hidden])) #tabs{display:
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;background:var(--panel);border-top:1px solid var(--line);padding:8px 6px calc(env(safe-area-inset-bottom) + 10px)}
 #tabs button{border:0;background:transparent;box-shadow:none;min-height:50px;flex-direction:column;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mute);padding:2px;border-radius:10px}
 #tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.selecteur{display:flex;flex-direction:column;gap:4px;margin:10px 0}.legende{font-size:13px;font-weight:600;color:var(--mute)}
+.bientot{display:flex;flex-direction:column;align-items:center;gap:10px;padding:40px 16px;color:var(--mute);text-align:center}.bientot b{font:700 20px "Space Grotesk";color:var(--ink)}.lienCat{margin-top:14px;width:100%;background:linear-gradient(180deg,#171D30,#0F1422);border:1px solid var(--line);border-radius:14px}
 #tabs button[aria-current=page]{color:#FF9A3D;font-weight:700}
 #tabs button.centre{justify-content:flex-end;gap:4px;margin-top:-26px}
 #tabs .rondScan{width:62px;height:62px;flex:none;border-radius:50%;border:4px solid var(--bg);background:var(--grad);color:var(--on-orange);box-shadow:0 6px 20px rgba(255,122,26,.45);display:flex;align-items:center;justify-content:center}
@@ -229,7 +231,8 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
    <optgroup label="Trading card games"><option>Digimon</option><option>Disney Lorcana</option><option>Dragon Ball</option><option>Flesh and Blood</option><option>Gundam</option><option>Magic: The Gathering</option><option>Naruto (Kayou)</option><option>One Piece</option><option>Pokémon</option><option>Riftbound</option><option>Saint Seiya</option><option>Star Wars: Unlimited</option><option>Union Arena</option><option>Weiss Schwarz</option><option>Yu-Gi-Oh!</option><option>Other TCG</option></optgroup>
    <optgroup label="Non-sport"><option>Marvel / comics</option><option>Movies and TV</option><option>Star Wars</option><option>Other non-sport</option></optgroup>
   </select></div>
- <div class="seg" id="choixType" role="group" aria-label="Raw or graded"><button type="button" data-type="carte" aria-pressed="true">Raw card</button><button type="button" data-type="boitier" aria-pressed="false">Graded slab</button></div>
+ <div class="selecteur"><span class="legende" id="lgEtat">Card state</span><div class="seg" id="choixType" role="group" aria-labelledby="lgEtat"><button type="button" data-type="carte" aria-pressed="true">Raw card</button><button type="button" data-type="boitier" aria-pressed="false">Graded slab</button></div></div>
+ <div class="selecteur"><span class="legende" id="lgNoter">What to grade</span><div class="seg" id="choixNoter" role="group" aria-labelledby="lgNoter"><button type="button" data-n="carte" aria-pressed="true">Card</button><button type="button" data-n="carte+auto" aria-pressed="false">Card + auto</button><button type="button" data-n="auto" aria-pressed="false">Auto only</button></div></div>
  <div class="etapes panel" aria-label="The 5 steps of each side">
   <div><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="5" width="14" height="22" rx="2"/></svg>Overview</div>
   <div><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 24V10a2 2 0 0 1 2-2h14"/><circle cx="10" cy="10" r="5" class="o"/></svg>Corners</div>
@@ -238,7 +241,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
   <div><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 9l14 3-3 14-14-3z"/><path d="M4 28h24" class="o"/></svg>Low light</div>
  </div>
  <button type="button" class="prim" id="btnScan" style="width:100%"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8.5" y="7.5" width="7" height="9" rx="1"/></svg>Start 360 Scan</button>
- <div class="seg" id="profondeur" role="group" aria-label="Scan depth"><button type="button" data-p="standard" aria-pressed="true">Standard</button><button type="button" data-p="deep" aria-pressed="false">Deep</button><button type="button" data-p="pro" aria-pressed="false">Pro · lamp + UV</button></div>
+ <div class="selecteur"><span class="legende" id="lgNiveau">Scan level</span><div class="seg" id="profondeur" role="group" aria-labelledby="lgNiveau"><button type="button" data-p="standard" aria-pressed="true">Standard</button><button type="button" data-p="deep" aria-pressed="false">Deep</button><button type="button" data-p="pro" aria-pressed="false">Pro · lamp + UV</button></div></div>
  <p class="small" id="profondeurInfo" style="margin:6px 2px 0"></p>
  <div hidden><input type="checkbox" id="approfondi"><input type="checkbox" id="scanPro"></div>
  <p class="small err" id="errCam"></p>
@@ -264,10 +267,11 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <div id="bFiltresBloc" hidden><div class="g3"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div id="bLigueBloc" hidden><label for="bLigue" class="lLigue">League</label><select id="bLigue"><option value="">All</option></select></div><div><label for="bFab">Maker</label><select id="bFab"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="annee">Year</option><option value="note">Grade</option><option value="nom">Name</option></select></div></div></div>
  <div class="chips" id="bStatut" role="group" aria-label="Status"><button type="button" data-s="" aria-pressed="true">All</button><button type="button" data-s="certified" aria-pressed="false">Certified</button><button type="button" data-s="not_certified" aria-pressed="false">Not certified</button><button type="button" data-s="to_identify" aria-pressed="false">To identify</button></div>
  <div class="liste" id="bListe"></div>
+ <button type="button" class="ligne panel lienCat" data-a="catalogue"><div><b>Browse the catalogue</b><span>Find a card or a set and add it to your library or watchlist.</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
 </section>
 
 <section id="catalogue" class="ecran onglet" data-onglet="catalogue" hidden>
- <div class="tete"><h1>Catalogue</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+ <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Catalogue</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
  <p class="small" id="catInfo" style="margin:0 0 10px"></p>
  <label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="kRech" type="search" placeholder="Player, set, year, number" aria-label="Search the catalogue"></label>
  <div class="chips filtres" role="group" aria-label="Filters">
@@ -313,6 +317,10 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  </div>
 </section>
 
+<section id="market" class="ecran onglet" data-onglet="market" hidden>
+ <div class="tete"><h1>Market</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+ <div class="panel bientot"><svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M3 12.5V4h8.5L21 13.5 13.5 21z"/><path d="M7.5 8.5h.01" stroke-width="2.6"/></svg><b>Coming soon</b></div>
+</section>
 <section id="games" class="ecran onglet" data-onglet="games" hidden>
  <div class="tete"><h1>Games</h1><span class="small reseau"></span><span class="pts" id="ptsTotal" hidden></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
  <p class="small" style="margin:0 0 10px">Four games, 10 rounds each. Play mixed or pick a card type.</p>
@@ -382,7 +390,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 
 <nav id="tabs" aria-label="Main">
  <button type="button" data-tab="library"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="6" height="16" rx="1"/><rect x="11" y="4" width="4" height="16" rx="1"/><path d="M17 5l3 .8-3.2 14.4-3-.8z"/></svg>Library</button>
- <button type="button" data-tab="catalogue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>Catalogue</button>
+ <button type="button" data-tab="market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5V4h8.5L21 13.5 13.5 21z"/><path d="M7.5 8.5h.01" stroke-width="2.6"/></svg>Market</button>
  <button type="button" data-tab="scan" class="centre"><span class="rondScan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8.5" y="7.5" width="7" height="9" rx="1"/></svg></span>Scan</button>
  <button type="button" data-tab="learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.5V16c3 2 7 2 10 0v-4.5"/></svg>Learn</button>
  <button type="button" data-tab="games"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><path d="M15.5 11h.01M18 14h.01" stroke-width="2.6"/></svg>Games</button>

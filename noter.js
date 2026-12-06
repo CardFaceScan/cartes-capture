@@ -39,6 +39,7 @@ function speciale(carte) {
   if (/m[ée]tal(?!lis)/.test(m) && !/feuille/.test(m)) k.push('metal');
   return k.length ? k : null;
 }
+const IMPRESSION_COMPTEE = false;
 function noter(res, faces, o) {
     let centrage = null, notes = null, mesures = null;
     const cr = Assemblage.centrage(res[0].canvas, o.ratio), cv = res[1] ? Assemblage.centrage(res[1].canvas, o.ratio) : null;
@@ -78,6 +79,9 @@ function noter(res, faces, o) {
     // warp: only a strong bow lowers the surface grade (PSA tolerates a slight one)
     if (notes.surface != null && pireBomb && pireBomb.niveau === 'strong') { notes.surface = Math.min(notes.surface, 7); notes.raisons && notes.raisons.surface.push(`Card not lying flat: bowed by about ${pireBomb.hauteur_mm.toFixed(1)} mm.`); }
     else if (pireBomb && pireBomb.niveau === 'slight' && notes.raisons) notes.raisons.surface.push(`Slight bow (about ${pireBomb.hauteur_mm.toFixed(1)} mm): usually tolerated.`);
+    /* Print defects count in Surface (user's rule, 7 Dec 2026): a print line caps Surface at 9, a strong one at 8.5.
+       Off until the detector is validated on real cards: on the first test (9 cards) both lines found were artwork edges. */
+    if (IMPRESSION_COMPTEE && impression.length && notes.surface != null) notes.surface = Math.min(notes.surface, impression.some(d => d.force >= 9) ? 8.5 : 9);
     if (impression.length && notes.raisons) notes.raisons.surface.push(`Possible factory print line${impression.length > 1 ? 's' : ''} (${impression.map(d => d.texte.split(':')[0]).join(', ')}): check by eye.`);
     // grades: BGS style, PSA style, our own scale with qualifiers
     notes.globale = Notes.globale(notes); notes.provisoire = notes.globale == null ? Notes.globalePartielle(notes) : null;

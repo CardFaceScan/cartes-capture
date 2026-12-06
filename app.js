@@ -162,15 +162,15 @@ const ONGLETS = { library: '#biblio', catalogue: '#catalogue', scan: '#accueil',
 let rafraichir = false;
 function onglet(t, empiler) {
   if (!ONGLETS[t]) t = 'scan';
-  if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'catalogue', 'scan', 'learn', 'games'].includes(t)) pile = [];
+  if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'market', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu'].includes(t) ? (pile.find(x => ['library', 'catalogue', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
+  const racine = ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'catalogue'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'catalogue', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'learn') renderStats();
   if (t === 'library') renderBiblio(); if (t === 'catalogue') renderCatalogue(); if (t === 'compte') renderCompte(); if (t === 'scan') { bandeauCertif(); if (window.Capture) Capture.renderListe(); }
-  try { localStorage.setItem('onglet', ['library', 'catalogue', 'scan', 'learn', 'games'].includes(t) ? t : racine); } catch (e) {}
+  try { localStorage.setItem('onglet', ['library', 'market', 'scan', 'learn', 'games'].includes(t) ? t : racine); } catch (e) {}
   scrollTo(0, 0);
 }
 function retour() { const p = pile.pop(); onglet(p || 'scan'); }
@@ -280,11 +280,12 @@ function ligneRef(r, watched) {
 $('#bVue').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; bVue = b.dataset.v; document.querySelectorAll('#bVue [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBiblio(); });
 $('#bStatut').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; bStatut = b.dataset.s; document.querySelectorAll('#bStatut [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBiblio(); });
 ['#bRech', '#bCat', '#bLigue', '#bFab', '#bTri'].forEach(s => $(s).addEventListener('input', () => renderBiblio()));
+document.querySelector('#biblio .lienCat').onclick = () => onglet('catalogue', true);
 $('#btnAjout').onclick = () => { $('#menuAjout').hidden = !$('#menuAjout').hidden; };
 $('#menuAjout').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; $('#menuAjout').hidden = true;
   if (b.dataset.a === 'rapide') { viderAjout(); onglet('ajout', true); }
-  if (b.dataset.a === 'catalogue') { onglet('catalogue'); setTimeout(() => $('#kRech').focus(), 50); }
+  if (b.dataset.a === 'catalogue') { onglet('catalogue', true); setTimeout(() => $('#kRech').focus(), 50); }
   if (b.dataset.a === 'scan') { App.aCertifier = null; onglet('scan'); }
 });
 document.addEventListener('click', e => {
@@ -302,9 +303,9 @@ async function ouvrirEx(id) {
   const photos = s && s.images ? s.images.map((b, i) => `<figure><img alt="${esc(s.faces[i])}" src="${url(ann[s.faces[i]] || b)}"><figcaption>${i ? 'Back' : 'Front'}</figcaption></figure>`).join('')
     : (x.photos || []).map((b, i) => `<figure><img alt="${i ? 'back' : 'front'}" src="${url(b)}"><figcaption>${i ? 'Back' : 'Front'} (quick photo)</figcaption></figure>`).join('');
   const sousN = cert ? `<div class="globale"><b>${esc(noteScan(s))}</b><span>Certified grade · our scale</span><small>Scan of ${esc(String(s.cree).slice(0, 10))}${N.bgs != null ? ' · BGS style ≈ ' + esc(N.bgs) : ''}${N.psa ? ' · PSA style ≈ ' + esc(N.psa.note) : ''}</small></div>
-    <div class="notes">${[['Centering', N.centrage], ['Corners', N.coins], ['Edges', N.bords], ['Surface', N.surface]].map(([l, v]) => `<div><b>${v == null ? '—' : esc(v)}</b><span>${l}</span></div>`).join('')}<div><b>${esc(noteScan(s))}</b><span>Grade</span></div></div>`
+    <div class="notes">${[['Centering', N.centrage], ['Corners', N.coins], ['Edges', N.bords], ['Surface', N.surface]].map(([l, v]) => `<div><b>${v == null ? '—' : esc(v)}</b><span>${l}</span></div>`).join('')}<div><b>${esc(noteScan(s))}</b><span>Grade</span></div></div>` + (s.signature ? `<p class="small">Autograph: grade coming soon (${s.signature.photos.length} photos kept with the scan). Authenticity: can't tell yet.</p>` : '')
     + (N.defauts && N.defauts.length ? `<ol class="defauts">${N.defauts.map(d => `<li class="${d.grave ? 'grave' : ''}"><b>${d.face === 'recto' ? 'F' : 'B'}${d.numero ?? ''}</b> ${esc(d.texte)}</li>`).join('')}</ol>` : '')
-    : `<p class="alerte">Not certified: ${x.origine === 'rapide' ? 'quick photos are not detailed enough to grade the card.' : x.origine === 'catalogue' ? 'added from the catalogue, without photos.' : s && s.notes && s.notes.speciale ? 'special card (' + esc(s.notes.speciale) + '), no overall grade could be measured.' : 'the scan was not complete enough for an overall grade.'} Use “Certify this card” for a full guided scan.</p>`;
+    : `<p class="alerte">Not certified: ${x.origine === 'rapide' ? 'quick photos are not detailed enough to grade the card.' : x.origine === 'catalogue' ? 'added from the catalogue, without photos.' : s && s.a_noter === 'auto' ? 'autograph scan only, the autograph grade is coming soon.' : s && s.notes && s.notes.speciale ? 'special card (' + esc(s.notes.speciale) + '), no overall grade could be measured.' : 'the scan was not complete enough for an overall grade.'} Use “Certify this card” for a full guided scan.</p>`;
   const v = k => esc(x.champs[k] || '');
   $('#copie').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
    <h1>${esc(nomEx(x) || (r ? (r.joueurs || []).join(', ') : 'Card'))}</h1>
