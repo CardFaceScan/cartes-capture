@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.16';
+const APP_VERSION = 'v11.17';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
