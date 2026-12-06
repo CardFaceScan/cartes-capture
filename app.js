@@ -21,6 +21,7 @@ const ligueEx = x => { const c = x.champs || {}; if (c.ligue) return c.ligue; if
 /* the League field under a Category field: shown for sports that have leagues, kept when still valid */
 function majLigue(selCat, selLigue, bloc) {
   const cat = $(selCat).value, el = $(selLigue), v = el.value, L = window.Ligues ? Ligues.de(cat) : [];
+  const lab = $(bloc).querySelector('label'); if (lab) lab.textContent = /^(Combat|Other) sports$/.test(cat) ? 'Sport' : selLigue === '#bLigue' ? 'League' : 'League / competition';
   $(bloc).hidden = !L.length; if (!L.length) { el.innerHTML = ''; el.dataset.cat = ''; return; }
   if (el.dataset.cat !== cat) { el.innerHTML = Ligues.options(cat, v); el.dataset.cat = cat; el.value = L.some(l => l.nom === v) ? v : ''; }
 }
@@ -80,7 +81,7 @@ function indexer() {
   prodParId = {};
   for (const F of FICHIERS) {
     if (F.cartes.some((r, i) => i && r[0] < F.cartes[i - 1][0])) F.cartes.sort((x, y) => x[0] - y[0]); // rows grouped by set
-    F.produits.forEach(p => { if (p.categorie === 'Other sport' && /olympi/i.test(p.nom || '')) p.categorie = 'Olympic sports'; }); // the old catch-all category is gone
+    F.produits.forEach(p => { const m = window.Ligues && Ligues.migrer(p.categorie); if (m) p.categorie = m[0]; }); // older sport categories, now grouped
     F.P = F.produits.map((p, pi) => { const se = { id: p.id, nom: p.nom, libelle: p.nom, saison: p.saison, fabricant: p.fabricant, categorie: p.categorie, produit: p }; serieParId[p.id] = se; prodParId[p.id] = { F, pi }; return se; });
     F.ptxt = F.produits.map(p => norm([p.nom, p.saison, p.annee, ...Object.values(p.noms || {}), p.code, p.categorie, p.fabricant, ...(p.sections || []).flatMap(sc => [sc.nom, sc.rarete])].join(' ')));
     F.ntxt = (F.noms || []).map(o => norm(Object.values(o || {}).join(' ')));
@@ -689,10 +690,10 @@ async function jeuxDonnees() {
     const s = x.dernier_scan ? sc[x.dernier_scan] : null, r = x.carte_ref && getRef(x.carte_ref), se = r ? serieParId[r.serie_id] || {} : {};
     const imgs = s && s.images && s.images.length ? s.images : x.photos || [];
     const officielle = x.officiel && parseFloat(String(x.officiel.note).replace(',', '.'));
-    const note = isFinite(officielle) ? officielle : certifie(x, sc) ? noteScan(s) : null;
+    const note = Number.isFinite(officielle) ? officielle : certifie(x, sc) ? noteScan(s) : null;
     return { id: x.id, imgs: imgs.slice(0, 2), cat: x.champs.categorie || se.categorie || '', nom: x.champs.joueur || (r ? (r.joueurs || [])[0] : '') || '',
       saison: x.champs.saison || se.saison || '', serie: x.champs.serie || se.nom || '', numero: x.champs.numero || (r ? r.numero : '') || '', variante: x.champs.variante || (r ? r.section : '') || '',
-      note, noteSrc: isFinite(officielle) ? `${x.officiel.organisme} ${x.officiel.note}` : note != null ? 'SpiralGrade' : '',
+      note, noteSrc: Number.isFinite(officielle) ? `${x.officiel.organisme} ${x.officiel.note}` : note != null ? 'SpiralGrade' : '',
       sous: s && s.notes ? { Centering: s.notes.centrage, Corners: s.notes.coins, Edges: s.notes.bords, Surface: s.notes.surface } : null, defauts: s && s.notes && s.notes.defauts ? s.notes.defauts.map(d => d.texte).slice(0, 3) : [], annee: parseInt(x.champs.saison, 10) || '', rarete: '' };
   }).filter(c => c.imgs.length);
   // the game catalogues of these cards give the wrong answers: fetched once when online, then kept
@@ -787,6 +788,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { if (window.Vision) for (const o of (await DB.tout('donnees')).filter(o => String(o.id).startsWith('empreintes-') && o.json)) Vision.charger(JSON.parse(o.json)); } catch (e) { console.error(e); }
   for (let i = 0; i < 20 && !indexer(); i++) await new Promise(r => setTimeout(r, 150));
   try { await migrer(); } catch (e) { console.error(e); }
+  try { if (window.Ligues) for (const x of await tous('exemplaires')) { const m = Ligues.migrer(x.champs.categorie); if (m) { x.champs.categorie = m[0]; if (m[1] && !x.champs.ligue) x.champs.ligue = m[1]; await DB.put(x, 'exemplaires'); } } } catch (e) { console.error(e); }
   debut();
 });
 })();

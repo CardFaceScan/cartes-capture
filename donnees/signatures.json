@@ -379,65 +379,74 @@
 {
 "id": "Q4203",
 "nom": "Felix Baumgartner",
-"sport": "Boxing",
+"sport": "Combat sports",
 "fichier": "Autogramm Felix Baumgarten 502.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/f/fe/Autogramm_Felix_Baumgarten_502.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/f/fe/Autogramm_Felix_Baumgarten_502.png",
+"ligue": "Boxing"
 },
 {
 "id": "Q452772",
 "nom": "Rubin Carter",
-"sport": "Boxing",
+"sport": "Combat sports",
 "fichier": "Rubin Hurricane Carter signature.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/1/17/Rubin_Hurricane_Carter_signature.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/1/17/Rubin_Hurricane_Carter_signature.png",
+"ligue": "Boxing"
 },
 {
 "id": "Q388359",
 "nom": "Artur Beterbiev",
-"sport": "Boxing",
+"sport": "Combat sports",
 "fichier": "Автограф Артура Бетербиева.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/%D0%90%D0%B2%D1%82%D0%BE%D0%B3%D1%80%D0%B0%D1%84_%D0%90%D1%80%D1%82%D1%83%D1%80%D0%B0_%D0%91%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D0%B8%D0%B5%D0%B2%D0%B0.svg/500px-%D0%90%D0%B2%D1%82%D0%BE%D0%B3%D1%80%D0%B0%D1%84_%D0%90%D1%80%D1%82%D1%83%D1%80%D0%B0_%D0%91%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D0%B8%D0%B5%D0%B2%D0%B0.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/%D0%90%D0%B2%D1%82%D0%BE%D0%B3%D1%80%D0%B0%D1%84_%D0%90%D1%80%D1%82%D1%83%D1%80%D0%B0_%D0%91%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D0%B8%D0%B5%D0%B2%D0%B0.svg/500px-%D0%90%D0%B2%D1%82%D0%BE%D0%B3%D1%80%D0%B0%D1%84_%D0%90%D1%80%D1%82%D1%83%D1%80%D0%B0_%D0%91%D0%B5%D1%82%D0%B5%D1%80%D0%B1%D0%B8%D0%B5%D0%B2%D0%B0.svg.png",
+"ligue": "Boxing"
 },
 {
 "id": "Q1371363",
 "nom": "Mickey Cohen",
-"sport": "Boxing",
+"sport": "Combat sports",
 "fichier": "Mickey Cohen signature.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Mickey_Cohen_signature.svg/500px-Mickey_Cohen_signature.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Mickey_Cohen_signature.svg/500px-Mickey_Cohen_signature.svg.png",
+"ligue": "Boxing"
 },
 {
 "id": "Q726333",
 "nom": "Corrie Sanders",
-"sport": "Boxing",
+"sport": "Combat sports",
 "fichier": "Corrie Sanders signature.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Corrie_Sanders_signature.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Corrie_Sanders_signature.png",
+"ligue": "Boxing"
 },
 {
 "id": "Q654686",
 "nom": "Billy Conn",
-"sport": "Boxing",
+"sport": "Combat sports",
 "fichier": "BillyConn.jpg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/d/da/BillyConn.jpg"
+"url": "https://upload.wikimedia.org/wikipedia/commons/d/da/BillyConn.jpg",
+"ligue": "Boxing"
 },
 {
 "id": "Q231036",
 "nom": "Martina Sáblíková",
-"sport": "Cycling",
+"sport": "Other sports",
 "fichier": "Martina Sáblíková - podpis.jpg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/3/34/Martina_S%C3%A1bl%C3%ADkov%C3%A1_-_podpis.jpg"
+"url": "https://upload.wikimedia.org/wikipedia/commons/3/34/Martina_S%C3%A1bl%C3%ADkov%C3%A1_-_podpis.jpg",
+"ligue": "Cycling – Tour de France"
 },
 {
 "id": "Q931556",
 "nom": "Elia Viviani",
-"sport": "Cycling",
+"sport": "Other sports",
 "fichier": "Unterschrift Elia Viviani ehemaliger italienischer Bahn- und Straßenradrennfahrer.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/8/88/Unterschrift_Elia_Viviani_ehemaliger_italienischer_Bahn-_und_Stra%C3%9Fenradrennfahrer.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/8/88/Unterschrift_Elia_Viviani_ehemaliger_italienischer_Bahn-_und_Stra%C3%9Fenradrennfahrer.png",
+"ligue": "Cycling – Tour de France"
 },
 {
 "id": "Q669385",
 "nom": "Franco Testa",
-"sport": "Cycling",
+"sport": "Other sports",
 "fichier": "Signature of Franco Testa in the 1960s (cropped).jpg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/9/9c/Signature_of_Franco_Testa_in_the_1960s_%28cropped%29.jpg"
+"url": "https://upload.wikimedia.org/wikipedia/commons/9/9c/Signature_of_Franco_Testa_in_the_1960s_%28cropped%29.jpg",
+"ligue": "Cycling – Tour de France"
 },
 {
 "id": "Q209518",
@@ -736,16 +745,18 @@
 {
 "id": "Q3526023",
 "nom": "Khabib Nurmagomedov",
-"sport": "MMA / UFC",
+"sport": "Combat sports",
 "fichier": "Khabib Nurmagomedov signature.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Khabib_Nurmagomedov_signature.svg/500px-Khabib_Nurmagomedov_signature.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Khabib_Nurmagomedov_signature.svg/500px-Khabib_Nurmagomedov_signature.svg.png",
+"ligue": "MMA – UFC"
 },
 {
 "id": "Q285450",
 "nom": "Jon Jones",
-"sport": "MMA / UFC",
+"sport": "Combat sports",
 "fichier": "HEIF Image.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/3/34/HEIF_Image.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/3/34/HEIF_Image.png",
+"ligue": "MMA – UFC"
 },
 {
 "id": "Q9671",
@@ -2395,135 +2406,154 @@
 {
 "id": "Q44176",
 "nom": "Hulk Hogan",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Hulk Hogan's signature.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Hulk_Hogan%27s_signature.svg/500px-Hulk_Hogan%27s_signature.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Hulk_Hogan%27s_signature.svg/500px-Hulk_Hogan%27s_signature.svg.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q44304",
 "nom": "The Undertaker",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "The Undertaker Signature.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/f/fe/The_Undertaker_Signature.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/f/fe/The_Undertaker_Signature.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q44430",
 "nom": "Vince McMahon",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Signature of Vince McMahon.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/Signature_of_Vince_McMahon.svg/500px-Signature_of_Vince_McMahon.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/Signature_of_Vince_McMahon.svg/500px-Signature_of_Vince_McMahon.svg.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q83816",
 "nom": "A.J. Styles",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Aj Styles Signature.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/4/43/Aj_Styles_Signature.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/4/43/Aj_Styles_Signature.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q2277711",
 "nom": "Paige",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "WWE Paige Signature.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/3/37/WWE_Paige_Signature.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/3/37/WWE_Paige_Signature.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q16525974",
 "nom": "Alexa Bliss",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Alexis Kaufman Signature.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/1/10/Alexis_Kaufman_Signature.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/1/10/Alexis_Kaufman_Signature.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q352713",
 "nom": "Scott Hall",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Scott Hall Signature.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/1/15/Scott_Hall_Signature.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/1/15/Scott_Hall_Signature.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q713479",
 "nom": "Jimmy Savile",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Jimmy Savile's signature.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/1/18/Jimmy_Savile%27s_signature.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/1/18/Jimmy_Savile%27s_signature.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q30647464",
 "nom": "Bianca Belair",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Bianca Belair Signature.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ef/Bianca_Belair_Signature.svg/500px-Bianca_Belair_Signature.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ef/Bianca_Belair_Signature.svg/500px-Bianca_Belair_Signature.svg.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q270731",
 "nom": "Ashley Massaro",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Signature of Ashley Massaro.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/Signature_of_Ashley_Massaro.svg/500px-Signature_of_Ashley_Massaro.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/Signature_of_Ashley_Massaro.svg/500px-Signature_of_Ashley_Massaro.svg.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q400167",
 "nom": "Tamina Snuka",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Signature of Tamina Snuka.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Signature_of_Tamina_Snuka.svg/500px-Signature_of_Tamina_Snuka.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Signature_of_Tamina_Snuka.svg/500px-Signature_of_Tamina_Snuka.svg.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q19566049",
 "nom": "Ash by Elegance",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Dana Brooke Signature.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Dana_Brooke_Signature.svg/500px-Dana_Brooke_Signature.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Dana_Brooke_Signature.svg/500px-Dana_Brooke_Signature.svg.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q61102628",
 "nom": "Maxwell Jacob Friedman",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "MJF signature.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/MJF_signature.svg/500px-MJF_signature.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/MJF_signature.svg/500px-MJF_signature.svg.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q2139282",
 "nom": "Molly Holly",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Molly Holly Signature.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/4/49/Molly_Holly_Signature.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/4/49/Molly_Holly_Signature.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q269429",
 "nom": "Mae Young",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Signature of Mae Young.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Signature_of_Mae_Young.svg/500px-Signature_of_Mae_Young.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/Signature_of_Mae_Young.svg/500px-Signature_of_Mae_Young.svg.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q2608739",
 "nom": "Lisa Moretti",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Ivory Signature.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/2/25/Ivory_Signature.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/2/25/Ivory_Signature.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q81737982",
 "nom": "Shotzi Blackheart",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Shotzi Blackheart signature.svg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Shotzi_Blackheart_signature.svg/500px-Shotzi_Blackheart_signature.svg.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Shotzi_Blackheart_signature.svg/500px-Shotzi_Blackheart_signature.svg.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q433277",
 "nom": "Taylor Wilde",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Taylor Wilde autograph.jpg",
-"url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Taylor_Wilde_autograph.jpg"
+"url": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Taylor_Wilde_autograph.jpg",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "Q377051",
 "nom": "Stanislaus Zbyszko",
-"sport": "Wrestling",
+"sport": "Combat sports",
 "fichier": "Autograph of Stanislaus Zbyszko.png",
-"url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Autograph_of_Stanislaus_Zbyszko.png"
+"url": "https://upload.wikimedia.org/wikipedia/commons/0/0a/Autograph_of_Stanislaus_Zbyszko.png",
+"ligue": "Wrestling – WWE"
 },
 {
 "id": "loc-2721",

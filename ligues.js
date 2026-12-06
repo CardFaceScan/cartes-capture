@@ -136,14 +136,35 @@
       ['Winter Olympics', 'Games', [/winter/, /milano cortina/]],
     ],
   };
-  const DEFAUT = { 'Basketball': 'NBA', 'American football': 'NFL', 'Baseball': 'MLB', 'Ice hockey': 'NHL', 'MMA / UFC': 'UFC', 'Wrestling': 'WWE' };
+
+  // Combat sports: one sub-menu with the discipline and its organisation
+  L['Combat sports'] = [
+    ['Boxing', 'Boxing', [/boxing/, /\bboxe\b/, /\bWBC\b/, /\bWBA\b/]],
+    ['MMA – UFC', 'MMA', [/\bUFC\b/]],
+    ['MMA – PFL and Bellator', 'MMA', [/\bPFL\b/, /bellator/, /professional fighters/]],
+    ['Wrestling – WWE', 'Wrestling', [/\bWWE\b/, /\bWWF\b/]],
+    ['Wrestling – AEW', 'Wrestling', [/\bAEW\b/]],
+    ['Slap fighting', 'Other combat', [/slap/]],
+  ];
+  delete L['MMA / UFC']; delete L['Wrestling'];
+  // Other sports: each sport with its leagues ("Cricket – IPL"), then the sports without a league
+  const AUTRES = ['Australian rules football', 'Bull riding and rodeo', 'Cricket', 'Cycling', 'Darts', 'Disc golf', 'Lacrosse', 'Olympic sports', 'Pickleball', 'Rugby league', 'Rugby union', 'Softball', 'Volleyball'];
+  L['Other sports'] = [];
+  for (const sp of AUTRES) {
+    for (const [nom, , mots] of L[sp]) L['Other sports'].push([`${sp} – ${nom}`, sp, [...mots, new RegExp(sp.split(' ')[0], 'i')].filter((m, i, a) => i < a.length - 1 || L[sp].length === 1)]);
+    delete L[sp];
+  }
+  for (const sp of ['Athletics', 'Billiards', 'Bowling', 'Chess', 'Curling', 'eSports', 'Gymnastics', 'Horse racing', 'Poker', 'Table tennis'])
+    L['Other sports'].push([sp, 'Other', [new RegExp(sp === 'eSports' ? 'e.?sports' : sp === 'Athletics' ? 'athletics|track and field' : sp, 'i')]]);
+  // cards saved with an older category: where they belong now
+  const ANCIEN = { 'MMA / UFC': ['Combat sports', 'MMA – UFC'], 'Wrestling': ['Combat sports', 'Wrestling – WWE'], 'Boxing': ['Combat sports', 'Boxing'], 'Other sport': ['Other sports', ''], 'Cycling': ['Other sports', ''] };
+  const DEFAUT = { 'Basketball': 'NBA', 'American football': 'NFL', 'Baseball': 'MLB', 'Ice hockey': 'NHL' };
   // detection: the most specific first ("Bowman University" is college, not prospects; a competition set beats the club names in it)
   const ORDRE = { 'Basketball': ['WNBA', 'College (NCAA)', 'High school and prep', 'G League', 'EuroLeague', 'NBL (Australia)', 'NBA', 'FIBA and Olympics'],
     'Baseball': ['College (NCAA)', 'NPB (Japan)', 'World Baseball Classic and Olympics', 'Prospects (Minor leagues)', 'MLB'],
     'Soccer': ["Women's football (NWSL, UWCL)", 'Club World Cup', 'Champions League / UEFA clubs', 'FIFA World Cup', 'UEFA Euro', 'Copa América', 'K League', 'MLS', 'Premier League', 'LaLiga', 'Bundesliga', 'Serie A', 'Ligue 1'],
     'Racing': ['Formula 2 and 3', 'Formula 1'],
-    'Australian rules football': ['AFLW (women)', 'AFL'],
-    'Rugby league': ['NRLW (women)', 'State of Origin', 'NRL'],
+    'Other sports': ['Australian rules football – AFLW (women)', 'Rugby league – NRLW (women)', 'Rugby league – State of Origin'],
     'Ice hockey': ['PWHL (women)', 'International (Team Canada, USA Hockey, Olympics)', 'Junior hockey (CHL)', 'AHL', 'European leagues and KHL', 'NHL'] };
   const sports = () => Object.keys(L);
   const de = sport => (L[sport] || []).map(([nom, groupe]) => ({ nom, groupe }));
@@ -163,5 +184,6 @@
     const o = n => `<option${n === choisi ? ' selected' : ''}>${n.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</option>`;
     return `<option value="">Not sure</option>` + Object.entries(g).map(([k, v]) => `<optgroup label="${k}">${v.map(o).join('')}</optgroup>`).join('');
   }
-  window.Ligues = { sports, de, detecter, defaut, options };
+  const migrer = cat => ANCIEN[cat] || null;
+  window.Ligues = { sports, de, detecter, defaut, options, migrer };
 })();

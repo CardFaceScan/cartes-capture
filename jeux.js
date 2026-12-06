@@ -44,7 +44,7 @@
      Guess the grade: cards graded by our app (or with an official grade). Name the card and the quiz: also the game catalogues
      whose official pictures may be shown (Pokémon, Magic). */
   function pool(jeu, type) {
-    if (jeu === 'signature') return (J.sigs || []).filter(x => dansType(x.sport, type)).map(x => ({ id: 'sig-' + x.id, nom: x.nom, cat: x.sport, sig: x.url }));
+    if (jeu === 'signature') return (J.sigs || []).filter(x => dansType(x.sport, type)).map(x => ({ id: 'sig-' + x.id, nom: x.nom, cat: x.sport, lg: x.ligue || '', sig: x.url }));
     const C = J.data.cartes.filter(c => dansType(c.cat, type));
     return jeu === 'grading' ? C.filter(c => c.note != null) : C.filter(c => c.nom);
   }
@@ -263,7 +263,10 @@
 
   /* Whose signature? The signature alone, on white, 4 names of the same sport */
   function mancheSignature(c) {
-    const autres = melange([...new Set((J.sigs || []).filter(x => x.nom !== c.nom && x.sport === c.cat).map(x => x.nom))]);
+    // same discipline first (a boxer among boxers, not among wrestlers), then the same sport
+    const disc = l => String(l || '').split(' – ')[0];
+    const memes = c.lg ? melange([...new Set((J.sigs || []).filter(x => x.nom !== c.nom && x.sport === c.cat && disc(x.ligue) === disc(c.lg)).map(x => x.nom))]) : [];
+    const autres = [...new Set([...memes, ...melange([...new Set((J.sigs || []).filter(x => x.nom !== c.nom && x.sport === c.cat).map(x => x.nom))])])];
     const plus = autres.length >= 3 ? [] : melange([...new Set((J.sigs || []).filter(x => x.nom !== c.nom && x.sport !== c.cat).map(x => x.nom))]);
     const ch = melange([c.nom, ...[...autres, ...plus].slice(0, 3)]);
     ECRAN().innerHTML = `${entete()}
