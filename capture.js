@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.30';
+const APP_VERSION = 'v11.31';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -14,8 +14,11 @@ const RAS_DIRS = [Math.PI, 0, -Math.PI / 2, Math.PI / 2], NOMS_RAS = ['left', 'r
 const NOMS_COINS = ['top left', 'top right', 'bottom right', 'bottom left'];
 const NOMS_BORDS = ['top', 'right', 'bottom', 'left'];
 const SX = [1, -1, -1, 1], SY = [1, 1, -1, -1]; // card side seen from each corner
-const proActif = () => { try { return localStorage.getItem('scanPro') === '1'; } catch (e) { return false; } };
-const approfondi = () => { try { return localStorage.getItem('approfondi') === '1'; } catch (e) { return false; } };
+const lireOpt = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v === '1'; } catch (e) { return d; } };
+const modeTest = () => lireOpt('modeTest', false); // test mode: all the views (Standard + Deep + Pro) and the raw photos
+const guidesActifs = () => lireOpt('guides', true);
+const proActif = () => modeTest() || lireOpt('scanPro', false);
+const approfondi = () => modeTest() || lireOpt('approfondi', false);
 /* phone tilt from the gyroscope (0° = flat above the card, 90° = upright): the card is no longer recognisable from very low angles */
 let inclinaison = null, inclHist = [];
 function suivreInclinaison(e) { if (e.beta == null) return; const b = e.beta * Math.PI / 180, g = (e.gamma || 0) * Math.PI / 180;
@@ -24,7 +27,7 @@ async function demanderOrientation() {
   try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') return false; }
     window.removeEventListener('deviceorientation', suivreInclinaison); window.addEventListener('deviceorientation', suivreInclinaison); return true; } catch (e) { return false; }
 }
-const diagActif = () => { try { return localStorage.getItem('diag') !== '0'; } catch (e) { return true; } };
+const diagActif = () => modeTest() || lireOpt('diag', true);
 let type = 'carte', flux = null, piste = null, boucle = null, enCours = false, lampeDispo = false, lampe = false;
 let S = null; // scan in progress
 
@@ -102,6 +105,8 @@ $('#liste').addEventListener('click', async e => {
   if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirm'; return; }
   await DB.suppr(b.dataset.suppr); renderListe();
 });
+/* Which scan level took a raw view. Standard: overview, corners, edges, circle, low-angle light. Deep: side sweep, side lamp. Pro: stand, LED lamp, UV. */
+const niveauVue = n => /-pro-/.test(n) ? 'pro' : /-(bal|lampe-cote)/.test(n) ? 'deep' : /-sig/.test(n) ? 'autograph' : 'standard';
 async function exporter(tout) {
   const L = (await DB.tout()).filter(c => tout || !c.exporte); if (!L.length) return;
   const fichiers = [], cartes = [];
@@ -114,9 +119,10 @@ async function exporter(tout) {
     for (const [nom, b] of Object.entries(c.annotes || {})) { const chemin = `cartes/${c.id}/annote-${nom}.jpg`; fichiers.push({ nom: chemin, donnees: b }); f['annote-' + nom] = chemin; }
     if (c.signature && c.signature.photos) for (const x of c.signature.photos) { const chemin = `cartes/${c.id}/${x.nom}.jpg`; fichiers.push({ nom: chemin, donnees: x.blob }); f[x.nom] = chemin; }
     const brut = [];
-    for (const x of c.brut || []) { const chemin = `cartes/${c.id}/brut/${x.nom}`; fichiers.push({ nom: chemin, donnees: x.blob }); brut.push(chemin); }
-    if (c.brouillon) { cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: [], fichiers: {}, champs: {}, brouillon: true, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION }); continue; }
-    cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, lecture: c.lecture ? { ...c.lecture, texte: undefined } : null, texte_lu: c.lecture ? c.lecture.texte : null, centrage: c.centrage, notes: c.notes, mesures: c.mesures || null, a_noter: c.a_noter || 'carte', signature: c.signature ? { ...c.signature, photos: c.signature.photos.map(x => ({ nom: x.nom, lampe: x.lampe, angle: x.angle })) } : null, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, version_app: c.version_app || APP_VERSION });
+    const niveaux = {};
+    for (const x of c.brut || []) { const chemin = `cartes/${c.id}/brut/${x.nom}`; fichiers.push({ nom: chemin, donnees: x.blob }); brut.push(chemin); niveaux[chemin] = niveauVue(x.nom); }
+    if (c.brouillon) { cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: [], fichiers: {}, champs: {}, brouillon: true, diagnostic: c.diag || null, brut, brut_niveaux: niveaux, test: c.test || null, version_app: c.version_app || APP_VERSION }); continue; }
+    cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, lecture: c.lecture ? { ...c.lecture, texte: undefined } : null, texte_lu: c.lecture ? c.lecture.texte : null, centrage: c.centrage, notes: c.notes, mesures: c.mesures || null, a_noter: c.a_noter || 'carte', signature: c.signature ? { ...c.signature, photos: c.signature.photos.map(x => ({ nom: x.nom, lampe: x.lampe, angle: x.angle })) } : null, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, brut_niveaux: niveaux, test: c.test || null, version_app: c.version_app || APP_VERSION });
   }
   fichiers.unshift({ nom: 'manifest.json', donnees: JSON.stringify({ format: 'capture-cartes', version: 4, version_app: APP_VERSION, exporte: new Date().toISOString(), cartes }, null, 1) });
   const zip = await Zip.creer(fichiers), nom = `lot-cartes-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.zip`;
@@ -158,7 +164,8 @@ $('#btnScan').onclick = async () => {
   if (window.App && App.liberer) App.liberer(); // the catalogue files take memory the camera images need
   if (!(await ouvrirCamera())) return;
   S = { exemplaire: App.aCertifier || null, categorie: type === 'carte' ? categorieAccueil() : '', faces: [], debut: Date.now(), idFiche: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), diag: { video: null, appareil: navigator.userAgent, lampe: lampeDispo, version_app: APP_VERSION, journal: [] },
-    aNoter, sig: [], sigFait: aNoter === 'carte' };
+    aNoter, sig: [], sigFait: aNoter === 'carte', guidesVus: new Set(),
+    test: modeTest() ? { mode: 'all views', defauts_connus: (($('#connus') || {}).value || '').trim() } : null };
   nouvelleFace(0);
   if (aNoter === 'auto') debutSignature();
   document.querySelectorAll('.onglet').forEach(x => x.hidden = true); $('#fiche').hidden = true; $('#vue').hidden = false;
@@ -166,7 +173,7 @@ $('#btnScan').onclick = async () => {
 };
 const journal = m => { if (S && S.diag) { S.diag.journal.push(`${((Date.now() - S.debut) / 1000).toFixed(1)} s · ${m}`); if (S.diag.journal.length > 200) S.diag.journal.shift(); } };
 /* "Stop": keeps everything already captured. */
-$('#btnFermer').onclick = () => {
+$('#btnFermer').onclick = () => { $('#guide').hidden = true;
   const aDeja = S && (S.faces.some(Boolean) || (S.vues && S.vues.centre));
   if (S && S.aNoter === 'auto' && S.sig && S.sig.length) { clearInterval(boucle); boucle = null; regleLampe(false); return enregistrerSignatureSeule(); }
   if (!aDeja) { fermerCamera(); S = null; $('#vue').hidden = true; App.onglet('scan'); renderListe(); return; }
@@ -256,6 +263,30 @@ function attendu() {
 const cibleCoin = (r, i) => [r.width * [0.3, 0.7, 0.7, 0.3][i], r.height * [0.33, 0.33, 0.67, 0.67][i]];
 const cibleBord = (r, k) => [r.width * [0.5, 0.7, 0.5, 0.3][k], r.height * [0.33, 0.5, 0.67, 0.5][k]];
 
+/* ---------- Step instructions: a sketch before each step (guides.js). The analysis waits until "Got it". ---------- */
+function montrerGuide(phase) {
+  const g = GUIDES[phase], z = $('#guide'); S.guideOuvert = phase;
+  const nb = Guides.ORDRE.filter(k => S.guidesVus.has(k)).length + 1;
+  z.querySelector('.gNum').textContent = `Step ${nb} · ${g.niveau}${S.face ? ' · back' : ''}`;
+  z.querySelector('.gCroquis').innerHTML = g.croquis; $('#guideTitre').textContent = g.titre;
+  z.querySelector('.gTexte').textContent = g.texte; z.querySelector('.gPoints').innerHTML = g.points.map(p => `<li>${p}</li>`).join('');
+  z.hidden = false; $('#guideOk').focus();
+}
+function fermerGuide(plus) {
+  $('#guide').hidden = true; if (!S || !S.guideOuvert) return;
+  const ph = S.guideOuvert, t = Date.now(); S.guidesVus.add(ph); S.guideOuvert = null; pauseJusqua = t + 700;
+  if (plus) { try { localStorage.setItem('guides', '0'); } catch (e) {} $('#guides').checked = false; }
+  // the step's own timers start now, not while the instructions were open
+  if (ph === 'coins') { S.coinDebut = t; if (S.coinBloque) S.coinBloque.depuis = t; }
+  if (ph === 'bords' && S.bordBloque) S.bordBloque.depuis = t;
+  if (ph === 'pro') S.proPause = t + 3000;
+  if (ph === 'balayage') S.balPause = t + 2500;
+  journal(`instructions read: ${ph}`);
+}
+if (location.hostname === 'localhost') window.__test = { S: () => S, niveauVue, phase: ph => { S.phase = ph; } }; // local tests only
+$('#guideOk').onclick = () => fermerGuide(false);
+$('#guideStop').onclick = () => fermerGuide(true);
+
 /* ---------- Analysis loop ---------- */
 /* iPhone cannot lock portrait in a web app: when the screen turns sideways (phone tilted too far), the camera image turns too.
    The analysis waits until the phone is upright again, so no sideways frame is kept. */
@@ -264,7 +295,9 @@ function analyser() {
   const tr = deTravers(); $('#paysage').hidden = !tr;
   if (tr) { if (S && !S.travers) { S.travers = true; journal('screen turned sideways: paused'); } return; }
   if (S && S.travers) { S.travers = false; journal('upright again'); pauseJusqua = Date.now() + 600; }
-  if (enCours || !S || Date.now() < pauseJusqua) return; enCours = true;
+  if (enCours || !S || Date.now() < pauseJusqua || S.guideOuvert) return;
+  if (S.guidesVus && guidesActifs() && GUIDES[S.phase] && !S.guidesVus.has(S.phase)) return montrerGuide(S.phase);
+  enCours = true;
   try {
     const v = $('#video'); if (!v.videoWidth) return;
     if (!S.diag.video) S.diag.video = `${v.videoWidth}x${v.videoHeight}`;
@@ -914,7 +947,7 @@ function enregistrement(champs) {
   return { id: S.idFiche, type, cree: new Date(S.debut).toISOString(), faces: R2.faces, images: R2.images, mini: R2.minis, surfaces: R2.surfaces, coins: R2.coins, bords: R2.bords,
     notes: R2.notes, champs, lecture: R2.lecture || null, centrage: R2.centrage, capture: R2.capture, incomplet: R2.incomplet, brut: R2.brut, diag: R2.diag, version_app: APP_VERSION,
     annotes: R2.annotes || {}, mesures: R2.mesures || null, empreinte: R2.empreinte || null,
-    a_noter: S.aNoter || 'carte', signature: S.aNoter && S.aNoter !== 'carte' ? { photos: (S.sig || []).map(x => ({ nom: x.nom, blob: x.blob, lampe: x.lampe, angle: x.angle })), note: null, authenticite: null, statut: 'coming soon' } : null };
+    a_noter: S.aNoter || 'carte', test: S.test || null, signature: S.aNoter && S.aNoter !== 'carte' ? { photos: (S.sig || []).map(x => ({ nom: x.nom, blob: x.blob, lampe: x.lampe, angle: x.angle })), note: null, authenticite: null, statut: 'coming soon' } : null };
 }
 
 /* Confidence of each sub-grade, from what could actually be measured, and the step to redo when it is low. */
@@ -1082,6 +1115,14 @@ try { if (localStorage.getItem('assemblage')) { localStorage.removeItem('assembl
 $('#diag').checked = diagActif();
 $('#fStock').onchange = () => { const v = $('#fStock').value; renoter(v ? [v] : [], 'chosen by hand'); };
 $('#diag').onchange = () => { try { localStorage.setItem('diag', $('#diag').checked ? '1' : '0'); } catch (e) {} };
+function majModeTest() {
+  const t = modeTest(); $('#modeTest').checked = t; $('#diag').checked = diagActif(); $('#diag').disabled = t;
+  $('#connusBloc').hidden = !t; if (window.UI && UI.majProfondeur) UI.majProfondeur();
+}
+$('#modeTest').onchange = () => { try { localStorage.setItem('modeTest', $('#modeTest').checked ? '1' : '0'); } catch (e) {} majModeTest(); };
+$('#guides').checked = guidesActifs();
+$('#guides').onchange = () => { try { localStorage.setItem('guides', $('#guides').checked ? '1' : '0'); } catch (e) {} };
+majModeTest();
 $('#approfondi').checked = approfondi();
 $('#scanPro').checked = proActif();
 $('#scanPro').onchange = () => { try { localStorage.setItem('scanPro', $('#scanPro').checked ? '1' : '0'); } catch (e) {} };

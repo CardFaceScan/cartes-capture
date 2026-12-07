@@ -29,12 +29,15 @@
     pro: 'Test: Deep, then the phone on a stand, an LED lamp moved around and behind the card, then a UV lamp (about 5 more minutes per side).' };
   function majProfondeur() {
     const a = $('#approfondi'), p = $('#scanPro'); if (!a || !p) return;
-    const k = p.checked ? 'pro' : a.checked ? 'deep' : 'standard';
+    let t = false; try { t = localStorage.getItem('modeTest') === '1'; } catch (e) {}
+    const k = t || p.checked ? 'pro' : a.checked ? 'deep' : 'standard'; $('#profondeur').classList.toggle('verrou', t);
+    if (t) { document.querySelectorAll('#profondeur [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === 'pro')); $('#profondeurInfo').textContent = 'Test mode is on: every scan takes all the views (Standard, Deep and Pro). Turn it off in Account → Settings.'; return; }
     document.querySelectorAll('#profondeur [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === k));
     $('#profondeurInfo').textContent = INFO[k];
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('#profondeur [data-p]'); if (!b) return;
+    try { if (localStorage.getItem('modeTest') === '1') return majProfondeur(); } catch (e2) {}
     const a = $('#approfondi'), p = $('#scanPro'), k = b.dataset.p;
     a.checked = k !== 'standard'; p.checked = k === 'pro';
     a.dispatchEvent(new Event('change')); p.dispatchEvent(new Event('change')); majProfondeur();
