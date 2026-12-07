@@ -693,6 +693,13 @@ function annonceVente(x, s, r, cert) {
     ['Features', [rc && 'Rookie', auto && 'Autograph'].filter(Boolean).join(', ')], ['Autographed', auto ? 'Yes' : 'No'], ['Graded', 'No'], ['Card Condition', etatEbay(g)]].filter(([, v]) => v);
   return { titre, desc, specs, g };
 }
+/* Scan images keep a 4% margin around the card (needed to measure the edges): cut it before any use outside the library. */
+async function recadrer(blob) {
+  const m = window.Assemblage ? Assemblage.MARGE : 0.04;
+  try { const b = await createImageBitmap(blob), W = b.width, H = b.height, mx = Math.round(W * m / (1 + 2 * m)), my = Math.round(H * m / (1 + 2 * m)), c = document.createElement('canvas');
+    c.width = W - 2 * mx; c.height = H - 2 * my; c.getContext('2d').drawImage(b, mx, my, c.width, c.height, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92)); } catch (e) { return blob; }
+}
 /* Report image for the listing: a light sheet, like the certificate. */
 async function imageRapport(x, s) {
   const N = (s && s.notes) || {}, g = noteScan(s), W = 1200, H = 1500, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -701,7 +708,7 @@ async function imageRapport(x, s) {
   k.fillStyle = '#0B1020'; k.font = F(700, 54); k.fillText('Spiral', 70, 110); const ws = k.measureText('Spiral').width; k.font = F(400, 54); k.fillText('Grade', 70 + ws, 110);
   k.font = F(700, 40); k.fillText('Condition report', 70, 190); k.fillStyle = '#4A5367'; k.font = F(400, 28);
   k.fillText(`No. ${numCertif(s)} · ${new Date(s.cree).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, 70, 236);
-  const img = s.images && s.images[0];
+  const img = s.images && s.images[0] && await recadrer(s.images[0]);
   if (img) { try { const b = await createImageBitmap(img), h = 520, w = Math.round(h * b.width / b.height); k.drawImage(b, 70, 290, w, h); k.strokeStyle = '#E2E5EB'; k.lineWidth = 2; k.strokeRect(70, 290, w, h); } catch (e) {} }
   const cx = 860, cy = 470, R = 150; k.lineWidth = 26; k.strokeStyle = '#E8EAF0'; k.beginPath(); k.arc(cx, cy, R, 0, Math.PI * 2); k.stroke();
   if (g != null) { const gr = k.createLinearGradient(cx - R, cy - R, cx + R, cy + R); gr.addColorStop(0, '#FFB224'); gr.addColorStop(1, '#FF7A1A'); k.strokeStyle = gr; k.lineCap = 'round'; k.beginPath(); k.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, g / 10)); k.stroke(); }
@@ -720,7 +727,7 @@ async function ouvrirVente(x, s, r, cert) {
   const A = annonceVente(x, s, r, cert);
   libererUrls();
   const photos = [];
-  if (s && s.images) s.images.slice(0, 2).forEach((b, i) => photos.push({ nom: (i ? 'back' : 'front') + '.jpg', blob: b, lib: i ? 'Back' : 'Front' }));
+  if (s && s.images) for (const [i, b] of s.images.slice(0, 2).entries()) photos.push({ nom: (i ? 'back' : 'front') + '.jpg', blob: await recadrer(b), lib: i ? 'Back' : 'Front' });
   else (x.photos || []).slice(0, 2).forEach((b, i) => photos.push({ nom: (i ? 'back' : 'front') + '.jpg', blob: b, lib: i ? 'Back' : 'Front' }));
   if (cert) { const rap = await imageRapport(x, s); if (rap) photos.push({ nom: 'spiralgrade-report.jpg', blob: rap, lib: 'Report' }); }
   const base = (nomEx(x) || 'card').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
