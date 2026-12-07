@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.31';
+const APP_VERSION = 'v11.32';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -1139,11 +1139,13 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   const vue = document.getElementById('feuilleVue'), lien = document.getElementById('lienFeuille'); if (!vue || !lien) return;
   lien.addEventListener('click', e => { e.preventDefault(); vue.hidden = false; });
   document.getElementById('feuilleFermer').addEventListener('click', () => { vue.hidden = true; });
-  document.getElementById('feuillePartager').addEventListener('click', async () => {
+  const partager = async (src, nom) => {
     try {
-      const b = await fetch('feuille-reference.pdf').then(r => r.blob()), f = new File([b], 'reference-sheet.pdf', { type: 'application/pdf' });
+      const b = await fetch(src).then(r => r.blob()), f = new File([b], nom, { type: 'application/pdf' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Reference sheet' }); return; }
-      const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = 'reference-sheet.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+      const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
     } catch (e) { if (e && e.name !== 'AbortError') console.error(e); }
-  });
+  };
+  document.getElementById('feuillePartager').addEventListener('click', () => partager('feuille-reference-a4.pdf', 'reference-sheet-A4-fold.pdf'));
+  document.getElementById('feuilleA5').addEventListener('click', () => partager('feuille-reference.pdf', 'reference-sheet-A5.pdf'));
 })();
