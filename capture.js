@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.33';
+const APP_VERSION = 'v11.34';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -532,7 +532,7 @@ function passerRasant() { journal(`low-angle view ${S.rasIdx} skipped`); suivant
    The phone does not move, so all the photos line up by themselves: the relief map (like TAG's) is computed from them.
    A photo is taken by itself when the picture has changed (lamp moved) and then stays still for a moment. ---------- */
 const PRO_ETAPES = [{ cle: 'ambiant', titre: 'Phone light off, no lamp', aide: 'Put the phone on a stand or on a pile of books, above the card, card fully in the picture. Turn the room light down if you can. The first photo is taken by itself when everything is still.' },
-  ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ cle: 'led-' + (i + 1), led: i, titre: `LED lamp at position ${i + 1} of 8`, aide: 'Hold the lamp on the table, 20–30 cm from the card, shining across it at the place shown in orange. Hold it still: the photo is taken by itself.' })),
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ cle: 'led-' + (i + 1), led: i, titre: `LED lamp at position ${i + 1} of 8`, aide: 'Lamp resting on the table, 20–30 cm from the card, at the place shown in orange. Tilt it down just enough for the light to skim the card (10–20°). Hold it still: the photo is taken by itself.' })),
   { cle: 'transparence', uv: true, titre: 'LED lamp behind the card', aide: 'Lift the card onto something clear (an empty toploader or a CD case resting on two piles of books), the LED lamp underneath shining up through the card, phone still above. Room light down. Thick or chrome cards let little light through: take it anyway, or tap Skip.' },
   { cle: 'uv', uv: true, titre: 'UV lamp', aide: 'Room as dark as possible, LED lamp off. Shine the UV lamp on the card from above and hold still. No UV lamp: tap Skip.' }];
 function vignette() { const c = copieVideo(48), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, v = new Float32Array(d.length / 4); for (let i = 0; i < v.length; i++) v[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; c.width = c.height = 0; return v; }
@@ -593,8 +593,8 @@ async function prendreExtra(nom, info) {
 }
 function analyserExtra(E) {
   if (S.phase === 'lumext') {
-    E.msg = `Side lamp ${S.extIdx + 1} / 4: phone flat above the card`;
-    E.detail = 'Phone light off. Put a lamp on the table at the side, low, so its light skims across the card. Tap the button to take the photo, then turn the card a quarter turn.';
+    E.msg = `Side lamp ${S.extIdx + 1} / 4: lamp on the ${COTES_LAMPE[S.extIdx]} side`;
+    E.detail = 'Phone light off, phone flat above the card. The lamp rests on the table 20–30 cm away, low, its light skimming across the card. The card does not move. Tap the button to take the photo.';
     E.ok = inclinaison == null || inclinaison < 12; return;
   }
   const cible = BAL_ANGLES[S.balIdx], t = inclinaison, maint = Date.now();
@@ -622,10 +622,12 @@ function debutLumExt() {
   $('#btnTerminer').textContent = 'Take photo'; $('#btnTerminer').disabled = false;
   etape('Side lamp', 'Phone light off · a lamp at the side');
 }
+/* side lamp: the card and the phone stay still, the lamp goes round (top, right, bottom, left as seen on the screen): the 4 photos line up */
+const COTES_LAMPE = ['top', 'right', 'bottom', 'left'];
 async function photoLumExt() {
   if (S.extraOccupe) return; S.extraOccupe = true;
-  try { await prendreExtra(`lampe-cote-${S.extIdx + 1}`, { angle: inclinaison != null ? Math.round(inclinaison) : null }); S.extIdx++;
-    if (S.extIdx >= 4) { S.extraOccupe = false; return finFace(); } etape('Turn the card', 'A quarter turn'); } finally { S.extraOccupe = false; }
+  try { await prendreExtra(`lampe-cote-${S.extIdx + 1}`, { angle: inclinaison != null ? Math.round(inclinaison) : null, cote_lampe: COTES_LAMPE[S.extIdx], carte_fixe: true }); S.extIdx++;
+    if (S.extIdx >= 4) { S.extraOccupe = false; return finFace(); } etape('Move the lamp', `Next: the ${COTES_LAMPE[S.extIdx]} side · the card stays still`); } finally { S.extraOccupe = false; }
 }
 
 /* ---------- Autograph views: taken by hand with the button, kept as photos for the autograph grade (to come) ---------- */
