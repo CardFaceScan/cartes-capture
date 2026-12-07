@@ -140,7 +140,7 @@ dl.faits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0}
 .titreGroupe{font:600 13px Inter;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:20px 0 8px}
 .heroScan{display:flex;align-items:center;gap:10px;padding:14px 12px 14px 8px;margin-bottom:12px}.heroScan h1{margin:0 0 6px;font-size:30px}.heroScan p{margin:0 0 8px;font-size:14px;line-height:1.35;color:#D5DAE4}.heroLogo{flex:none;display:flex}
 #accueil>.chips,#accueil>.seg,#accueil>.etapes,#accueil>#btnScan,#accueil>#hCatTout{margin-bottom:12px}#hCatTout label{margin-top:0}
-.etapes{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;gap:6px;margin:2px 0 8px}.etapes div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;white-space:nowrap;letter-spacing:-.1px;font-weight:500;text-align:center;color:#D5DAE4;line-height:1.1}
+.etapes{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;gap:6px;margin:4px 0 0}.etapes div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;white-space:nowrap;letter-spacing:-.1px;font-weight:500;text-align:center;color:#D5DAE4;line-height:1.1}
 .etapes svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.etapes .o{stroke:var(--orange)}.etapes .a{fill:var(--amber);stroke:none}
 #profondeur button{font-size:14px}
 .lienVerif{display:flex;width:100%;margin-top:10px;border:0;background:transparent;box-shadow:none;color:var(--link);font-size:15px;gap:6px}
@@ -230,7 +230,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
   <div><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 6v20"/><path d="M4 12h12M4 20h12" class="o"/></svg>Edges</div>
   <div><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="12" y="10" width="8" height="12" rx="1"/><path d="M22 5.6A12 12 0 1 1 10 5.6" class="o"/><circle cx="22" cy="5.6" r="2.5" class="a"/></svg>Circle</div>
   <div><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 9l14 3-3 14-14-3z"/><path d="M4 28h24" class="o"/></svg>Low light</div>
- </div><span class="horsligne">Works offline</span></div></div>
+ </div></div></div>
  <div class="chips" id="hCatChips" role="group" aria-label="What are you scanning?" hidden></div>
  <div id="hCatTout" class="selecteur"><label for="hCat" class="legende">Card type</label><select id="hCat"><option value="">Not sure: detect it</option>
    <optgroup label="Sports"><option>American football</option><option>Baseball</option><option>Basketball</option><option>Combat sports</option><option>Golf</option><option>Ice hockey</option><option>Racing</option><option>Soccer</option><option>Tennis</option><option>Other sports</option></optgroup>
