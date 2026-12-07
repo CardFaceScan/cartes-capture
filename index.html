@@ -104,6 +104,12 @@ body:has(#vue:not([hidden])) #tabs,body:has(#fiche:not([hidden])) #tabs{display:
 #tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .selecteur{display:flex;flex-direction:column;gap:4px;margin:10px 0}.legende{font-size:13px;font-weight:600;color:var(--mute)}
 .mNote{margin:4px 2px 10px}.carte .suivre{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;color:var(--mute);flex:none}.carte .suivre svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}.carte .suivre.on{border-color:#FFB3C2;background:#3A1A24;color:#FFB3C2}.carte .suivre.on svg{fill:currentColor}.annonces .vide{padding:14px;border:1px dashed var(--line2);border-radius:14px;color:var(--mute);font-size:14px}
+.v3d{margin:6px 0 10px}.v3dScene{height:430px;perspective:1300px;display:grid;place-items:center;touch-action:none;overflow:hidden;border-radius:16px;background:radial-gradient(circle at 50% 40%,#1A2238,#05070D 70%);cursor:grab;user-select:none}
+.v3dCarte{position:relative;width:230px;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.7,.2,1)}.v3dCarte.glisse{transition:none}
+.v3dCarte .f{position:absolute;inset:0;overflow:hidden;border-radius:10px;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 18px 40px rgba(0,0,0,.55);background:#1A2238}.v3dCarte .f img{position:absolute;max-width:none;pointer-events:none}.v3dCarte .ar{transform:rotateY(180deg)}
+.v3dCarte .sans{display:grid;place-items:center;color:var(--mute);font-size:13px}.v3dCarte .reflet{position:absolute;inset:0;border-radius:10px;pointer-events:none;transform:translateZ(1px);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);background-size:300% 100%;mix-blend-mode:screen}
+.v3dBarre{display:flex;align-items:center;gap:8px;margin-top:8px}.v3dBarre button{min-height:40px;padding:0 14px;font-size:14px}.photosPlates{margin:4px 0 10px}.photosPlates summary{color:var(--link);cursor:pointer;font-size:14px;padding:6px 0}
+.copier{width:100%;margin:6px 0 4px;min-height:40px;font-size:14px}#vDesc{width:100%;font-size:14px;line-height:1.4}.vPhotos figcaption a{color:var(--link)}
 .bientot{display:flex;flex-direction:column;align-items:center;gap:10px;padding:40px 16px;color:var(--mute);text-align:center}.bientot b{font:700 20px "Space Grotesk";color:var(--ink)}.lienCat{margin-top:14px;width:100%;background:linear-gradient(180deg,#171D30,#0F1422);border:1px solid var(--line);border-radius:14px}
 #tabs button[aria-current=page]{color:#FF9A3D;font-weight:700}
 #tabs button.centre{justify-content:flex-end;gap:4px;margin-top:-26px}
@@ -367,6 +373,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 
 <section id="copie" class="ecran onglet" data-onglet="copie" hidden></section>
 <section id="certificat" class="ecran onglet" data-onglet="certif" hidden></section>
+<section id="vente" class="ecran onglet" data-onglet="vente" hidden></section>
 <section id="refFiche" class="ecran onglet" data-onglet="ref" hidden></section>
 <section id="ajout" class="ecran onglet" data-onglet="ajout" hidden>
  <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>

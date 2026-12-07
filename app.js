@@ -158,7 +158,7 @@ function trouverRef(ch) {
 
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
-const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', copie: '#copie', ref: '#refFiche', ajout: '#ajout' };
+const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout' };
 let rafraichir = false;
 function onglet(t, empiler) {
   if (!ONGLETS[t]) t = 'scan';
@@ -166,7 +166,7 @@ function onglet(t, empiler) {
   if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'market', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
+  const racine = ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'market', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'learn') renderStats();
@@ -337,11 +337,12 @@ async function ouvrirEx(id) {
   $('#copie').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
    <h1>${esc(nomEx(x) || (r ? (r.joueurs || []).join(', ') : 'Card'))}</h1>
    <p>${cert ? '<span class="badge b-cert">Certified</span>' : '<span class="badge b-noncert">Not certified</span>'}${x.ident === 'to_identify' ? '<span class="badge b-ident">To identify</span>' : ''}${x.officiel ? `<span class="badge b-graded">${esc(x.officiel.organisme)} ${esc(x.officiel.note)}</span>` : ''}${!x.possede ? '<span class="badge b-noncert">Not mine</span>' : ''}</p>
+   ${vue3d(s, x)}
    ${sousN}
-   <div class="faces">${photos}</div>
+   <details class="photosPlates"><summary>Flat photos</summary><div class="faces">${photos}</div></details>
    <p>${r ? `Card: <a href="#" data-ref="${esc(r.id)}" style="color:var(--ink)">${esc(libelleRef(r))}</a>` : '<span class="small wait">Not identified yet: we will identify it. You can also search it below.</span>'}</p>
    ${r ? '' : '<input id="xRech" type="search" placeholder="Find this card (player, set, year)"><div id="xCands"></div>'}
-   <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="certificat">Get the certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Stop watching' : 'Watch'}</button></div>
+   <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="certificat">Get the certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Stop watching' : 'Watch'}</button>${x.possede ? '<button type="button" data-action="vendre">Sell this card</button>' : ''}</div>
    ${w || !x.possede ? blocAnnonces('exAnnonces') : ''}
    <h2>Details</h2>
    <form id="xForm" autocomplete="off">
@@ -363,6 +364,7 @@ async function ouvrirEx(id) {
     const a = e.target.closest('[data-action]'); if (!a) return;
     if (a.dataset.action === 'watch') { await suivre('exemplaire', x.id, !w); rafraichir = true; await ouvrirEx(x.id); rafraichir = false; return; }
     if (a.dataset.action === 'certificat') return ouvrirCertificat(x, s, r);
+    if (a.dataset.action === 'vendre') return ouvrirVente(x, s, r, cert);
     if (a.dataset.action === 'certifier') { App.aCertifier = x.id; if (x.champs.categorie) { try { localStorage.setItem('categorie', x.champs.categorie); } catch (er) {} $('#hCat').value = x.champs.categorie; } return onglet('scan'); }
     if (a.dataset.action === 'lier') { x.carte_ref = a.dataset.id; x.ident = 'identified'; const rr = getRef(a.dataset.id), ss = serieParId[rr.serie_id] || {};
       x.champs.joueur = x.champs.joueur || (rr.joueurs || [])[0] || ''; x.champs.numero = x.champs.numero || rr.numero || ''; x.champs.saison = x.champs.saison || ss.saison || ''; x.champs.serie = x.champs.serie || ss.nom || '';
@@ -382,6 +384,7 @@ async function ouvrirEx(id) {
     retour();
   };
   onglet('copie', true);
+  initVue3d();
   if (w || !x.possede) remplirAnnonces('exAnnonces', r);
 }
 
@@ -624,6 +627,128 @@ function ouvrirCertificat(x, s, r) {
     try { if (navigator.share) await navigator.share({ title: 'SpiralGrade certificate', text: t }); else { await navigator.clipboard.writeText(t); $('#certPartager').textContent = 'Copied'; } } catch (e) {}
   };
   onglet('certif', true);
+}
+
+/* ---------- 3D view of a card: front and back on a turning card (drag to turn, pinch or wheel to zoom, double tap to reset) ---------- */
+function vue3d(s, x) {
+  const scan = s && s.images && s.images.length, imgs = scan ? s.images.slice(0, 2) : (x.photos || []).slice(0, 2);
+  if (!imgs.length) return '';
+  const ratio = s && s.type === 'boitier' ? 0.617 : 0.714, m = scan && window.Assemblage ? Assemblage.MARGE : 0;
+  const face = (b, cls, lib) => b ? `<div class="f ${cls}"><img alt="${lib}" src="${url(b)}" style="width:${(1 + 2 * m) * 100}%;height:${(1 + 2 * m) * 100}%;left:${-m * 100}%;top:${-m * 100}%"></div>`
+    : `<div class="f ${cls} sans"><span>No ${lib.toLowerCase()} photo</span></div>`;
+  return `<div class="v3d" id="v3d"><div class="v3dScene" id="v3dScene"><div class="v3dCarte" id="v3dCarte" style="aspect-ratio:${ratio}">${face(imgs[0], 'av', 'Front')}${face(imgs[1], 'ar', 'Back')}<i class="reflet"></i></div></div>
+   <div class="v3dBarre"><button type="button" data-v3d="flip">Flip</button><button type="button" data-v3d="reset">Reset</button><span class="small">Drag to turn · pinch to zoom</span></div></div>`;
+}
+function initVue3d() {
+  const sc = document.getElementById('v3dScene'), C = document.getElementById('v3dCarte'); if (!sc || !C) return;
+  const R = C.querySelector('.reflet');
+  let rx = -6, ry = 14, z = 1, px = 0, py = 0; const P = new Map(); let pinch = null, dernierTap = 0;
+  const maj = () => { C.style.transform = `translate(${px}px,${py}px) scale(${z}) rotateX(${rx}deg) rotateY(${ry}deg)`; const a = ((ry % 360) + 360) % 360; R.style.backgroundPosition = `${50 + (a > 180 ? a - 360 : a) * 1.2}% 0`; R.style.opacity = Math.cos(a * Math.PI / 180) > 0 ? 1 : 0; };
+  const borne = (v, a, b) => Math.max(a, Math.min(b, v));
+  const reset = () => { rx = -6; ry = 14; z = 1; px = py = 0; C.classList.remove('glisse'); maj(); };
+  sc.onpointerdown = e => { sc.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); C.classList.add('glisse');
+    if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, px, py }; }
+    const t = Date.now(); if (P.size === 1 && t - dernierTap < 300) reset(); dernierTap = t; };
+  sc.onpointermove = e => { const o = P.get(e.pointerId); if (!o) return; const dx = e.clientX - o.x, dy = e.clientY - o.y; P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (P.size === 1 && !pinch) { ry += dx * 0.5; rx = borne(rx - dy * 0.4, -70, 70); }
+    else if (P.size === 2 && pinch) { const [a, b] = [...P.values()]; z = borne(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, 1, 5); px = pinch.px + (a.x + b.x) / 2 - pinch.mx; py = pinch.py + (a.y + b.y) / 2 - pinch.my; if (z === 1) { px = py = 0; } }
+    maj(); };
+  const fin = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; if (!P.size) C.classList.remove('glisse'); };
+  sc.onpointerup = fin; sc.onpointercancel = fin;
+  sc.onwheel = e => { e.preventDefault(); z = borne(z * Math.exp(-e.deltaY * 0.002), 1, 5); if (z === 1) px = py = 0; maj(); };
+  document.getElementById('v3d').querySelector('.v3dBarre').onclick = e => { const b = e.target.closest('[data-v3d]'); if (!b) return; C.classList.remove('glisse'); if (b.dataset.v3d === 'flip') ry += 180; else reset(); maj(); };
+  maj();
+}
+
+/* ---------- Sell a card: a listing draft made from the scan (title, description, item specifics, photos, report image).
+   The user publishes it on his own eBay account; SpiralGrade never sells. "SPG" = SpiralGrade in titles. ---------- */
+const numCertif = s => 'SG-' + String(s.id).replace(/[^a-z0-9]/gi, '').slice(-8).toUpperCase();
+const SPORT_EBAY = { 'American football': 'Football', 'Ice hockey': 'Hockey', 'Soccer': 'Soccer', 'Basketball': 'Basketball', 'Baseball': 'Baseball', 'Tennis': 'Tennis', 'Golf': 'Golf', 'Racing': 'Racing', 'Combat sports': 'MMA / Boxing / Wrestling' };
+const etatEbay = g => g == null ? '' : g >= 8 ? 'Near Mint or Better' : g >= 6 ? 'Excellent' : g >= 4 ? 'Very Good' : 'Poor';
+function annonceVente(x, s, r, cert) {
+  const C = x.champs || {}, N = (s && s.notes) || {}, g = cert ? noteScan(s) : null;
+  const auto = /auto/i.test([C.variante, C.notes].join(' ')) || !!(s && s.signature);
+  const rc = r && r.rc;
+  const tirage = C.tirage && !/^\/?\s*$/.test(C.tirage) ? (String(C.tirage).startsWith('/') ? C.tirage : '/' + C.tirage) : '';
+  const morceaux = [C.saison, C.serie && !String(C.serie).startsWith(C.saison || '\u0000') ? C.serie : C.serie, nomEx(x), C.numero && '#' + C.numero, C.variante, tirage, rc && 'RC', auto && !/auto/i.test(C.variante || '') && 'Auto', g != null && 'SPG ' + g];
+  let titre = morceaux.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  if (titre.length > 80) titre = titre.slice(0, 80).replace(/\s+\S*$/, '');
+  const defs = (N.defauts || []).slice(0, 6).map(d => '- ' + (d.face === 'recto' ? 'Front' : 'Back') + ': ' + String(d.texte).replace(/^(front|back):\s*/i, ''));
+  const desc = [
+    `${nomEx(x) || 'Card'}${[C.saison, C.serie].filter(Boolean).length ? ' – ' + [C.saison, C.serie].filter(Boolean).join(' ') : ''}${C.numero ? ' #' + C.numero : ''}${C.variante ? ' (' + C.variante + ')' : ''}.`,
+    '',
+    g != null ? [
+      `Condition: SpiralGrade condition scan (SPG) ${g}${libNote(g) ? ' – ' + libNote(g) : ''}. This is an estimate made from a 360° phone scan, not an official grade from a grading company.`,
+      `Centering ${N.centrage ?? '—'} · Corners ${N.coins ?? '—'} · Edges ${N.bords ?? '—'} · Surface ${N.surface ?? '—'}${s.centrage && s.centrage.recto && !s.centrage.recto.incomplet ? ' (front centering ' + s.centrage.recto.gd + '/' + (100 - s.centrage.recto.gd) + ' left/right, ' + s.centrage.recto.hb + '/' + (100 - s.centrage.recto.hb) + ' top/bottom)' : ''}.`,
+      ...(defs.length ? ['What the scan noticed:', ...defs] : ['The scan noticed no notable defect.']),
+      `SpiralGrade report no. ${numCertif(s)}, ${String(s.cree).slice(0, 10)}. The report is shown in the photos.`
+    ].join('\n') : 'Raw card, not graded. Please look at the photos for the condition.',
+    auto ? 'Autograph: ' + (s && s.signature ? 'photographed in detail in the scan; autograph grade not given yet.' : 'see photos.') : null,
+    auto ? '' : null,
+    '',
+    'The photos show the card you will receive.'
+  ].filter(v => v != null).join('\n');
+  const specs = [['Sport', SPORT_EBAY[C.categorie] || ''], ['Game', SPORT_EBAY[C.categorie] ? '' : C.categorie], [SPORT_EBAY[C.categorie] ? 'Player/Athlete' : 'Character', nomEx(x)], ['League', C.ligue],
+    ['Season', C.saison], ['Manufacturer', C.fabricant || (r && (serieParId[r.serie_id] || {}).fabricant) || ''], ['Set', C.serie], ['Card Number', C.numero], ['Parallel/Variety', C.variante], ['Print Run', tirage],
+    ['Features', [rc && 'Rookie', auto && 'Autograph'].filter(Boolean).join(', ')], ['Autographed', auto ? 'Yes' : 'No'], ['Graded', 'No'], ['Card Condition', etatEbay(g)]].filter(([, v]) => v);
+  return { titre, desc, specs, g };
+}
+/* Report image for the listing: a light sheet, like the certificate. */
+async function imageRapport(x, s) {
+  const N = (s && s.notes) || {}, g = noteScan(s), W = 1200, H = 1500, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const k = c.getContext('2d'), F = (w, z) => `${w} ${z}px "Space Grotesk", Inter, system-ui, sans-serif`;
+  k.fillStyle = '#FFFFFF'; k.fillRect(0, 0, W, H); k.fillStyle = '#FF8A1F'; k.fillRect(0, 0, W, 14);
+  k.fillStyle = '#0B1020'; k.font = F(700, 54); k.fillText('Spiral', 70, 110); const ws = k.measureText('Spiral').width; k.font = F(400, 54); k.fillText('Grade', 70 + ws, 110);
+  k.font = F(700, 40); k.fillText('Condition report', 70, 190); k.fillStyle = '#4A5367'; k.font = F(400, 28);
+  k.fillText(`No. ${numCertif(s)} · ${new Date(s.cree).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`, 70, 236);
+  const img = s.images && s.images[0];
+  if (img) { try { const b = await createImageBitmap(img), h = 520, w = Math.round(h * b.width / b.height); k.drawImage(b, 70, 290, w, h); k.strokeStyle = '#E2E5EB'; k.lineWidth = 2; k.strokeRect(70, 290, w, h); } catch (e) {} }
+  const cx = 860, cy = 470, R = 150; k.lineWidth = 26; k.strokeStyle = '#E8EAF0'; k.beginPath(); k.arc(cx, cy, R, 0, Math.PI * 2); k.stroke();
+  if (g != null) { const gr = k.createLinearGradient(cx - R, cy - R, cx + R, cy + R); gr.addColorStop(0, '#FFB224'); gr.addColorStop(1, '#FF7A1A'); k.strokeStyle = gr; k.lineCap = 'round'; k.beginPath(); k.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, g / 10)); k.stroke(); }
+  k.fillStyle = '#0B1020'; k.textAlign = 'center'; k.font = F(700, 110); k.fillText(String(g ?? '—'), cx, cy + 38); k.font = F(500, 30); k.fillStyle = '#4A5367'; k.fillText(libNote(g) || '', cx, cy + R + 70);
+  const sn = [['Centering', N.centrage], ['Corners', N.coins], ['Edges', N.bords], ['Surface', N.surface]];
+  sn.forEach(([l, v], i) => { const x0 = 70 + i * 270; k.fillStyle = '#F4F5F8'; k.fillRect(x0, 880, 250, 150); k.fillStyle = '#0B1020'; k.font = F(700, 62); k.fillText(String(v ?? '—'), x0 + 125, 960); k.font = F(500, 28); k.fillStyle = '#4A5367'; k.fillText(l, x0 + 125, 1008); });
+  k.textAlign = 'left'; k.fillStyle = '#0B1020'; k.font = F(700, 32); k.fillText(nomEx(x) || 'Card', 70, 1100);
+  k.fillStyle = '#4A5367'; k.font = F(400, 26); k.fillText([x.champs.saison, x.champs.serie, x.champs.numero && '#' + x.champs.numero, x.champs.variante].filter(Boolean).join(' · ').slice(0, 70), 70, 1142);
+  const defs = (N.defauts || []).slice(0, 5); k.font = F(400, 24);
+  defs.forEach((d, i) => k.fillText('• ' + String(d.texte).slice(0, 80), 70, 1200 + i * 36));
+  k.fillStyle = '#4A5367'; k.font = F(400, 22);
+  k.fillText('Estimate made from a 360° phone scan on the SpiralGrade scale. Not an official grade.', 70, H - 60);
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
+}
+async function ouvrirVente(x, s, r, cert) {
+  const A = annonceVente(x, s, r, cert);
+  libererUrls();
+  const photos = [];
+  if (s && s.images) s.images.slice(0, 2).forEach((b, i) => photos.push({ nom: (i ? 'back' : 'front') + '.jpg', blob: b, lib: i ? 'Back' : 'Front' }));
+  else (x.photos || []).slice(0, 2).forEach((b, i) => photos.push({ nom: (i ? 'back' : 'front') + '.jpg', blob: b, lib: i ? 'Back' : 'Front' }));
+  if (cert) { const rap = await imageRapport(x, s); if (rap) photos.push({ nom: 'spiralgrade-report.jpg', blob: rap, lib: 'Report' }); }
+  const base = (nomEx(x) || 'card').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+  $('#vente').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Sell this card</h1></div>
+   <p class="small">A listing draft made from your scan. Check it, set your price, then copy it into your own eBay listing. You sell and ship the card yourself.</p>
+   ${cert ? '' : '<p class="alerte">This card is not certified: the draft has no SpiralGrade grade. Certify it with a 360 Scan to add the grade and the report photo.</p>'}
+   <label for="vTitre">Title <span class="small" id="vNb"></span></label><input id="vTitre" maxlength="80" value="${esc(A.titre)}">
+   <button type="button" class="copier" data-copie="vTitre">Copy the title</button>
+   <label for="vPrix">Your price</label><input id="vPrix" inputmode="decimal" placeholder="e.g. 25" value="${esc(x.prix_vente || '')}">
+   <label for="vDesc">Description</label><textarea id="vDesc" rows="12">${esc(A.desc)}</textarea>
+   <button type="button" class="copier" data-copie="vDesc">Copy the description</button>
+   <h2>Item specifics</h2><dl class="faits">${A.specs.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+   <button type="button" class="copier" data-copie="specs">Copy the item specifics</button>
+   <h2>Photos</h2><div class="faces vPhotos">${photos.map((p, i) => `<figure><img alt="${esc(p.lib)}" src="${url(p.blob)}"><figcaption><a href="${url(p.blob)}" download="${esc(base + '-' + p.nom)}">Download ${esc(p.lib.toLowerCase())}</a></figcaption></figure>`).join('')}</div>
+   ${navigator.canShare ? '<button type="button" id="vPartager" style="width:100%">Share the photos</button>' : ''}
+   <p class="small">Coming later: publish directly on your eBay account from the app.</p>`;
+  const nb = () => { $('#vNb').textContent = `${$('#vTitre').value.length}/80`; }; nb(); $('#vTitre').oninput = nb;
+  $('#vPrix').onchange = async () => { x.prix_vente = $('#vPrix').value.trim(); await DB.put(x, 'exemplaires'); };
+  $('#vente').onclick = async e => {
+    const b = e.target.closest('[data-copie]'); if (!b) return;
+    const t = b.dataset.copie === 'specs' ? A.specs.map(([k, v]) => `${k}: ${v}`).join('\n') : $('#' + b.dataset.copie).value;
+    try { await navigator.clipboard.writeText(t); const o = b.textContent; b.textContent = 'Copied'; setTimeout(() => b.textContent = o, 1500); } catch (er) { b.textContent = 'Select the text and copy it'; }
+  };
+  if ($('#vPartager')) $('#vPartager').onclick = async () => {
+    const files = photos.map(p => new File([p.blob], base + '-' + p.nom, { type: 'image/jpeg' }));
+    try { if (navigator.canShare({ files })) await navigator.share({ files, title: A.titre }); } catch (er) {}
+  };
+  onglet('vente', true);
 }
 
 /* ---------- Scan tab: certificate check, certifying an existing card ---------- */
