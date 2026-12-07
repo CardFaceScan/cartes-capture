@@ -158,18 +158,19 @@ function trouverRef(ch) {
 
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
-const ONGLETS = { library: '#biblio', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', copie: '#copie', ref: '#refFiche', ajout: '#ajout' };
+const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', copie: '#copie', ref: '#refFiche', ajout: '#ajout' };
 let rafraichir = false;
 function onglet(t, empiler) {
   if (!ONGLETS[t]) t = 'scan';
+  if (t === 'catalogue') t = 'market'; // the catalogue is now searched from the Market tab
   if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'market', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'catalogue'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
+  const racine = ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  if (libere && ['library', 'catalogue', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
+  if (libere && ['library', 'market', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'learn') renderStats();
-  if (t === 'library') renderBiblio(); if (t === 'catalogue') renderCatalogue(); if (t === 'compte') renderCompte(); if (t === 'scan') { bandeauCertif(); if (window.Capture) Capture.renderListe(); }
+  if (t === 'library') renderBiblio(); if (t === 'market') renderCatalogue(); if (t === 'compte') renderCompte(); if (t === 'scan') { bandeauCertif(); if (window.Capture) Capture.renderListe(); }
   try { localStorage.setItem('onglet', ['library', 'market', 'scan', 'learn', 'games'].includes(t) ? t : racine); } catch (e) {}
   scrollTo(0, 0);
 }
@@ -223,6 +224,31 @@ async function suivre(typ, id, on) {
   if (!on && w) await DB.suppr(w.id, 'suivis');
 }
 
+/* Hearts of the cards already in the watchlist. */
+async function marquerSuivis(box) {
+  const ids = new Set((await tous('suivis')).filter(w => w.cible_type === 'carte').map(w => w.cible_id));
+  box.querySelectorAll('[data-suivre]').forEach(h => { const on = ids.has(h.dataset.suivre); h.classList.toggle('on', on); h.setAttribute('aria-label', on ? 'Remove from watchlist' : 'Add to watchlist'); });
+}
+/* ---------- Market listings ----------
+   One place where listing sources plug in (eBay API, affiliate partners…). Each listing:
+   { source, titre, prix, devise, etat: 'raw' | 'graded', note, fin (ISO date), url }. Listings come and go: they are never stored;
+   the card itself stays in the watchlist even when a listing ends. No source yet. */
+const SOURCES_ANNONCES = [];
+async function annoncesPour(ref, filtres = {}) {
+  let L = [];
+  for (const s of SOURCES_ANNONCES) { try { L.push(...await s.chercher(ref, filtres)); } catch (e) { console.error(e); } }
+  if (filtres.etat) L = L.filter(x => x.etat === filtres.etat);
+  if (filtres.prixMax) L = L.filter(x => x.prix <= filtres.prixMax);
+  return L.sort(filtres.tri === 'prix' ? (a, b) => a.prix - b.prix : filtres.tri === 'fin' ? (a, b) => String(a.fin).localeCompare(String(b.fin)) : () => 0);
+}
+function blocAnnonces(id) { return `<h2>For sale now</h2><div class="annonces" id="${id}"><p class="small">Looking for listings…</p></div>`; }
+async function remplirAnnonces(id, ref) {
+  const L = ref ? await annoncesPour(ref, { etat: $('#mEtat') ? $('#mEtat').value : '', prixMax: +($('#mPrix') ? $('#mPrix').value : 0) || 0, tri: $('#mTri') ? $('#mTri').value : '' }) : [];
+  const box = document.getElementById(id); if (!box) return;
+  box.innerHTML = L.length ? L.map(x => `<a class="ligne panel" href="${esc(x.url)}" target="_blank" rel="noopener sponsored"><div><b>${esc(x.prix)} ${esc(x.devise || '')}</b><span>${esc(x.titre)} · ${esc(x.source)}${x.note ? ' · ' + esc(x.note) : ''}</span></div></a>`).join('')
+    : '<p class="vide">No listing to show yet: listing sources are coming soon. Listings change all the time; the card stays in your watchlist even when a sale ends.</p>';
+}
+
 /* ---------- Library ---------- */
 let bVue = 'mine', bStatut = '';
 async function renderBiblio() {
@@ -254,14 +280,14 @@ async function renderBiblio() {
       && (!q || norm([nomEx(o.x), o.x.champs.serie, o.x.champs.saison, o.x.champs.numero, o.x.carte_ref && libelleRef(getRef(o.x.carte_ref) || {})].join(' ')).includes(q)));
     L.sort(tri === 'annee' ? (a, b) => (parseInt(b.x.champs.saison, 10) || 0) - (parseInt(a.x.champs.saison, 10) || 0) : tri === 'note' ? (a, b) => (noteScan(b.s) ?? -1) - (noteScan(a.s) ?? -1) : tri === 'nom' ? (a, b) => nomEx(a.x).localeCompare(nomEx(b.x)) : (a, b) => String(b.x.modifie || b.x.cree).localeCompare(String(a.x.modifie || a.x.cree)));
     $('#bListe').innerHTML = L.length ? L.map(o => ligneEx(o.x, o.s, o.cert, watched.has(o.x.id))).join('')
-      : `<p class="small">${mine.length ? 'No card matches.' : 'No card yet. Add one with “Add a card”, from the Catalogue, or with a 360 Scan.'}</p>`;
+      : `<p class="small">${mine.length ? 'No card matches.' : 'No card yet. Add one with “Add a card”, from the Market, or with a 360 Scan.'}</p>`;
   } else {
     const C = CAT(), exPar = Object.fromEntries(ex.map(x => [x.id, x]));
     L = su.map(w => w.cible_type === 'exemplaire' ? { w, x: exPar[w.cible_id] } : { w, r: C.cartes.find(c => c.id === w.cible_id) }).filter(o => o.x || o.r);
     L = L.filter(o => !q || norm(o.x ? [nomEx(o.x), o.x.champs.serie, o.x.champs.saison] : [libelleRef(o.r), ...(o.r.joueurs || [])]).includes(q));
     L.sort((a, b) => String(b.w.cree).localeCompare(String(a.w.cree)));
     $('#bListe').innerHTML = L.length ? L.map(o => o.x ? ligneEx(o.x, sc[o.x.dernier_scan], certifie(o.x, sc), true) : ligneRef(o.r, true)).join('')
-      : '<p class="small">Nothing watched yet. Tap “Watch” on a catalogue card (a card you want to buy) or on one of your cards (to follow its value).</p>';
+      : '<p class="small">Nothing watched yet. Find a card in the Market and tap the heart (a card you want to buy), or tap “Watch” on one of your cards (to follow its value).</p>';
   }
 }
 function ligneEx(x, s, cert, watched) {
@@ -275,21 +301,22 @@ function ligneEx(x, s, cert, watched) {
 }
 function ligneRef(r, watched) {
   const sec = r.sectionIdx != null ? (serieParId[r.serie_id] || {}).produit.sections[r.sectionIdx] : null;
-  return `<button type="button" class="carte" data-ref="${esc(r.id)}"><span class="vign">catalogue</span><span><b>${esc((r.joueurs || []).join(', '))}</b><span class="sous">${esc(libelleRef(r))}${sec ? ' · ' + esc(titre(sec.nom)) : ''}</span><br>${r.rc ? '<span class="badge b-ident">RC</span>' : ''}${r.rarete && r.niveau !== 'Common' ? `<span class="badge b-r${rangR(r.niveau)}">${esc(r.rarete)}</span>` : ''}${watched ? '<span class="badge b-watch">Watched · to buy</span>' : ''}</span><span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></button>`;
+  return `<button type="button" class="carte" data-ref="${esc(r.id)}"><span class="vign">card</span><span><b>${esc((r.joueurs || []).join(', '))}</b><span class="sous">${esc(libelleRef(r))}${sec ? ' · ' + esc(titre(sec.nom)) : ''}</span><br>${r.rc ? '<span class="badge b-ident">RC</span>' : ''}${r.rarete && r.niveau !== 'Common' ? `<span class="badge b-r${rangR(r.niveau)}">${esc(r.rarete)}</span>` : ''}</span><span class="suivre${watched ? ' on' : ''}" data-suivre="${esc(r.id)}" role="button" aria-label="${watched ? 'Remove from watchlist' : 'Add to watchlist'}"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span></button>`;
 }
 $('#bVue').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; bVue = b.dataset.v; document.querySelectorAll('#bVue [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBiblio(); });
 $('#bStatut').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; bStatut = b.dataset.s; document.querySelectorAll('#bStatut [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBiblio(); });
 ['#bRech', '#bCat', '#bLigue', '#bFab', '#bTri'].forEach(s => $(s).addEventListener('input', () => renderBiblio()));
-document.querySelector('#biblio .lienCat').onclick = () => onglet('catalogue', true);
 $('#btnAjout').onclick = () => { $('#menuAjout').hidden = !$('#menuAjout').hidden; };
 $('#menuAjout').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; $('#menuAjout').hidden = true;
   if (b.dataset.a === 'rapide') { viderAjout(); onglet('ajout', true); }
-  if (b.dataset.a === 'catalogue') { onglet('catalogue', true); setTimeout(() => $('#kRech').focus(), 50); }
+  if (b.dataset.a === 'catalogue') { onglet('market'); setTimeout(() => $('#kRech').focus(), 50); }
   if (b.dataset.a === 'scan') { App.aCertifier = null; onglet('scan'); }
 });
 document.addEventListener('click', e => {
   const x = e.target.closest('[data-ex]'); if (x && !e.target.closest('#copie [data-action]')) return ouvrirEx(x.dataset.ex);
+  const h = e.target.closest('[data-suivre]');
+  if (h) { e.preventDefault(); const on = !h.classList.contains('on'); suivre('carte', h.dataset.suivre, on).then(() => { h.classList.toggle('on', on); h.setAttribute('aria-label', on ? 'Remove from watchlist' : 'Add to watchlist'); if (!$('#biblio').hidden) renderBiblio(); }); return; }
   const r = e.target.closest('[data-ref]'); if (r) return ouvrirRef(r.dataset.ref);
 });
 
@@ -305,16 +332,17 @@ async function ouvrirEx(id) {
   const sousN = cert ? `<div class="globale"><b>${esc(noteScan(s))}</b><span>Certified grade · our scale</span><small>Scan of ${esc(String(s.cree).slice(0, 10))}${N.bgs != null ? ' · BGS style ≈ ' + esc(N.bgs) : ''}${N.psa ? ' · PSA style ≈ ' + esc(N.psa.note) : ''}</small></div>
     <div class="notes">${[['Centering', N.centrage], ['Corners', N.coins], ['Edges', N.bords], ['Surface', N.surface]].map(([l, v]) => `<div><b>${v == null ? '—' : esc(v)}</b><span>${l}</span></div>`).join('')}<div><b>${esc(noteScan(s))}</b><span>Grade</span></div></div>` + (s.signature ? `<p class="small">Autograph: grade coming soon (${s.signature.photos.length} photos kept with the scan). Authenticity: can't tell yet.</p>` : '')
     + (N.defauts && N.defauts.length ? `<ol class="defauts">${N.defauts.map(d => `<li class="${d.grave ? 'grave' : ''}"><b>${d.face === 'recto' ? 'F' : 'B'}${d.numero ?? ''}</b> ${esc(d.texte)}</li>`).join('')}</ol>` : '')
-    : `<p class="alerte">Not certified: ${x.origine === 'rapide' ? 'quick photos are not detailed enough to grade the card.' : x.origine === 'catalogue' ? 'added from the catalogue, without photos.' : s && s.a_noter === 'auto' ? 'autograph scan only, the autograph grade is coming soon.' : s && s.notes && s.notes.speciale ? 'special card (' + esc(s.notes.speciale) + '), no overall grade could be measured.' : 'the scan was not complete enough for an overall grade.'} Use “Certify this card” for a full guided scan.</p>`;
+    : `<p class="alerte">Not certified: ${x.origine === 'rapide' ? 'quick photos are not detailed enough to grade the card.' : x.origine === 'catalogue' ? 'added from the Market, without photos.' : s && s.a_noter === 'auto' ? 'autograph scan only, the autograph grade is coming soon.' : s && s.notes && s.notes.speciale ? 'special card (' + esc(s.notes.speciale) + '), no overall grade could be measured.' : 'the scan was not complete enough for an overall grade.'} Use “Certify this card” for a full guided scan.</p>`;
   const v = k => esc(x.champs[k] || '');
   $('#copie').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
    <h1>${esc(nomEx(x) || (r ? (r.joueurs || []).join(', ') : 'Card'))}</h1>
    <p>${cert ? '<span class="badge b-cert">Certified</span>' : '<span class="badge b-noncert">Not certified</span>'}${x.ident === 'to_identify' ? '<span class="badge b-ident">To identify</span>' : ''}${x.officiel ? `<span class="badge b-graded">${esc(x.officiel.organisme)} ${esc(x.officiel.note)}</span>` : ''}${!x.possede ? '<span class="badge b-noncert">Not mine</span>' : ''}</p>
    ${sousN}
    <div class="faces">${photos}</div>
-   <p>${r ? `Catalogue: <a href="#" data-ref="${esc(r.id)}" style="color:var(--ink)">${esc(libelleRef(r))}</a>` : '<span class="small wait">Not linked to a catalogue card yet: we will identify it. You can also search it below.</span>'}</p>
-   ${r ? '' : '<input id="xRech" type="search" placeholder="Find this card in the catalogue"><div id="xCands"></div>'}
+   <p>${r ? `Card: <a href="#" data-ref="${esc(r.id)}" style="color:var(--ink)">${esc(libelleRef(r))}</a>` : '<span class="small wait">Not identified yet: we will identify it. You can also search it below.</span>'}</p>
+   ${r ? '' : '<input id="xRech" type="search" placeholder="Find this card (player, set, year)"><div id="xCands"></div>'}
    <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="certificat">Get the certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Stop watching' : 'Watch'}</button></div>
+   ${w || !x.possede ? blocAnnonces('exAnnonces') : ''}
    <h2>Details</h2>
    <form id="xForm" autocomplete="off">
     <label for="xCat">Category</label><select id="xCat">${$('#aCat').innerHTML}</select>
@@ -354,6 +382,7 @@ async function ouvrirEx(id) {
     retour();
   };
   onglet('copie', true);
+  if (w || !x.possede) remplirAnnonces('exAnnonces', r);
 }
 
 /* ---------- Catalogue ---------- */
@@ -384,7 +413,7 @@ function renderCatalogue() {
     }
   }
   const nSeries = new Set(catIndex.map(x => x.c.serie_id)).size + prods.length;
-  $('#catInfo').textContent = `${(catIndex.length + nbFichiers()).toLocaleString('en')} cards, ${nSeries.toLocaleString('en')} sets so far. The catalogue grows with the cards you scan.`;
+  $('#catInfo').textContent = 'Find a card, see who sells it, add it to your watchlist.';
   if (!LISTE_CAT) { listeCatalogues().then(() => { $('#kCat').dataset.cle = ''; renderCatalogue(); }); }
   const catVoulue = $('#kCat').value;
   if (SOURCE_CAT[catVoulue] && !FICHIERS.some(d => d.source === SOURCE_CAT[catVoulue])) {
@@ -414,15 +443,16 @@ function renderCatalogue() {
   }
   $('#kListe').innerHTML = L.length ? L.slice(0, kMax).map(o => ligneRef(o.c, false)).join('') : '<p class="small">No card found. Tell us about it: add it to your library with a quick add, it will be identified and added to the catalogue.</p>';
   $('#kPlus').hidden = L.length <= kMax;
+  marquerSuivis($('#kListe'));
 }
-['#kRech', '#kCat', '#kLigue', '#kFab', '#kAn', '#kRar'].forEach(s => $(s).addEventListener('input', () => { kMax = 40; renderCatalogue(); }));
+['#kRech', '#kCat', '#kLigue', '#kFab', '#kAn', '#kRar', '#mEtat', '#mPrix', '#mTri'].forEach(s => $(s).addEventListener('input', () => { kMax = 40; renderCatalogue(); }));
 $('#kPlus').onclick = () => { kMax += 40; renderCatalogue(); };
 async function ouvrirRef(id) {
   indexer();
   const r = getRef(id); if (!r) return;
   const s = serieParId[r.serie_id] || {}, w = await suivi('carte', r.id), ex = (await tous('exemplaires')).filter(x => x.carte_ref === r.id && x.possede);
   const ok = affichable(r);
-  const lic = s.licence_nba && !/vérifier/i.test(s.licence_nba) ? s.licence_nba + (s.licence_detail ? ' (' + s.licence_detail + ')' : '') : null;
+  const lic = s.licence_nba && !/vérifier/i.test(s.licence_nba) ? (s.licence_nba + (s.licence_detail ? ' (' + s.licence_detail + ')' : '')).replace(/exclusivité/gi, 'exclusive') : null;
   const sec = r.sectionIdx != null ? s.produit.sections[r.sectionIdx] : null, sport = !(window.Capture && Capture.TCG.includes(s.categorie)) && !/pok|yu-gi|magic/i.test(s.categorie || '');
   const faits = [['Set', s.nom], ['Year', s.saison], ['Maker', s.fabricant], ['Category', (getEntree(r.id) || {}).cat], ['Section', sec && titre(sec.nom)], ['Number', r.numero && '#' + r.numero], [sport ? 'Player(s)' : 'Card', (r.joueurs || []).join(', ')],
     ['Team', r.equipe], ['Rookie', r.rc ? 'Yes' : null], ['Edition', (s.produit || {}).edition === 'Asian' ? 'Asian (Japanese, Korean, Chinese…)' : null], ['Printed as', r.variantes && r.variantes.length ? r.variantes.join(', ') : null], ['Rarity', r.rarete ? r.rarete + (r.niveau && r.niveau !== r.rarete ? ` (${r.niveau.toLowerCase()})` : '') : null], ['NBA licence', lic],
@@ -451,8 +481,9 @@ async function ouvrirRef(id) {
    ${nomsHtml}
    ${joueurs.map(j => `<p class="small">${esc(j.nom)}: rookie season ${esc(j.rookie)}${j.carte_ref_texte ? ' · key rookie card: ' + esc(j.carte_ref_texte) : ''}.</p>`).join('')}
    ${ou}
+   ${blocAnnonces('refAnnonces')}
    <h2>Market value</h2><p class="small">Not available yet.</p>
-   <div class="barre"><button type="button" data-k="watch">${w ? 'Stop watching' : 'Watch (to buy)'}</button><button type="button" class="prim" data-k="ajout">Add to my cards</button></div>
+   <div class="barre"><button type="button" data-k="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button><button type="button" class="prim" data-k="ajout">Add to my cards</button></div>
    <p class="small ok" id="kMsg">${ex.length ? `You have ${ex.length} in your library.` : ''}</p>
    ${autres.length && sport ? `<h2>Other cards of ${esc((r.joueurs || [])[0])}</h2><div class="liste">${autres.map(o => ligneRef(o.c, false)).join('')}</div>` : ''}`;
   $('#refFiche').onclick = async e => {
@@ -465,6 +496,7 @@ async function ouvrirRef(id) {
     }
   };
   onglet('ref', true);
+  remplirAnnonces('refAnnonces', r);
 }
 
 /* ---------- Quick add ---------- */
