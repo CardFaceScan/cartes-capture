@@ -287,7 +287,7 @@ async function renderBiblio() {
     L = L.filter(o => !q || norm(o.x ? [nomEx(o.x), o.x.champs.serie, o.x.champs.saison] : [libelleRef(o.r), ...(o.r.joueurs || [])]).includes(q));
     L.sort((a, b) => String(b.w.cree).localeCompare(String(a.w.cree)));
     $('#bListe').innerHTML = L.length ? L.map(o => o.x ? ligneEx(o.x, sc[o.x.dernier_scan], certifie(o.x, sc), true) : ligneRef(o.r, true)).join('')
-      : '<p class="small">Nothing watched yet. Find a card in the Market and tap the heart (a card you want to buy), or tap “Watch” on one of your cards (to follow its value).</p>';
+      : '<p class="small">Nothing watched yet. Find a card in the Market and tap the heart (a card you want to buy), or tap “Add to watchlist” on one of your cards (to follow its value and the listings).</p>';
   }
 }
 function ligneEx(x, s, cert, watched) {
@@ -342,7 +342,7 @@ async function ouvrirEx(id) {
    <details class="photosPlates"><summary>Flat photos</summary><div class="faces">${photos}</div></details>
    <p>${r ? `Card: <a href="#" data-ref="${esc(r.id)}" style="color:var(--ink)">${esc(libelleRef(r))}</a>` : '<span class="small wait">Not identified yet: we will identify it. You can also search it below.</span>'}</p>
    ${r ? '' : '<input id="xRech" type="search" placeholder="Find this card (player, set, year)"><div id="xCands"></div>'}
-   <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="certificat">Get the certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Stop watching' : 'Watch'}</button>${x.possede ? '<button type="button" data-action="vendre">Sell this card</button>' : ''}</div>
+   <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="certificat">Get the certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button>${x.possede ? '<button type="button" data-action="vendre">Sell this card</button>' : ''}</div>
    ${w || !x.possede ? blocAnnonces('exAnnonces') : ''}
    <h2>Details</h2>
    <form id="xForm" autocomplete="off">

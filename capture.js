@@ -2,14 +2,14 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.28';
+const APP_VERSION = 'v11.29';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
   carte: { nom: 'Card', ratio: 0.714, faces: ['recto', 'verso'], libFaces: ['Front', 'Back'], sortie: [1400, 1960] },
   boitier: { nom: 'PSA slab', ratio: 0.617, faces: ['face', 'dos'], libFaces: ['Front', 'Back'], sortie: [1400, 2270] }
 };
-const R = { taille: 720, periode: 120, stab: 0.012, stabCercle: 0.03, netMin: 22, plat: 0.018, tickMin: 0.022, tickMax: 0.13, ticks: 16, secteurs: 8, finTicks: 16, minTicks: 10, platRequis: 4, coinPlats: 3, bordPlats: 3, rasMin: 22, rasMax: 45, rasPlats: 3 };
+const R = { taille: 720, periode: 120, stab: 0.012, stabCercle: 0.03, netMin: 22, plat: 0.018, tickMin: 0.022, tickMax: 0.13, ticks: 16, secteurs: 8, finTicks: 16, minTicks: 10, platRequis: 8, stabPlat: 0.005, coinPlats: 3, bordPlats: 3, rasMin: 22, rasMax: 45, rasPlats: 3 };
 const RAS_DIRS = [Math.PI, 0, -Math.PI / 2, Math.PI / 2], NOMS_RAS = ['left', 'right', 'top', 'bottom']; // low-angle light: phone tilted toward each side
 const NOMS_COINS = ['top left', 'top right', 'bottom right', 'bottom left'];
 const NOMS_BORDS = ['top', 'right', 'bottom', 'left'];
@@ -300,6 +300,7 @@ function analyser() {
       else if (net < R.netMin) { E.msg = 'Focusing…'; E.detail = 'If the image stays blurry, move the phone back a little.'; }
       else if (S.phase === 'cadre') {
         if (dir.m > R.plat) { E.msg = 'Hold the phone flat'; E.detail = 'Right above the card, parallel to it.'; S.plats = 0; }
+        else if (bouge > R.stabPlat) { E.msg = 'Hold still'; E.detail = 'The photo of the side is taken when the phone stops moving.'; S.plats = Math.max(0, S.plats - 2); }
         else { E.ok = true; S.plats++; E.msg = 'Perfect, hold still'; E.detail = '';
           garder(S.vues, 'centre', det.quad, net, refl, k);
           if (S.plats >= R.platRequis) finCadre(det.quad); }
@@ -859,6 +860,10 @@ async function assemblerTout2() {
   for (const F of faces) {
     $('#detail').textContent = `${F.nom === 'recto' || F.nom === 'face' ? 'Front' : 'Back'}…`; await new Promise(r => setTimeout(r, 20));
     await restaurer(F);
+    { const c0 = F.vues.centre, flous = Object.keys(F.vues).filter(id => id !== 'centre' && c0 && F.vues[id].net < c0.net * 0.8);
+      for (const id of flous) { F.vues[id].canvas.width = F.vues[id].canvas.height = 0; delete F.vues[id]; }
+      if (flous.length) journal(`${F.nom}: ${flous.length} blurry circle views left out of the reflection fix`);
+      if (c0) journal(`${F.nom}: overview sharpness ${Math.round(c0.net)}`); }
     const r = Assemblage.assemblerFace(F, { sortie: TYPES[type].sortie, zoomCoin: type === 'carte' ? Grading.zoomCoin : null });
     // colour balance from the reference sheet (white paper patch) on the card image
     if (F.feuille && F.feuille.ok && F.feuille.gains) { try { Mesure.appliquerGains(r.canvas, F.feuille.gains); } catch (e) { console.error(e); } }
