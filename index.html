@@ -252,6 +252,17 @@ fieldset.types input[type=checkbox],.ligneCoche input[type=checkbox]{width:22px;
 .v3dCarte .tr{position:absolute;background:linear-gradient(90deg,#cfcbc0,#f4f1ea 50%,#cfcbc0);pointer-events:none}
 .v3dCarte .tr.g,.v3dCarte .tr.d{top:9px;bottom:9px;width:var(--ep)}.v3dCarte .tr.g{left:calc(var(--ep) / -2);transform:rotateY(-90deg)}.v3dCarte .tr.d{right:calc(var(--ep) / -2);transform:rotateY(90deg)}
 .v3dCarte .tr.h,.v3dCarte .tr.b{left:9px;right:9px;height:var(--ep);background:linear-gradient(180deg,#cfcbc0,#f4f1ea 50%,#cfcbc0)}.v3dCarte .tr.h{top:calc(var(--ep) / -2);transform:rotateX(90deg)}.v3dCarte .tr.b{bottom:calc(var(--ep) / -2);transform:rotateX(-90deg)}
+.sommaire{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}.sommaire a{font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:99px;color:var(--ink);text-decoration:none;background:var(--card)}
+details.juridique{display:block}details.juridique summary{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:40px}details.juridique summary b{flex:1}details.juridique summary .bientot{margin:0}details.juridique ul{padding-left:18px}
+button.danger{border-color:#7A2B2B;color:#FFB4B4}
+.prixTag{font:600 13px Inter;color:var(--orange-text);margin-left:6px}.prixNiveau{margin:0 2px 12px}.prixNiveau .lien{font-size:13px}
+.plans{display:grid;gap:10px}.plan{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.plan.actuel{border-color:var(--orange)}.planTete{display:flex;align-items:baseline;justify-content:space-between}.planTete b{font:700 20px "Space Grotesk"}
+.plan dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0;font-size:14px}.plan dt{color:var(--mute)}.plan dd{margin:0;text-align:right}
+ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}ul.attente li.total{font-weight:700}
+.paywall{display:flex;align-items:center;gap:12px;border:1px solid var(--orange);border-radius:14px;padding:12px 14px;margin:10px 0;background:linear-gradient(180deg,#2B1A08,#1A1206)}.paywall>svg{flex:none;color:var(--orange-text)}.paywall div{flex:1}.paywall b{display:block}.paywall span{display:block;font-size:13px;color:var(--mute)}
+.verrou>*:not(.globale):not(.paywall):not(h2){filter:blur(7px);pointer-events:none;user-select:none}#fiche.verrouFiche #coinsZoom,#fiche.verrouFiche .defauts{filter:blur(7px);pointer-events:none}
+.badge.b-lock{background:#2B1A08;color:var(--orange-text);border:1px solid var(--orange)}
+#bandeauPaiement{border:1px solid var(--orange);border-radius:14px;margin:0 0 12px}
 </style>
 </head>
 <body>
@@ -259,6 +270,7 @@ fieldset.types input[type=checkbox],.ligneCoche input[type=checkbox]{width:22px;
 <section id="accueil" class="ecran onglet" data-onglet="scan">
  <div class="tete"><div class="marque"><svg viewBox="0 0 120 120" width="32" height="32" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="#3A4560" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="46" fill="none" stroke="#FFB224" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 4.3" transform="rotate(-90 60 60)"/><circle cx="24.2" cy="89" r="7.5" fill="#FFB224"/><rect x="46" y="40" width="28" height="40" rx="3.5" fill="#FFFFFF"/><path d="M40 43V34H49M71 34H80V43M80 77V86H71M49 86H40V77" fill="none" stroke="#A9B8FF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Spiral</b>Grade</span></div><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
  <p id="bandeauCertif" class="alerte" hidden></p>
+ <button type="button" id="bandeauPaiement" class="ligne panel" data-va="facturation" hidden></button>
  <div class="hero heroScan"><div class="heroLogo"><svg viewBox="0 0 120 120" width="76" height="76" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="#3A4560" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="46" fill="none" stroke="#FFB224" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 4.3" transform="rotate(-90 60 60)"/><circle cx="24.2" cy="89" r="7.5" fill="#FFB224"/><rect x="46" y="40" width="28" height="40" rx="3.5" fill="#FFFFFF"/><path d="M40 43V34H49M71 34H80V43M80 77V86H71M49 86H40V77" fill="none" stroke="#A9B8FF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><h1>Scan a card</h1><div class="etapes" aria-label="The 5 steps of each side">
   <div><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="5" width="14" height="22" rx="2"/></svg>Overview</div>
   <div><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 24V10a2 2 0 0 1 2-2h14"/><circle cx="10" cy="10" r="5" class="o"/></svg>Corners</div>
@@ -276,7 +288,8 @@ fieldset.types input[type=checkbox],.ligneCoche input[type=checkbox]{width:22px;
  <div class="selecteur"><span class="legende" id="lgNoter">What to grade</span><div class="seg" id="choixNoter" role="group" aria-labelledby="lgNoter"><button type="button" data-n="carte" aria-pressed="true">Card</button><button type="button" data-n="carte+auto" aria-pressed="false">Card + auto</button><button type="button" data-n="auto" aria-pressed="false">Auto only</button></div></div>
  <div class="selecteur"><span class="legende" id="lgNiveau">Scan level</span><div class="seg" id="profondeur" role="group" aria-labelledby="lgNiveau"><button type="button" data-p="standard" aria-pressed="true">Standard</button><button type="button" data-p="deep" aria-pressed="false">Deep</button><button type="button" data-p="pro" aria-pressed="false">Pro · lamp + UV</button></div></div>
  <div id="connusBloc" class="selecteur" hidden><label class="legende" for="connus">Known defects (test mode)</label><textarea id="connus" rows="2" placeholder="e.g. top-left corner whitened on the front, light scratch in the middle of the back. Leave empty if none."></textarea></div>
- <p class="small" id="profondeurInfo" style="margin:-4px 2px 12px"></p>
+ <p class="small" id="profondeurInfo" style="margin:-4px 2px 4px"></p>
+ <p class="small prixNiveau" id="prixNiveau"><span></span> <button type="button" class="lien" data-va="plans">See plans</button></p>
  <button type="button" class="prim" id="btnScan" style="width:100%"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8.5" y="7.5" width="7" height="9" rx="1"/></svg>Start 360 Scan</button>
  
  <p class="liensScan"><button type="button" class="lien" data-va="guidescan">How to scan</button><span aria-hidden="true">·</span><a href="#" class="lien lienFeuille">Reference sheet</a></p>
@@ -413,18 +426,35 @@ fieldset.types input[type=checkbox],.ligneCoche input[type=checkbox]{width:22px;
 <section id="compte" class="ecran onglet" data-onglet="compte" hidden>
  <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Account</h1></div>
  <div class="vert"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12l2 2 3.5-3.5"/></svg><div><b>Everything stays on this phone</b><span class="small" style="color:var(--ok-text)">Sign-in and online sync come with the online library.</span></div></div>
- <h2 class="titreGroupe">Profile</h2>
+ <nav class="sommaire" aria-label="Account sections"><a href="#cProfil">Profile</a><a href="#facturation">Plan &amp; billing</a><a href="#cPrefs">Privacy</a><a href="#cScan">Scan</a><a href="#cDonnees">My data</a><a href="#cLegal">Legal</a><a href="#cAide">Help</a></nav>
+
+ <h2 class="titreGroupe" id="cProfil">Profile</h2>
  <div class="lignes">
   <div class="ligne" style="display:block"><label for="pseudo"><b>Nickname</b></label><span>Shown in the game rankings instead of your name. 3 to 20 letters or numbers.</span>
    <input id="pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="e.g. CardHunter" style="margin-top:8px"><span class="small" id="pseudoInfo" aria-live="polite"></span></div>
-  <label class="ligne interrupteur" for="public"><div><b>Public collection <span class="bientot">· coming soon</span></b><span>Share your Library with a link, appear in the collectors' rankings and show the cards you are open to trade. Off by default: your collection stays on this phone.</span></div><input type="checkbox" id="public" role="switch" disabled></label>
+  <div class="ligne"><div><b>E-mail and sign-in <span class="bientot">· coming soon</span></b><span>E-mail, password or passkey, phones signed in, sign out everywhere.</span></div></div>
+  <div class="ligne"><div><b>Age <span class="bientot">· coming soon</span></b><span>Payments and trades are for adults. Under 18: with a parent's consent.</span></div></div>
  </div>
- <h2 class="titreGroupe">Settings</h2>
+
+ <h2 class="titreGroupe" id="facturation">Plan &amp; billing</h2>
+ <div id="facturationBloc"></div>
+
+ <h2 class="titreGroupe" id="cPrefs">Privacy and preferences</h2>
  <div class="lignes">
-  <label class="ligne interrupteur" for="modeTest"><div><b>Test mode (all views)</b><span>Every scan takes all the views (Standard, Deep and Pro), keeps the raw photos and asks for the defects you already know</span></div><input type="checkbox" id="modeTest" role="switch"></label>
+  <label class="ligne interrupteur" for="public"><div><b>Public collection <span class="bientot">· coming soon</span></b><span>Share your Library with a link, appear in the collectors' rankings and show the cards you are open to trade. Off by default: your collection stays private.</span></div><input type="checkbox" id="public" role="switch" disabled></label>
+  <label class="ligne interrupteur" for="consPhotos"><div><b>Help build the card database</b><span>Your scan photos may be used, without your name, to improve recognition and grading and to illustrate the card pages. You can turn this off at any time.</span></div><input type="checkbox" id="consPhotos" role="switch"></label>
+  <label class="ligne interrupteur" for="consStats"><div><b>Anonymous usage statistics</b><span>Which steps fail, how long a scan takes. No photos, no name.</span></div><input type="checkbox" id="consStats" role="switch"></label>
+  <div class="ligne"><div><b>Notifications <span class="bientot">· coming soon</span></b><span>New releases, trade offers, results waiting for payment.</span></div></div>
+  <div class="ligne"><div><b>Language and currency</b><span>English · CHF. More languages later.</span></div></div>
+  <div class="ligne"><div><b>Blocked collectors <span class="bientot">· coming soon</span></b><span>For trades: block or report a collector.</span></div></div>
+ </div>
+
+ <h2 class="titreGroupe" id="cScan">Scan settings</h2>
+ <div class="lignes">
   <label class="ligne interrupteur" for="guides"><div><b>Step instructions</b><span>Before each step of the scan, a sketch shows how to hold the phone and the card</span></div><input type="checkbox" id="guides" role="switch"></label>
+  <label class="ligne interrupteur" for="modeTest"><div><b>Test mode (all views)</b><span>Every scan takes all the views (Standard, Deep and Pro), keeps the raw photos and asks for the defects you already know</span></div><input type="checkbox" id="modeTest" role="switch"></label>
   <label class="ligne interrupteur" for="diag"><div><b>Diagnostic mode</b><span>Also keep all the raw photos of each scan, to improve the grading (heavier)</span></div><input type="checkbox" id="diag" role="switch"></label>
-  <div class="ligne"><div><b>Storage</b><span id="stockage"></span></div></div>
+  <label class="ligne interrupteur" for="billingPreview"><div><b>Billing preview</b><span>Try the plans and the pay-per-card screens: Deep and Pro results wait for a simulated payment. Nothing is ever charged.</span></div><input type="checkbox" id="billingPreview" role="switch"></label>
  </div>
  <h2 class="titreGroupe">Catalogues</h2>
  <div id="jeuxCompte" class="liste"></div>
@@ -432,17 +462,38 @@ fieldset.types input[type=checkbox],.ligneCoche input[type=checkbox]{width:22px;
   <div class="ligne" style="display:block"><b>Load a catalogue or picture recognition file</b><span id="catDonnees">Extra checklists can be loaded from a file on this phone (kept on the phone only).</span>
    <label for="catFichier" class="visuel">Choose a .json file</label><input id="catFichier" type="file" accept=".json,application/json"></div>
  </div>
- <h2 class="titreGroupe">Transfer scans</h2>
+
+ <h2 class="titreGroupe" id="cDonnees">My data</h2>
  <div class="lignes">
+  <div class="ligne" style="display:block"><b>Export my collection</b><span>Your cards as a spreadsheet file (.csv), to keep or take to another app.</span><div class="barre"><button type="button" class="petit" id="btnCsv">Export (.csv)</button></div></div>
   <div class="ligne" style="display:block">
-   <div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>Scans to export <span class="small" id="nbNouv"></span></b><span>Scans stay on the phone after export. Save the file in Files (or OneDrive).</span></div><span class="pill" id="nbLot">0</span></div>
+   <div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>Export my scans <span class="small" id="nbNouv"></span></b><span>Photos and results of each scan (.zip). Scans stay on the phone after export. Save the file in Files (or OneDrive).</span></div><span class="pill" id="nbLot">0</span></div>
    <div class="barre"><button type="button" class="prim petit" id="btnExport" disabled>Export new ones</button><button type="button" id="btnExportTout" disabled>Export all again</button></div>
   </div>
+  <div class="ligne"><div><b>Storage</b><span id="stockage"></span></div></div>
+  <details class="ligne juridique"><summary><b>Your data protection rights</b></summary><div class="small"><p>Under the Swiss data protection act (FADP) and the GDPR you can:</p><ul><li><b>Access</b> the data we hold about you, and get a copy;</li><li><b>Correct</b> it (rectification);</li><li><b>Take it with you</b> in a common format (portability): see the exports above;</li><li><b>Have it deleted</b> (erasure): see below;</li><li><b>Object</b> to some uses or <b>withdraw a consent</b>: see Privacy and preferences;</li><li>Complain to the data protection authority (FDPIC in Switzerland).</li></ul><p>Today all your data stays on this phone: you have it all already. With the online account, requests will go to the contact given in the privacy policy.</p></div></details>
+  <div class="ligne" style="display:block"><b>Delete my data</b><span>Removes every card, scan, photo and setting from this phone. This cannot be undone: export first if you want to keep them. With the online account, this will also close the account.</span><div class="barre"><button type="button" class="petit danger" id="btnEffacer">Delete all my data</button></div></div>
+ </div>
+
+ <h2 class="titreGroupe" id="cLegal">Legal</h2>
+ <div class="lignes">
+  <details class="ligne juridique"><summary><b>Terms of use</b><span class="bientot">draft to come</span></summary><p class="small">Rules for using the app, the Market and trades (we are not a party to trades between collectors), limits of the grades (estimates, not an official grading).</p></details>
+  <details class="ligne juridique"><summary><b>Photos and image rights</b><span class="bientot">draft to come</span></summary><p class="small">What you allow us to do with the photos you scan (licence to use them in the card database, without your name), what stays yours, how to withdraw.</p></details>
+  <details class="ligne juridique"><summary><b>Privacy policy</b><span class="bientot">draft to come</span></summary><p class="small">What data is collected, why, where it is stored, for how long, who receives it (payment provider), your rights and how to use them.</p></details>
+  <details class="ligne juridique"><summary><b>Terms of sale</b><span class="bientot">draft to come</span></summary><p class="small">Plans, pay-per-card, prices, renewal and cancellation, refunds, the payment provider acting as seller of record.</p></details>
+  <details class="ligne juridique"><summary><b>Legal notice</b><span class="bientot">draft to come</span></summary><p class="small">Who publishes the app and how to contact us.</p></details>
+ </div>
+
+ <h2 class="titreGroupe" id="cAide">Help</h2>
+ <div class="lignes">
+  <button type="button" class="ligne" data-va="guidescan"><div><b>How to scan</b><span>Step by step, with the reference sheet</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  <div class="ligne"><div><b>Contact and support <span class="bientot">· coming soon</span></b><span>Questions, a wrong detection, a problem with a payment.</span></div></div>
  </div>
  <details class="small" style="margin-top:12px"><summary>All scans on this phone</summary><div class="liste" id="liste"></div></details>
  <p class="small" id="versionApp" style="margin-top:20px"></p>
 </section>
 
+<section id="plans" class="ecran onglet" data-onglet="plans" hidden></section>
 <section id="copie" class="ecran onglet" data-onglet="copie" hidden></section>
 <section id="certificat" class="ecran onglet" data-onglet="certif" hidden></section>
 <section id="vente" class="ecran onglet" data-onglet="vente" hidden></section>
@@ -536,6 +587,7 @@ fieldset.types input[type=checkbox],.ligneCoche input[type=checkbox]{width:22px;
 <script src="zip.js"></script>
 <script src="noter.js"></script>
 <script src="ligues.js"></script>
+<script src="offre.js"></script>
 <script src="app.js"></script>
 <script src="guides.js"></script>
 <script src="capture.js"></script>

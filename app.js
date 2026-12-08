@@ -158,19 +158,20 @@ function trouverRef(ch) {
 
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
-const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche', sorties: '#sortiesFiche', groupe: '#groupeFiche' };
+const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche', sorties: '#sortiesFiche', groupe: '#groupeFiche', plans: '#plans' };
 let rafraichir = false;
 function onglet(t, empiler) {
+  if (t === 'facturation') { onglet('compte', empiler); setTimeout(() => { const f = $('#facturation'); if (f) f.scrollIntoView(); }, 150); return; }
   if (!ONGLETS[t]) t = 'scan';
   if (t === 'catalogue') t = 'market'; // the catalogue is now searched from the Market tab
   if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'market', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente', 'joueur', 'set', 'sorties', 'groupe'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
+  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente', 'joueur', 'set', 'sorties', 'groupe', 'plans'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'market', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'learn') renderStats();
-  if (t === 'library') renderBiblio(); if (t === 'market') { renderCatalogue(); renderSortiesBloc(); } if (t === 'compte') renderCompte(); if (t === 'scan') { bandeauCertif(); if (window.Capture) Capture.renderListe(); }
+  if (t === 'library') renderBiblio(); if (t === 'market') { renderCatalogue(); renderSortiesBloc(); } if (t === 'compte') renderCompte(); if (t === 'plans' && window.Offre) Offre.renderPlans($('#plans')); if (t === 'scan') { bandeauCertif(); bandeauPaiement(); if (window.Capture) Capture.renderListe(); }
   try { localStorage.setItem('onglet', ['library', 'market', 'scan', 'learn', 'games'].includes(t) ? t : racine); } catch (e) {}
   scrollTo(0, 0);
 }
@@ -188,7 +189,8 @@ async function charger() {
   return { ex, su, sc: Object.fromEntries(sc.map(s => [s.id, s])) };
 }
 const noteScan = s => s && s.notes ? (s.notes.finale ?? s.notes.globale ?? s.notes.provisoire?.note ?? null) : null;
-const certifie = (x, sc) => !!(x.dernier_scan && sc[x.dernier_scan] && sc[x.dernier_scan].type === 'carte' && !sc[x.dernier_scan].incomplet && noteScan(sc[x.dernier_scan]) != null);
+const enAttente = s => !!(window.Offre && Offre.enAttente(s));
+const certifie = (x, sc) => !!(x.dernier_scan && sc[x.dernier_scan] && sc[x.dernier_scan].type === 'carte' && !sc[x.dernier_scan].incomplet && !enAttente(sc[x.dernier_scan]) && noteScan(sc[x.dernier_scan]) != null);
 const nomEx = x => x.champs.joueur || (x.carte_ref ? '' : 'Unidentified card');
 /* Old scans (before v10) become cards of the library, once. */
 async function migrer() {
@@ -309,7 +311,7 @@ function typesEx(x, s) {
 const TYPES_LIB = [['rc', 'Rookie'], ['auto', 'Auto'], ['relic', 'Patch / relic'], ['num', 'Numbered'], ['parallel', 'Parallel'], ['trade', 'Open to trade']];
 let bTypes = new Set();
 /* Copies of the same catalogue card make one line: the best graded copy represents them. */
-const etatCopie = (x, s, cert) => x.officiel ? `${x.officiel.organisme} ${x.officiel.note}` : cert ? `SPG ${noteScan(s)}` : 'Raw';
+const etatCopie = (x, s, cert) => x.officiel ? `${x.officiel.organisme} ${x.officiel.note}` : cert || enAttente(s) ? `SPG ${noteScan(s)}` : 'Raw';
 function grouper(L) {
   const m = new Map();
   for (const o of L) { const k = o.x.carte_ref || o.x.id; if (!m.has(k)) m.set(k, []); m.get(k).push(o); }
@@ -317,9 +319,9 @@ function grouper(L) {
   return [...m].map(([cle, os]) => { const best = [...os].sort((p, q) => rang(q) - rang(p))[0]; return { ...best, n: os.length, cle, copies: os }; });
 }
 function ligneEx(x, s, cert, watched, n = 1, cle = null) {
-  const r = x.carte_ref && getRef(x.carte_ref), g = cert ? noteScan(s) : null;
+  const att = enAttente(s), r = x.carte_ref && getRef(x.carte_ref), g = cert || att ? noteScan(s) : null;
   const sous = [String(x.champs.serie || '').startsWith(x.champs.saison) ? '' : x.champs.saison, x.champs.serie, x.champs.numero && '#' + x.champs.numero].filter(Boolean).join(' ') || (r ? libelleRef(r) : x.champs.categorie);
-  const badges = (cert ? '<span class="badge b-cert">Certified</span>' : '<span class="badge b-noncert">Not certified</span>')
+  const badges = (cert ? '<span class="badge b-cert">Certified</span>' : att ? `<span class="badge b-lock">${esc(Offre.NIVEAUX[s.paiement.niveau].nom)} · to unlock</span>` : '<span class="badge b-noncert">Not certified</span>')
     + (x.ident === 'to_identify' ? '<span class="badge b-ident">To identify</span>' : '') + (x.officiel ? `<span class="badge b-graded">${esc(x.officiel.organisme)} ${esc(x.officiel.note)}</span>` : '')
     + (watched ? '<span class="badge b-watch">Watched</span>' : '') + (!x.possede ? '<span class="badge b-noncert">Not mine</span>' : '');
   const img = (s && s.mini && s.mini[0]) || (x.mini && x.mini[0]);
@@ -358,14 +360,16 @@ async function ouvrirEx(id) {
   const N = (s && s.notes) || {}, ann = (s && s.annotes) || {};
   const photos = s && s.images ? s.images.map((b, i) => `<figure><img alt="${esc(s.faces[i])}" src="${url(ann[s.faces[i]] || b)}"><figcaption>${i ? 'Back' : 'Front'}</figcaption></figure>`).join('')
     : (x.photos || []).map((b, i) => `<figure><img alt="${i ? 'back' : 'front'}" src="${url(b)}"><figcaption>${i ? 'Back' : 'Front'} (quick photo)</figcaption></figure>`).join('');
-  const sousN = cert ? `<div class="globale"><b>${esc(noteScan(s))}</b><span>Certified grade · our scale</span><small>Scan of ${esc(String(s.cree).slice(0, 10))}${N.bgs != null ? ' · BGS style ≈ ' + esc(N.bgs) : ''}${N.psa ? ' · PSA style ≈ ' + esc(N.psa.note) : ''}</small></div>
+  const att = enAttente(s);
+  const sousN = att ? Offre.bandeau(s) + `<div class="verrou"><div class="globale"><b>${esc(noteScan(s))}</b><span>Overall grade</span><small>Scan of ${esc(String(s.cree).slice(0, 10))} · detailed report locked</small></div><div class="notes">${['Centering', 'Corners', 'Edges', 'Surface', 'Grade'].map(l => `<div><b>0.0</b><span>${l}</span></div>`).join('')}</div><ol class="defauts"><li>Defect details</li><li>Defect details</li></ol></div>`
+    : cert ? `<div class="globale"><b>${esc(noteScan(s))}</b><span>Certified grade · our scale</span><small>Scan of ${esc(String(s.cree).slice(0, 10))}${N.bgs != null ? ' · BGS style ≈ ' + esc(N.bgs) : ''}${N.psa ? ' · PSA style ≈ ' + esc(N.psa.note) : ''}</small></div>
     <div class="notes">${[['Centering', N.centrage], ['Corners', N.coins], ['Edges', N.bords], ['Surface', N.surface]].map(([l, v]) => `<div><b>${v == null ? '—' : esc(v)}</b><span>${l}</span></div>`).join('')}<div><b>${esc(noteScan(s))}</b><span>Grade</span></div></div>` + (s.signature ? `<p class="small">Autograph: grade coming soon (${s.signature.photos.length} photos kept with the scan). Authenticity: can't tell yet.</p>` : '')
     + (N.defauts && N.defauts.length ? `<ol class="defauts">${N.defauts.map(d => `<li class="${d.grave ? 'grave' : ''}"><b>${d.face === 'recto' ? 'F' : 'B'}${d.numero ?? ''}</b> ${esc(d.texte)}</li>`).join('')}</ol>` : '')
     : `<p class="alerte">Not certified: ${x.origine === 'rapide' ? 'quick photos are not detailed enough to grade the card.' : x.origine === 'catalogue' ? 'added from the Market, without photos.' : s && s.a_noter === 'auto' ? 'autograph scan only, the autograph grade is coming soon.' : s && s.notes && s.notes.speciale ? 'special card (' + esc(s.notes.speciale) + '), no overall grade could be measured.' : 'the scan was not complete enough for an overall grade.'} Use “Certify this card” for a full guided scan.</p>`;
   const v = k => esc(x.champs[k] || '');
   $('#copie').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
    <h1>${esc(nomEx(x) || (r ? (r.joueurs || []).join(', ') : 'Card'))}</h1>
-   <p>${cert ? '<span class="badge b-cert">Certified</span>' : '<span class="badge b-noncert">Not certified</span>'}${x.ident === 'to_identify' ? '<span class="badge b-ident">To identify</span>' : ''}${x.officiel ? `<span class="badge b-graded">${esc(x.officiel.organisme)} ${esc(x.officiel.note)}</span>` : ''}${!x.possede ? '<span class="badge b-noncert">Not mine</span>' : ''}</p>
+   <p>${cert ? '<span class="badge b-cert">Certified</span>' : att ? '<span class="badge b-lock">Report to unlock</span>' : '<span class="badge b-noncert">Not certified</span>'}${x.ident === 'to_identify' ? '<span class="badge b-ident">To identify</span>' : ''}${x.officiel ? `<span class="badge b-graded">${esc(x.officiel.organisme)} ${esc(x.officiel.note)}</span>` : ''}${!x.possede ? '<span class="badge b-noncert">Not mine</span>' : ''}</p>
    ${vue3d(s, x)}
    ${sousN}
    <details class="photosPlates"><summary>Flat photos</summary><div class="faces">${photos}</div></details>
@@ -815,6 +819,37 @@ async function bandeauCertif() {
   b.hidden = false; b.innerHTML = `Certifying <b>${esc(nomEx(x) || 'your card')}</b>: the new scan will be attached to it. <button type="button" id="annulCertif" style="min-height:34px;padding:2px 10px;margin-left:6px">Cancel</button>`;
   $('#annulCertif').onclick = () => { App.aCertifier = null; bandeauCertif(); };
 }
+/* Scan home: results waiting for payment (billing preview). */
+async function bandeauPaiement() {
+  const b = $('#bandeauPaiement'); if (!b) return;
+  let n = 0; try { n = (await DB.tout('cartes')).filter(enAttente).length; } catch (e) {}
+  b.hidden = !n; if (n) b.innerHTML = `<div><b>${n} result${n > 1 ? 's' : ''} waiting for payment</b><span>Overall grade shown; the detailed reports unlock with one payment.</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
+}
+document.addEventListener('change', e => {
+  if (e.target.id !== 'billingPreview') return;
+  try { localStorage.setItem('billingPreview', e.target.checked ? '1' : '0'); if (!e.target.checked) localStorage.setItem('plan', 'free'); } catch (e2) {}
+  if (window.UI && UI.majProfondeur) UI.majProfondeur(); renderCompte();
+});
+/* My data: the collection as a spreadsheet (portability). */
+$('#btnCsv').onclick = async () => {
+  const [ex, sc] = await Promise.all([tous('exemplaires'), tous('cartes')]), parId = Object.fromEntries(sc.map(x => [x.id, x]));
+  const cols = ['Player or character', 'Category', 'Season', 'Set', 'Number', 'Variant', 'Mine', 'SpiralGrade grade', 'Scan level', 'Official grade', 'Binders', 'Price', 'Place', 'Notes', 'Added'];
+  const q = v => { const t = String(v ?? ''); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const L = ex.map(x => { const s = parId[x.dernier_scan], c = x.champs || {}; return [c.joueur, c.categorie, c.saison, c.serie, c.numero, c.variante, x.possede ? 'yes' : 'no', s ? noteScan(s) : '', s ? s.niveau_scan || '' : '', x.officiel ? x.officiel.organisme + ' ' + x.officiel.note : '', (x.classeurs || []).join(' / '), c.prix, c.lieu, c.notes, String(x.cree || '').slice(0, 10)].map(q).join(','); });
+  const blob = new Blob(['\ufeff' + [cols.join(','), ...L].join('\r\n')], { type: 'text/csv' }), nom = `spiralgrade-collection-${new Date().toISOString().slice(0, 10)}.csv`;
+  try { const f = new File([blob], nom, { type: 'text/csv' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+/* My data: erase everything on this phone (two taps). */
+$('#btnEffacer').onclick = async () => {
+  const b = $('#btnEffacer'); if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Tap again: delete everything, for good'; setTimeout(() => { b.dataset.ok = ''; b.textContent = 'Delete all my data'; }, 6000); return; }
+  b.disabled = true; b.textContent = 'Deleting…';
+  try { if (DB.db) DB.db.close(); } catch (e) {}
+  await new Promise(ok => { const r = indexedDB.deleteDatabase('capture-cartes'); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
+  try { localStorage.clear(); } catch (e) {}
+  try { for (const k of await caches.keys()) if (!/^capture-v/.test(k)) await caches.delete(k); } catch (e) {}
+  location.reload();
+};
 $('#btnVerif').onclick = async () => {
   const org = $('#cOrg').value, n = $('#cNum').value.trim(), out = $('#verifRes');
   if (!n) { out.textContent = 'Enter the certificate number.'; return; }
@@ -892,6 +927,9 @@ async function renderCompte() {
   $('#catDonnees').textContent = FICHIERS.length ? 'Loaded on this phone: ' + FICHIERS.map(d => `${d.nom || (d.source === 'topps' ? 'Topps checklists' : d.source)}: ${d.produits.length} sets, ${d.cartes.length.toLocaleString('en')} cards (${String(d.charge || '').slice(0, 10)})`).join(' · ') + '. Load a newer file of the same kind to replace it.' : 'Extra checklists can be loaded from a file on this phone (kept on the phone only).';
   if (window.Vision) { const v = Vision.charges(), k = Object.keys(v); if (k.length) $('#catDonnees').textContent += ' Picture recognition: ' + k.map(x => `${x} ${v[x].toLocaleString('en')} cards`).join(', ') + '.'; }
   renderJeux($('#jeuxCompte'));
+  if (window.Offre) Offre.renderFacturation($('#facturationBloc'));
+  [['consPhotos', '1'], ['consStats', '0']].forEach(([k, d]) => { const c = $('#' + k); let v = d; try { v = localStorage.getItem(k) ?? d; } catch (e) {} c.checked = v === '1'; c.onchange = () => { try { localStorage.setItem(k, c.checked ? '1' : '0'); } catch (e) {} }; });
+  { let v = '0'; try { v = localStorage.getItem('billingPreview') || '0'; } catch (e) {} $('#billingPreview').checked = v === '1'; }
   if (window.Capture) { Capture.renderListe(); $('#versionApp').textContent = 'App version ' + Capture.version; }
   try { const e = await navigator.storage.estimate(); $('#stockage').textContent = `Space used on this phone: ${(e.usage / 1048576).toFixed(0)} MB.`; } catch (e) {}
 }

@@ -31,9 +31,10 @@
     const a = $('#approfondi'), p = $('#scanPro'); if (!a || !p) return;
     let t = false; try { t = localStorage.getItem('modeTest') === '1'; } catch (e) {}
     const k = t || p.checked ? 'pro' : a.checked ? 'deep' : 'standard'; $('#profondeur').classList.toggle('verrou', t);
-    if (t) { document.querySelectorAll('#profondeur [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === 'pro')); $('#profondeurInfo').textContent = 'Test mode is on: every scan takes all the views (Standard, Deep and Pro). Turn it off in Account → Settings.'; return; }
+    if (t) { document.querySelectorAll('#profondeur [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === 'pro')); $('#profondeurInfo').textContent = 'Test mode is on: every scan takes all the views (Standard, Deep and Pro). Turn it off in Account → Scan settings.'; if ($('#prixNiveau')) $('#prixNiveau').hidden = true; return; }
     document.querySelectorAll('#profondeur [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === k));
     $('#profondeurInfo').textContent = INFO[k];
+    const pn = $('#prixNiveau'); if (pn) { const on = !!(window.Offre && Offre.apercu()); pn.hidden = !on; if (on) pn.firstElementChild.textContent = Offre.prixNiveau(k); }
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('#profondeur [data-p]'); if (!b) return;
@@ -68,7 +69,7 @@
   });
 
   /* ---- links to another tab ---- */
-  document.addEventListener('click', e => { const b = e.target.closest('[data-va]'); if (b && window.App) App.onglet(b.dataset.va); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-va]'); if (b && window.App) App.onglet(b.dataset.va, true); });
 
   /* ---- Catalogue: a filter in use is shown as selected ---- */
   const majFiltres = () => document.querySelectorAll('.filtres select').forEach(s => s.classList.toggle('actif', !!s.value));

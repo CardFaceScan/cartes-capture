@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.46';
+const APP_VERSION = 'v11.47';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -1012,13 +1012,19 @@ async function assemblerTout2() {
   afficherFiche();
   if (type === 'carte' && window.Lecture) lireCarte(res.map(r => r.canvas));
 }
+/* Scan level and, with the billing preview, whether the Deep or Pro result waits for payment (decided once per scan). */
+const niveauScan = () => modeTest() ? 'pro' : proActif() ? 'pro' : approfondi() ? 'deep' : 'standard';
+function paiementS() {
+  if (S.paiement === undefined) S.paiement = window.Offre && type === 'carte' && (S.aNoter || 'carte') !== 'auto' && !(S.resultat && S.resultat.incomplet) ? Offre.statutNouveau(niveauScan(), modeTest()) : null;
+  return S.paiement;
+}
 function enregistrement(champs) {
   const R2 = S.resultat;
   R2.minis = (R2.minis || []).map((m, i) => m || R2.images[i]); // a missing thumbnail falls back to the picture itself
   return { id: S.idFiche, type, cree: new Date(S.debut).toISOString(), faces: R2.faces, images: R2.images, mini: R2.minis, surfaces: R2.surfaces, coins: R2.coins, bords: R2.bords,
     notes: R2.notes, champs, lecture: R2.lecture || null, centrage: R2.centrage, capture: R2.capture, incomplet: R2.incomplet, brut: R2.brut, diag: R2.diag, version_app: APP_VERSION,
     annotes: R2.annotes || {}, mesures: R2.mesures || null, empreinte: R2.empreinte || null,
-    a_noter: S.aNoter || 'carte', test: S.test || null, signature: S.aNoter && S.aNoter !== 'carte' ? { photos: (S.sig || []).map(x => ({ nom: x.nom, blob: x.blob, lampe: x.lampe, angle: x.angle })), note: null, authenticite: null, statut: 'coming soon' } : null };
+    a_noter: S.aNoter || 'carte', test: S.test || null, niveau_scan: niveauScan(), paiement: paiementS(), signature: S.aNoter && S.aNoter !== 'carte' ? { photos: (S.sig || []).map(x => ({ nom: x.nom, blob: x.blob, lampe: x.lampe, angle: x.angle })), note: null, authenticite: null, statut: 'coming soon' } : null };
 }
 
 /* Confidence of each sub-grade, from what could actually be measured, and the step to redo when it is low. */
@@ -1081,6 +1087,9 @@ function afficherFiche() {
   $('#ficheTitre').textContent = S.aNoter === 'auto' ? 'Autograph scanned' : (type === 'carte' ? 'Card scanned' : 'Slab scanned') + (R2.incomplet ? ' (partial)' : '');
   if (S.noir) { const p = document.createElement('p'); p.className = 'alerte'; p.textContent = 'The phone ran short of memory while putting the images together, so they came out black and the card could not be graded. The raw images are kept: export the scan (button on the Scan tab). Then close other apps and scan again.'; $('#faces').before(p); }
   $('#ficheInfo').textContent = 'Already saved on the phone' + (R2.brut.length ? `, with ${R2.brut.length} raw images (diagnostic mode)` : '') + '. Fill in the details if you wish.';
+  const pay = paiementS(), bloque = !!(pay && pay.statut === 'attente');
+  $('#fiche').classList.toggle('verrouFiche', bloque); $('#sousNotes').classList.toggle('verrou', bloque);
+  if (bloque) $('#sousNotes').insertAdjacentHTML('afterbegin', Offre.bandeau({ paiement: pay }));
   $('#vue').hidden = true; $('#fiche').hidden = false; scrollTo(0, 0);
 }
 /* Repeatability: the same card scanned before (same look of the front) → both results side by side. */
