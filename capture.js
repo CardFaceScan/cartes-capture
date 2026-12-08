@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.40';
+const APP_VERSION = 'v11.41';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -534,7 +534,7 @@ function passerRasant() { journal(`low-angle view ${S.rasIdx} skipped`); suivant
 const PRO_ETAPES = [{ cle: 'ambiant', titre: 'Phone light off, no lamp', aide: 'Put the phone on a stand or on a pile of books, above the card, card fully in the picture. Turn the room light down if you can. The first photo is taken by itself when everything is still.' },
   ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ cle: 'led-' + (i + 1), led: i, titre: `LED lamp at position ${i + 1} of 8`, aide: 'Lamp resting on the table, 20–30 cm from the card, at the place shown in orange. Tilt it down just enough for the light to skim the card (10–20°). Hold it still: the photo is taken by itself.' })),
   { cle: 'transparence', uv: true, titre: 'LED lamp behind the card', aide: 'Lift the card onto something clear (an empty toploader or a CD case resting on two piles of books), the LED lamp underneath shining up through the card, phone still above. Room light down. Thick or chrome cards let little light through: take it anyway, or tap Skip.' },
-  { cle: 'uv', uv: true, titre: 'UV lamp', aide: 'Room as dark as possible, LED lamp off. Shine the UV lamp on the card from above and hold still. No UV lamp: tap Skip.' }];
+  { cle: 'uv', uv: true, titre: 'UV lamp, one photo from above', aide: 'Room as dark as possible, LED lamp off. Shine the UV lamp on the whole card from above (20–30 cm) and hold still: one photo is enough, UV shows repairs, glue and cleaning from any direction. No UV lamp: tap Skip.' }];
 function vignette() { const c = copieVideo(48), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, v = new Float32Array(d.length / 4); for (let i = 0; i < v.length; i++) v[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; c.width = c.height = 0; return v; }
 const ecartV = (a, b) => { if (!a || !b || a.length !== b.length) return 999; let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
 function debutPro() {
@@ -574,12 +574,19 @@ function dessinerPro(x, r, bas = 0) {
   const cx = X + W / 2, cy = Y + H / 2 - 6, cw = 52, ch = 74, R = 78;
   x.strokeStyle = '#f3f4f6'; x.lineWidth = 2; x.strokeRect(cx - cw / 2, cy - ch / 2, cw, ch);
   x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 11px Inter, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText('card', cx, cy);
+  if (et.cle === 'transparence' || et.cle === 'uv') { // one photo: lamp under the card, or UV lamp above it
+    const uv = et.cle === 'uv', col = uv ? '#B57BFF' : '#FFB224', ly = uv ? cy - ch / 2 - 26 : cy + ch / 2 + 26;
+    x.fillStyle = col; x.beginPath(); x.arc(cx, ly, 9, 0, 7); x.fill(); x.strokeStyle = col; x.lineWidth = 2;
+    for (const dx of [-18, 0, 18]) { x.beginPath(); x.moveTo(cx + dx * 0.4, ly + (uv ? 10 : -10)); x.lineTo(cx + dx, uv ? cy - ch / 2 - 2 : cy + ch / 2 + 2); x.stroke(); }
+    x.fillStyle = 'rgba(255,255,255,.85)'; x.textAlign = 'left'; x.fillText(`Photo ${Math.min(S.proIdx + 1, PRO_ETAPES.length)} / ${PRO_ETAPES.length}`, X + 12, Y + 16);
+    x.fillText(uv ? 'UV lamp above · one photo' : 'lamp under the card · one photo', X + 12, Y + H - 14); x.restore(); return;
+  }
   // the 8 lamp positions around the card, seen from above (1 = bottom, then clockwise)
   for (let i = 0; i < 8; i++) { const a = Math.PI / 2 + i * Math.PI / 4, px = cx + Math.cos(a) * R * 0.95, py = cy + Math.sin(a) * R * 0.75, fait = S.proIdx > i + 1, cour = et.led === i;
     x.fillStyle = fait ? '#FFB224' : cour ? '#FFFFFF' : 'rgba(255,255,255,.3)'; x.beginPath(); x.arc(px, py, cour ? 9 : 6, 0, 7); x.fill();
     if (cour) { x.strokeStyle = 'rgba(255,176,32,.8)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (cx - px) * 0.55, py + (cy - py) * 0.55); x.stroke(); } }
   x.fillStyle = 'rgba(255,255,255,.85)'; x.textAlign = 'left'; x.fillText(`Photo ${Math.min(S.proIdx + 1, PRO_ETAPES.length)} / ${PRO_ETAPES.length}`, X + 12, Y + 16);
-  x.fillText(et.uv ? 'UV from above' : et.led != null ? 'lamp on the table' : 'phone on a stand', X + 12, Y + H - 14);
+  x.fillText(et.led != null ? 'lamp on the table' : 'phone on a stand · no lamp', X + 12, Y + H - 14);
   x.restore();
 }
 
@@ -725,19 +732,24 @@ function finFace() { $('#btnPhotoPro').hidden = true;
   regleLampe(false); stockerFace(); journal(`side ${S.faces[S.face].nom} finished (${S.ticks.size} segments)`);
   sauverBrouillon();
   if (S.face + 1 < TYPES[type].faces.length) {
-    S.phase = 'retourner'; S.debutRetour = performance.now(); S.vuDisparu = false;
+    S.phase = 'retourner'; S.debutRetour = performance.now(); S.vuDisparu = false; S.retStable = 0;
     etape('Surface', 'Captured · analysing');
     $('#consigne2').textContent = type === 'carte' ? 'Flip the card' : 'Flip the slab';
     setTimeout(() => { if (S && S.phase === 'retourner') $('#retourne').hidden = false; }, 1300);
     $('#consigne').textContent = ''; $('#detail').textContent = '';
   } else { clearInterval(boucle); boucle = null; etape('Surface', 'Captured · analysing'); setTimeout(assemblerTout, 1300); }
 }
+function retourFait() { if (!S || S.phase !== 'retourner') return; $('#retourne').hidden = true; S.retStable = 0; journal('back side detected'); nouvelleFace(S.face + 1); pauseJusqua = Date.now() + 1500; }
+$('#btnRetourne').onclick = () => retourFait();
 function retournement(det) {
   const ecoule = performance.now() - S.debutRetour;
-  if (!det.formatOk || det.confiance < 0.45) { S.vuDisparu = true; return; }
+  if (!det.formatOk || det.confiance < 0.45) { S.vuDisparu = true; S.retStable = 0; return; }
   if (ecoule < 2800) return;
+  /* The other side must really be there (a different picture), and still for about a second: lifting the card
+     with the phone on a stand used to start the back while the front was still showing. */
   const e = ecart(empreinte(petit, det.quad), S.faces[S.face].empreinte);
-  if (S.vuDisparu || e > 22) { $('#retourne').hidden = true; nouvelleFace(S.face + 1); }
+  if (e > 22 || (S.vuDisparu && e > 12)) S.retStable = (S.retStable || 0) + 1; else S.retStable = 0;
+  if (S.retStable >= 8) retourFait();
 }
 
 /* ---------- Drawing the viewfinder ---------- */
