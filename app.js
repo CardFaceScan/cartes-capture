@@ -158,7 +158,7 @@ function trouverRef(ch) {
 
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
-const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout' };
+const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan' };
 let rafraichir = false;
 function onglet(t, empiler) {
   if (!ONGLETS[t]) t = 'scan';
@@ -166,7 +166,7 @@ function onglet(t, empiler) {
   if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'market', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
+  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'market', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'learn') renderStats();
@@ -275,7 +275,8 @@ async function renderBiblio() {
   let L;
   if (bVue === 'mine') {
     L = mine.map(x => ({ x, s: sc[x.dernier_scan], cert: certifie(x, sc) }));
-    L = L.filter(o => (!cat || o.x.champs.categorie === cat) && (!lig || ligueEx(o.x) === lig) && (!fab || fabEx(o.x) === fab)
+    const nMin = parseFloat($('#bNote').value) || 0;
+    L = L.filter(o => (!bTypes.size || (() => { const t = typesEx(o.x, o.s); return [...bTypes].every(k => t[k]); })()) && (!nMin || (o.cert && (noteScan(o.s) ?? 0) >= nMin)) && (!cat || o.x.champs.categorie === cat) && (!lig || ligueEx(o.x) === lig) && (!fab || fabEx(o.x) === fab)
       && (!bStatut || (bStatut === 'certified' ? o.cert : bStatut === 'not_certified' ? !o.cert : o.x.ident === 'to_identify'))
       && (!q || norm([nomEx(o.x), o.x.champs.serie, o.x.champs.saison, o.x.champs.numero, o.x.carte_ref && libelleRef(getRef(o.x.carte_ref) || {})].join(' ')).includes(q)));
     L.sort(tri === 'annee' ? (a, b) => (parseInt(b.x.champs.saison, 10) || 0) - (parseInt(a.x.champs.saison, 10) || 0) : tri === 'note' ? (a, b) => (noteScan(b.s) ?? -1) - (noteScan(a.s) ?? -1) : tri === 'nom' ? (a, b) => nomEx(a.x).localeCompare(nomEx(b.x)) : (a, b) => String(b.x.modifie || b.x.cree).localeCompare(String(a.x.modifie || a.x.cree)));
@@ -290,6 +291,18 @@ async function renderBiblio() {
       : '<p class="small">Nothing watched yet. Find a card in the Market and tap the heart (a card you want to buy), or tap “Add to watchlist” on one of your cards (to follow its value and the listings).</p>';
   }
 }
+/* Card types for the filters: what the owner ticked in Details wins; otherwise guessed from the catalogue and the set, section and variant names. */
+function typesEx(x, s) {
+  const r = x.carte_ref && getRef(x.carte_ref), m = x.types || {};
+  const t = norm([r && r.section, r && (r.variantes || []).join(' '), x.champs.variante, x.champs.serie].join(' '));
+  const devine = { rc: !!(r && r.rc) || /\brc\b|rookie/.test(t), auto: /auto|signature|signed/.test(t) || !!(s && /auto/.test(s.a_noter || '')),
+    relic: /patch|relic|memorabilia|jersey|material|swatch/.test(t), num: /\/ ?\d+|numbered|serial/.test(t),
+    parallel: /parallel|refractor|holo|foil|shimmer|wave|mojo|cracked ice|silver|gold|red|blue|green|orange|purple/.test(norm(x.champs.variante || r && (r.variantes || []).join(' ') || '')) };
+  const o = {}; for (const k of Object.keys(devine)) o[k] = m[k] != null ? !!m[k] : devine[k];
+  o.trade = !!x.echange; return o;
+}
+const TYPES_LIB = [['rc', 'Rookie'], ['auto', 'Auto'], ['relic', 'Patch / relic'], ['num', 'Numbered'], ['parallel', 'Parallel'], ['trade', 'Open to trade']];
+let bTypes = new Set();
 function ligneEx(x, s, cert, watched) {
   const r = x.carte_ref && getRef(x.carte_ref), g = cert ? noteScan(s) : null;
   const sous = [String(x.champs.serie || '').startsWith(x.champs.saison) ? '' : x.champs.saison, x.champs.serie, x.champs.numero && '#' + x.champs.numero].filter(Boolean).join(' ') || (r ? libelleRef(r) : x.champs.categorie);
@@ -305,7 +318,9 @@ function ligneRef(r, watched) {
 }
 $('#bVue').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; bVue = b.dataset.v; document.querySelectorAll('#bVue [data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBiblio(); });
 $('#bStatut').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; bStatut = b.dataset.s; document.querySelectorAll('#bStatut [data-s]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderBiblio(); });
-['#bRech', '#bCat', '#bLigue', '#bFab', '#bTri'].forEach(s => $(s).addEventListener('input', () => renderBiblio()));
+['#bRech', '#bCat', '#bLigue', '#bFab', '#bTri', '#bNote'].forEach(s => $(s).addEventListener('input', () => renderBiblio()));
+$('#bType').innerHTML = TYPES_LIB.map(([k, l]) => `<button type="button" data-t="${k}" aria-pressed="false">${l}</button>`).join('');
+$('#bType').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; const on = !bTypes.has(b.dataset.t); on ? bTypes.add(b.dataset.t) : bTypes.delete(b.dataset.t); b.setAttribute('aria-pressed', on); renderBiblio(); });
 $('#btnAjout').onclick = () => { $('#menuAjout').hidden = !$('#menuAjout').hidden; };
 $('#menuAjout').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; $('#menuAjout').hidden = true;
@@ -352,6 +367,8 @@ async function ouvrirEx(id) {
     <div class="g2"><div><label for="xAn">Season / year</label><input id="xAn" value="${v('saison')}"></div><div><label for="xNum">Number</label><input id="xNum" value="${v('numero')}"></div></div>
     <label for="xSerie">Set</label><input id="xSerie" list="dlSeries" value="${v('serie')}">
     <div class="g2"><div><label for="xVar">Variant</label><input id="xVar" value="${v('variante')}"></div><div><label for="xPrix">Paid / asking price</label><input id="xPrix" value="${esc(x.prix_paye || '')}"></div></div>
+    <fieldset class="types"><legend>Type</legend>${TYPES_LIB.filter(([k]) => k !== 'trade').map(([k, l]) => `<label><input type="checkbox" data-xt="${k}"${typesEx(x, s)[k] ? ' checked' : ''}> ${l}</label>`).join('')}</fieldset>
+    <label class="ligneCoche"><input type="checkbox" id="xEchange"${x.echange ? ' checked' : ''}> <span><b>Open to trade</b><br><span class="small">Shown to other collectors once public collections are available. You stay in charge of any trade.</span></span></label>
     <label for="xPoss">This card is</label><select id="xPoss"><option value="1">In my cards</option><option value="0">Watchlist (not mine)</option></select>
     <label for="xNotes">Notes</label><textarea id="xNotes">${v('notes')}</textarea>
     <p class="small">Market value: not available yet.</p>
@@ -379,6 +396,7 @@ async function ouvrirEx(id) {
     e.preventDefault(); const g = id => $(id).value.trim();
     Object.assign(x.champs, { ligue: $('#xLigueBloc').hidden ? '' : g('#xLigue'), categorie: g('#xCat'), joueur: g('#xNom'), saison: g('#xAn'), numero: g('#xNum'), serie: g('#xSerie'), variante: g('#xVar'), notes: g('#xNotes') });
     x.prix_paye = g('#xPrix'); x.possede = $('#xPoss').value === '1'; x.modifie = new Date().toISOString();
+    { const dev = typesEx({ ...x, types: {} }, s), t = {}; document.querySelectorAll('#xForm [data-xt]').forEach(c => { if (c.checked !== dev[c.dataset.xt]) t[c.dataset.xt] = c.checked; }); x.types = t; x.echange = $('#xEchange').checked; }
     if (!x.carte_ref) { const ref = await trouverRefAuto(x.champs); if (ref) { x.carte_ref = ref; x.ident = 'identified'; } }
     await DB.put(x, 'exemplaires'); if (!x.possede) await suivre('exemplaire', x.id, true);
     retour();

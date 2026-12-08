@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.34';
+const APP_VERSION = 'v11.35';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -1138,8 +1138,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 /* reference sheet: shown inside the app with a way back (a PDF opened from the installed app has no back button on iPhone) */
 (() => {
-  const vue = document.getElementById('feuilleVue'), lien = document.getElementById('lienFeuille'); if (!vue || !lien) return;
-  lien.addEventListener('click', e => { e.preventDefault(); vue.hidden = false; });
+  const vue = document.getElementById('feuilleVue'); if (!vue) return;
+  document.addEventListener('click', e => { if (!e.target.closest('.lienFeuille')) return; e.preventDefault(); vue.hidden = false; });
   document.getElementById('feuilleFermer').addEventListener('click', () => { vue.hidden = true; });
   const partager = async (src, nom) => {
     try {

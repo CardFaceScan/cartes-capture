@@ -59,6 +59,14 @@
     if (ouvert) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 
+  /* ---- Learn: one theme open at a time ---- */
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-theme]'); if (!t) return;
+    const c = document.getElementById(t.dataset.theme); if (!c) return; const ouvert = c.hidden;
+    document.querySelectorAll('#learn .theme').forEach(x => { x.hidden = true; }); document.querySelectorAll('#learn [data-theme]').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    c.hidden = !ouvert; t.setAttribute('aria-expanded', ouvert); if (ouvert) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+
   /* ---- links to another tab ---- */
   document.addEventListener('click', e => { const b = e.target.closest('[data-va]'); if (b && window.App) App.onglet(b.dataset.va); });
 

@@ -68,6 +68,11 @@ textarea{min-height:64px}
 .equiv{margin:4px 0 8px;color:var(--mute)}.equiv b{color:var(--ink);font-size:18px}
 .alerte{border:1.5px solid var(--orange);background:var(--orange-tint);border-radius:14px;padding:6px 14px;margin:8px 0;font-size:14px}.alerte p{margin:6px 0}
 .defauts{grid-column:1/-1;margin:0;padding-left:0;list-style:none;font-size:13px}.defauts li{padding:2px 0}.defauts b{display:inline-block;min-width:28px;color:var(--amber)}.defauts li.grave b{color:var(--bad)}
+.liensScan{display:flex;justify-content:center;gap:10px;align-items:center;margin:10px 0 4px}.liensScan>*{display:inline-flex;align-items:center;line-height:1}.lien{background:none;border:0;box-shadow:none;color:var(--orange-text,#FFB224);text-decoration:underline;font:inherit;font-size:15px;min-height:44px;padding:0 4px}
+.theme h3{margin:4px 0 8px}.art{border-top:1px solid var(--line);padding:2px 0}.art:first-of-type{border-top:0}.art summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}.art p{margin:0 0 12px;color:#D5DAE4}
+fieldset.types{border:0;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px 14px}fieldset.types legend{font-size:14px;color:var(--mute);padding:0;margin-bottom:4px}fieldset.types label{display:flex;align-items:center;gap:6px;margin:0;min-height:40px}
+.ligneCoche{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0}.ligneCoche input{margin-top:4px}
+#bFiltresBloc .legende{display:block;margin:10px 0 6px}#bType{margin:0 0 4px;flex-wrap:wrap;overflow:visible;padding:0}
 #feuilleVue{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 24px}#feuilleVue>div{max-width:520px;margin:0 auto}#feuilleVue[hidden]{display:none}
 #controle{position:absolute;inset:0;display:grid;place-items:center;background:#05070Ddd;z-index:5;text-align:center;padding:24px}#controle b{display:block;font:700 28px "Space Grotesk";color:var(--amber)}#controle p{max-width:420px;margin:10px auto 16px}#controle .barre{justify-content:center;flex-wrap:wrap}
 .avert{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:12px}
@@ -256,6 +261,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <p class="small" id="profondeurInfo" style="margin:-4px 2px 12px"></p>
  <button type="button" class="prim" id="btnScan" style="width:100%"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8.5" y="7.5" width="7" height="9" rx="1"/></svg>Start 360 Scan</button>
  
+ <p class="liensScan"><button type="button" class="lien" data-va="guidescan">How to scan</button><span aria-hidden="true">·</span><a href="#" class="lien lienFeuille">Reference sheet</a></p>
  <div hidden><input type="checkbox" id="approfondi"><input type="checkbox" id="scanPro"></div>
  <p class="small err" id="errCam"></p>
  <p class="small" id="exportScan" hidden><button type="button" id="btnExportScan" style="min-height:44px;padding:4px 14px">Export scans (.zip)</button> <span id="nbExportScan"></span></p>
@@ -277,7 +283,9 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <div class="chiffres" id="bStats"></div>
  <div class="seg" id="bVue" role="group" aria-label="View"><button type="button" data-v="mine" aria-pressed="true">My cards <span class="nb" id="nbMine"></span></button><button type="button" data-v="watch" aria-pressed="false">Watchlist <span class="nb" id="nbWatch"></span></button></div>
  <div class="recherche"><label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="bRech" type="search" placeholder="Player, set, year" aria-label="Search the library"></label><button type="button" id="bFiltres" class="btnFiltres" aria-label="Filters and sort" aria-expanded="false" aria-controls="bFiltresBloc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button></div>
- <div id="bFiltresBloc" hidden><div class="g3"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div id="bLigueBloc" hidden><label for="bLigue" class="lLigue">League</label><select id="bLigue"><option value="">All</option></select></div><div><label for="bFab">Maker</label><select id="bFab"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="annee">Year</option><option value="note">Grade</option><option value="nom">Name</option></select></div></div></div>
+ <div id="bFiltresBloc" hidden><div class="g3"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div id="bLigueBloc" hidden><label for="bLigue" class="lLigue">League</label><select id="bLigue"><option value="">All</option></select></div><div><label for="bFab">Maker</label><select id="bFab"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="annee">Year</option><option value="note">Grade</option><option value="nom">Name</option><option value="valeur" disabled>Value (coming soon)</option></select></div></div>
+  <span class="legende">Type</span><div class="chips" id="bType" role="group" aria-label="Card type"></div>
+  <div class="g3"><div><label for="bNote">SPG grade</label><select id="bNote"><option value="">Any</option><option value="9.5">9.5 or more</option><option value="9">9 or more</option><option value="8">8 or more</option><option value="7">7 or more</option></select></div><div><label for="bValeur">Value</label><select id="bValeur" disabled><option>Coming soon</option></select></div></div></div>
  <div class="chips" id="bStatut" role="group" aria-label="Status"><button type="button" data-s="" aria-pressed="true">All</button><button type="button" data-s="certified" aria-pressed="false">Certified</button><button type="button" data-s="not_certified" aria-pressed="false">Not certified</button><button type="button" data-s="to_identify" aria-pressed="false">To identify</button></div>
  <div class="liste" id="bListe"></div>
 </section>
@@ -305,35 +313,48 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 
 <section id="learn" class="ecran onglet" data-onglet="learn" hidden>
  <div class="tete"><h1>Learn</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
- <p class="small" style="margin:0 0 6px;font-size:15px">What graders look at, and how to scan a card well.</p>
+ <p class="small" style="margin:0 0 6px;font-size:15px">Short guides to collect, grade, protect and trade your cards.</p>
  <h2>SpiralGrade in numbers</h2>
  <div class="stats" id="lStats" aria-live="polite"></div>
- <h2>How a card is graded</h2>
- <div class="tuiles">
-  <button type="button" class="tuile" data-ouvre="t-centrage" aria-expanded="false" aria-controls="t-centrage"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="8" y="5" width="16" height="22" rx="2"/><rect x="12" y="9" width="8" height="14" rx="1" class="o"/></svg><b>Centering</b><span>Border widths, left to right and top to bottom.</span></button>
-  <button type="button" class="tuile" data-ouvre="t-coins" aria-expanded="false" aria-controls="t-coins"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 24V10a2 2 0 0 1 2-2h14"/><circle cx="10" cy="10" r="5" class="o"/></svg><b>Corners</b><span>Rounding, white dots, soft tips.</span></button>
-  <button type="button" class="tuile" data-ouvre="t-bords" aria-expanded="false" aria-controls="t-bords"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 6v20"/><path d="M4 12h12M4 20h12" class="o"/></svg><b>Edges</b><span>Chipping, rough cuts, dents.</span></button>
-  <button type="button" class="tuile" data-ouvre="t-surface" aria-expanded="false" aria-controls="t-surface"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="5" width="14" height="22" rx="2"/><path d="M14 12l4-4M13 18l6-6" class="o"/></svg><b>Surface</b><span>Scratches, print lines, creases.</span></button>
+ <h2>Learn by theme</h2>
+ <div class="tuiles themes">
+  <button type="button" class="tuile" data-theme="th-collect" aria-expanded="false" aria-controls="th-collect"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="8" width="12" height="17" rx="2"/><rect x="15" y="6" width="12" height="17" rx="2" class="o"/></svg><b>Learn to collect</b><span>Rookies, parallels, numbered cards, new releases.</span></button>
+  <button type="button" class="tuile" data-theme="th-grade" aria-expanded="false" aria-controls="th-grade"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="5" width="14" height="22" rx="2"/><path d="M13 16l2.5 2.5L20 13" class="o"/></svg><b>Learn to grade</b><span>What graders look at, and what a grade is worth.</span></button>
+  <button type="button" class="tuile" data-theme="th-protect" aria-expanded="false" aria-controls="th-protect"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4l10 4v7c0 6-4 10-10 13C10 25 6 21 6 15V8z"/><rect x="12" y="11" width="8" height="10" rx="1" class="o"/></svg><b>Learn to protect</b><span>Sleeves, toploaders, binders and storage.</span></button>
+  <button type="button" class="tuile" data-theme="th-trade" aria-expanded="false" aria-controls="th-trade"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 11h18l-4-4M26 21H8l4 4"/><path d="M6 11h18M26 21H8" class="o"/></svg><b>Learn to buy, sell & trade</b><span>Fakes, trimmed cards, shipping, safe trades.</span></button>
  </div>
  <div class="apprendre">
-  <div id="t-centrage" class="texteLearn panel" hidden><h3>Centering</h3><p>Compare the border widths left/right and top/bottom. A card is about 55/45 or better on the front for a top grade; the back is judged more loosely.</p></div>
-  <div id="t-coins" class="texteLearn panel" hidden><h3>Corners</h3><p>Look for rounding, white dots where the colour is worn, and soft or dinged tips. Each corner counts: one weak corner limits the grade.</p></div>
-  <div id="t-bords" class="texteLearn panel" hidden><h3>Edges</h3><p>Look for white chipping along coloured borders, rough cuts and dents. Full-colour and dark borders show wear first.</p></div>
-  <div id="t-surface" class="texteLearn panel" hidden><h3>Surface</h3><p>Tilt the card under a light: scratches, print lines, dents, stains and creases appear. A crease is one of the most serious defects.</p></div>
- </div>
- <div class="lignesSep">
-  <button type="button" class="ligne panel" data-ouvre="t-finale" aria-expanded="false" aria-controls="t-finale"><div><b>The final grade</b><span>Why the weakest area sets the limit</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-  <div id="t-finale" class="texteLearn panel apprendre" hidden><p>Graders start from the weakest area: a card is rarely more than one point above its worst sub-grade.</p></div>
-  <button type="button" class="ligne panel" data-ouvre="t-conseils" aria-expanded="false" aria-controls="t-conseils"><div><b>Shooting tips</b><span>Background, light and distance</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-  <div id="t-conseils" class="texteLearn panel apprendre" hidden>
-   <p>Best: the card on the printed reference sheet, on the dark area, the 4 black squares in view. Otherwise a plain dark background (cloth), nothing around it, soft light. Take the card out of its sleeve or toploader.</p>
-   <p>1. Overview: the card fills the white frame, phone flat. 2. Corners: come close (about 10 cm) and set the corner shown in the small sketch in the large bracket. 3. Edges: lay the middle of the edge shown on the white line. 4. Circle: the light turns on, tilt the phone like the frame and follow the arrow all the way round. 5. Low-angle light: tilt the phone much more (about 30°) toward each side shown by the arrow; the light then skims the card and shows creases and dents. "Stop" keeps what is already done.</p>
-   <p>Install the app: in Safari, Share → "Add to Home Screen". It then opens even offline.</p>
+  <div id="th-collect" class="theme panel" hidden><h3>Learn to collect</h3>
+   <details class="art"><summary>Base, inserts and parallels</summary><p>A set has <b>base cards</b> (one per player, the most common), <b>inserts</b> (themed sub-sets, rarer) and <b>parallels</b>: the same card with a different colour or finish (silver, gold, refractor, holo). The rarer the parallel, the higher the value of the same picture.</p></details>
+   <details class="art"><summary>Rookie cards (RC)</summary><p>A player's first cards in an official set, marked "RC". They are the most sought after, because they follow the player's whole career. The same player can have dozens of rookie cards across makers and sets: check the set and the parallel, not only the logo.</p></details>
+   <details class="art"><summary>Numbered cards and print runs</summary><p>A number like 23/99 means only 99 copies exist. The lower the print run, the rarer the card; /1 cards ("one of one") are unique. Some collectors also look for the jersey number (a card #23/99 of a player who wears 23).</p></details>
+   <details class="art"><summary>Autographs and relics</summary><p><b>On-card</b> autographs are signed on the card itself; <b>sticker</b> autographs are signed on a label stuck to it, and usually worth less. <b>Relic</b> or <b>patch</b> cards hold a piece of jersey or equipment; multi-colour patches are worth more than a plain swatch.</p></details>
+   <details class="art"><summary>Choosing what to collect</summary><p>Most collectors focus: one player, one team, one set to complete, or rookies of one season. A focus helps you know prices, spot good deals and avoid buying everything. The player page and the set completion in your Library help with that.</p></details>
+   <details class="art"><summary>Following new releases</summary><p>New products come out almost every week. The Market shows the next releases; you can add them to your calendar. Prices of a new product are often highest in the first days, then settle.</p></details>
   </div>
-  <button type="button" class="ligne panel" data-ouvre="t-prises" aria-expanded="false" aria-controls="t-prises"><div><b>How the scan works</b><span>Each view, with a sketch</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-  <div id="t-prises" class="texteLearn panel apprendre" hidden></div>
-  <a href="#" id="lienFeuille" class="ligne panel"><div><b>Reference sheet</b><span>Print it to measure true size and colour</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-  <button type="button" class="ligne panel oeil" data-va="games"><div><b>Test your eye</b><span>Guess the grade in Games</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  <div id="th-grade" class="theme panel" hidden><h3>Learn to grade</h3>
+   <details class="art"><summary>Centering</summary><p>Compare the border widths left/right and top/bottom. A card is about 55/45 or better on the front for a top grade; the back is judged more loosely.</p></details>
+   <details class="art"><summary>Corners</summary><p>Look for rounding, white dots where the colour is worn, and soft or dinged tips. Each corner counts: one weak corner limits the grade.</p></details>
+   <details class="art"><summary>Edges</summary><p>Look for white chipping along coloured borders, rough cuts and dents. Full-colour and dark borders show wear first.</p></details>
+   <details class="art"><summary>Surface</summary><p>Tilt the card under a light: scratches, print lines, dents, stains and creases appear. A crease is one of the most serious defects.</p></details>
+   <details class="art"><summary>The final grade</summary><p>Graders start from the weakest area: a card is rarely more than one point above its worst sub-grade.</p></details>
+   <details class="art"><summary>Grading companies and our grade</summary><p>PSA, BGS (Beckett), SGC and CGC grade cards officially and seal them in a slab. Our SPG grade is an estimate from your photos, to help you decide what to send and to describe a card honestly when you sell it. It is not an official grade.</p></details>
+   <details class="art"><summary>When is grading worth it?</summary><p>Official grading costs per card, plus shipping and insurance, and takes weeks. It is usually worth it when the card is valuable and likely to reach a high grade (9 or 10). Check the current fees on the company's site and compare with recent sales of the card in that grade.</p></details>
+   <button type="button" class="ligne panel oeil" data-va="games"><div><b>Test your eye</b><span>Guess the grade in Games</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  </div>
+  <div id="th-protect" class="theme panel" hidden><h3>Learn to protect</h3>
+   <details class="art"><summary>Sleeves and toploaders</summary><p>Every card worth keeping goes in a soft <b>penny sleeve</b> first, then in a rigid <b>toploader</b> (35 pt for standard cards, thicker for patches and thick cards). Slide it in gently, top first, to protect the corners.</p></details>
+   <details class="art"><summary>Magnetic holders</summary><p>For your best cards, a <b>magnetic one-touch</b> holder protects and displays them. Choose the thickness (in pt) that matches the card: too tight bends it, too loose lets it move.</p></details>
+   <details class="art"><summary>Sending cards to grading</summary><p>Grading companies usually ask for semi-rigid <b>card savers</b>, not toploaders, with the card in a penny sleeve. Check the company's current instructions before you pack.</p></details>
+   <details class="art"><summary>Binders and boxes</summary><p>Use binders with side-loading pockets and no PVC (it damages cards over time). Store boxes upright, away from sun, heat and humidity. Never use rubber bands or paper clips.</p></details>
+  </div>
+  <div id="th-trade" class="theme panel" hidden><h3>Learn to buy, sell & trade</h3>
+   <details class="art"><summary>Check a listing</summary><p>Ask for clear photos of the front and back, without a sleeve. Compare with recent <b>sold</b> prices, not asking prices. Be careful with blurry photos, cropped corners and stock pictures.</p></details>
+   <details class="art"><summary>Fakes, reprints and trimmed cards</summary><p>Fakes often have blurry printing, wrong fonts or a wrong card stock. Reprints say "reprint" or have no licence logo. A <b>trimmed</b> card has been cut to sharpen its edges: it is slightly too small. Our scan on the reference sheet measures the true size and flags it.</p></details>
+   <details class="art"><summary>Slab certificates</summary><p>A graded slab has a certificate number. Check it on the grading company's site: the photo, the card and the grade must match. A cracked or reopened slab is a warning sign.</p></details>
+   <details class="art"><summary>Shipping a card</summary><p>Penny sleeve, toploader, a team bag or tape over the opening, then cardboard on both sides in a bubble mailer. Use tracked shipping for anything valuable, and keep photos of the card before it leaves.</p></details>
+   <details class="art"><summary>Trading safely</summary><p>Agree on the cards, their condition and who ships first. Use tracked shipping, or meet at a card show. SpiralGrade only helps collectors find each other: the trade is between you and the other collector.</p></details>
+  </div>
  </div>
 </section>
 
@@ -349,6 +370,13 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <button type="button" class="btnRankings" id="btnRankings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg><b>Rankings</b><svg class="chev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
 </section>
 <section id="jeu" class="ecran onglet" data-onglet="jeu" hidden></section>
+<section id="guideScan" class="ecran onglet" data-onglet="guidescan" hidden>
+ <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>How to scan</h1></div>
+ <p class="small" style="font-size:15px">Card out of its sleeve, on the reference sheet (or a plain dark cloth), soft light, nothing around it. Each step shows these sketches again before it starts.</p>
+ <a href="#" class="ligne panel lienFeuille"><div><b>Reference sheet</b><span>A5, or A4 folded in two: it measures the true size and corrects the colours</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+ <div id="t-prises" class="texteLearn apprendre"></div>
+ <p class="small">Install the app: in Safari, Share → "Add to Home Screen". It then opens even offline. "Stop" during a scan keeps what is already done.</p>
+</section>
 <section id="compte" class="ecran onglet" data-onglet="compte" hidden>
  <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Account</h1></div>
  <div class="vert"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12l2 2 3.5-3.5"/></svg><div><b>Everything stays on this phone</b><span class="small" style="color:var(--ok-text)">Sign-in and online sync come with the online library.</span></div></div>
@@ -356,6 +384,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <div class="lignes">
   <div class="ligne" style="display:block"><label for="pseudo"><b>Nickname</b></label><span>Shown in the game rankings instead of your name. 3 to 20 letters or numbers.</span>
    <input id="pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="e.g. CardHunter" style="margin-top:8px"><span class="small" id="pseudoInfo" aria-live="polite"></span></div>
+  <label class="ligne interrupteur" for="public"><div><b>Public collection <span class="bientot">· coming soon</span></b><span>Share your Library with a link, appear in the collectors' rankings and show the cards you are open to trade. Off by default: your collection stays on this phone.</span></div><input type="checkbox" id="public" role="switch" disabled></label>
  </div>
  <h2 class="titreGroupe">Settings</h2>
  <div class="lignes">
