@@ -158,7 +158,7 @@ function trouverRef(ch) {
 
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
-const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan' };
+const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche' };
 let rafraichir = false;
 function onglet(t, empiler) {
   if (!ONGLETS[t]) t = 'scan';
@@ -166,7 +166,7 @@ function onglet(t, empiler) {
   if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'market', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
+  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente', 'joueur', 'set'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'market', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'learn') renderStats();
@@ -265,7 +265,8 @@ async function renderBiblio() {
   }
   const cats = [...new Set(ex.map(x => x.champs.categorie).filter(Boolean))].sort();
   const cv = $('#bCat').value; $('#bCat').innerHTML = '<option value="">All</option>' + cats.map(c => `<option>${esc(c)}</option>`).join(''); $('#bCat').value = cats.includes(cv) ? cv : '';
-  $('#bStatut').hidden = bVue !== 'mine';
+  $('#bStatut').hidden = bVue !== 'mine'; $('#biblio .recherche').hidden = bVue === 'binders'; $('#bFiltresBloc').hidden = bVue === 'binders' || $('#bFiltres').getAttribute('aria-expanded') !== 'true';
+  if (bVue === 'binders') return renderClasseurs(mine);
   const fabEx = x => (x.carte_ref && (serieParId[(getRef(x.carte_ref) || {}).serie_id] || {}).fabricant) || x.champs.fabricant || '';
   const fabs = [...new Set(ex.map(fabEx).filter(Boolean))].sort(); const fv = $('#bFab').value;
   $('#bFab').innerHTML = '<option value="">All</option>' + fabs.map(c => `<option>${esc(c)}</option>`).join(''); $('#bFab').value = fabs.includes(fv) ? fv : '';
@@ -276,12 +277,13 @@ async function renderBiblio() {
   if (bVue === 'mine') {
     L = mine.map(x => ({ x, s: sc[x.dernier_scan], cert: certifie(x, sc) }));
     const nMin = parseFloat($('#bNote').value) || 0;
+    if (bClasseur) L = L.filter(o => (o.x.classeurs || []).includes(bClasseur));
     L = L.filter(o => (!bTypes.size || (() => { const t = typesEx(o.x, o.s); return [...bTypes].every(k => t[k]); })()) && (!nMin || (o.cert && (noteScan(o.s) ?? 0) >= nMin)) && (!cat || o.x.champs.categorie === cat) && (!lig || ligueEx(o.x) === lig) && (!fab || fabEx(o.x) === fab)
       && (!bStatut || (bStatut === 'certified' ? o.cert : bStatut === 'not_certified' ? !o.cert : o.x.ident === 'to_identify'))
       && (!q || norm([nomEx(o.x), o.x.champs.serie, o.x.champs.saison, o.x.champs.numero, o.x.carte_ref && libelleRef(getRef(o.x.carte_ref) || {})].join(' ')).includes(q)));
     L.sort(tri === 'annee' ? (a, b) => (parseInt(b.x.champs.saison, 10) || 0) - (parseInt(a.x.champs.saison, 10) || 0) : tri === 'note' ? (a, b) => (noteScan(b.s) ?? -1) - (noteScan(a.s) ?? -1) : tri === 'nom' ? (a, b) => nomEx(a.x).localeCompare(nomEx(b.x)) : (a, b) => String(b.x.modifie || b.x.cree).localeCompare(String(a.x.modifie || a.x.cree)));
-    $('#bListe').innerHTML = L.length ? L.map(o => ligneEx(o.x, o.s, o.cert, watched.has(o.x.id))).join('')
-      : `<p class="small">${mine.length ? 'No card matches.' : 'No card yet. Add one with “Add a card”, from the Market, or with a 360 Scan.'}</p>`;
+    $('#bListe').innerHTML = (bClasseur ? `<p class="filtreClasseur">Binder: <b>${esc(bClasseur)}</b> <button type="button" id="bClasseurOff" class="petit">Show all</button></p>` : '') + (L.length ? L.map(o => ligneEx(o.x, o.s, o.cert, watched.has(o.x.id))).join('')
+      : `<p class="small">${mine.length ? (bClasseur ? 'No card in this binder yet: add cards from their page (Details).' : 'No card matches.') : 'No card yet. Add one with “Add a card”, from the Market, or with a 360 Scan.'}</p>`);
   } else {
     const C = CAT(), exPar = Object.fromEntries(ex.map(x => [x.id, x]));
     L = su.map(w => w.cible_type === 'exemplaire' ? { w, x: exPar[w.cible_id] } : { w, r: C.cartes.find(c => c.id === w.cible_id) }).filter(o => o.x || o.r);
@@ -356,6 +358,7 @@ async function ouvrirEx(id) {
    ${sousN}
    <details class="photosPlates"><summary>Flat photos</summary><div class="faces">${photos}</div></details>
    <p>${r ? `Card: <a href="#" data-ref="${esc(r.id)}" style="color:var(--ink)">${esc(libelleRef(r))}</a>` : '<span class="small wait">Not identified yet: we will identify it. You can also search it below.</span>'}</p>
+   ${(x.champs.joueur || r) ? `<div class="lignes" style="margin:10px 0">${x.champs.joueur ? `<button type="button" class="ligne" data-joueur="${esc(x.champs.joueur)}"><div><b>All cards of ${esc(x.champs.joueur)}</b><span>Every set and year, with what you have</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}${r ? `<button type="button" class="ligne" data-set="${esc(r.serie_id)}"><div><b>${esc((serieParId[r.serie_id] || {}).libelle || 'This set')}</b><span>See the whole set and what is missing</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}</div>` : ''}
    ${r ? '' : '<input id="xRech" type="search" placeholder="Find this card (player, set, year)"><div id="xCands"></div>'}
    <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="certificat">Get the certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button>${x.possede ? '<button type="button" data-action="vendre">Sell this card</button>' : ''}</div>
    ${w || !x.possede ? blocAnnonces('exAnnonces') : ''}
@@ -368,6 +371,7 @@ async function ouvrirEx(id) {
     <label for="xSerie">Set</label><input id="xSerie" list="dlSeries" value="${v('serie')}">
     <div class="g2"><div><label for="xVar">Variant</label><input id="xVar" value="${v('variante')}"></div><div><label for="xPrix">Paid / asking price</label><input id="xPrix" value="${esc(x.prix_paye || '')}"></div></div>
     <fieldset class="types"><legend>Type</legend>${TYPES_LIB.filter(([k]) => k !== 'trade').map(([k, l]) => `<label><input type="checkbox" data-xt="${k}"${typesEx(x, s)[k] ? ' checked' : ''}> ${l}</label>`).join('')}</fieldset>
+    <fieldset class="types"><legend>Binders</legend>${[...new Set([...classeursVides(), ...(await tous('exemplaires')).flatMap(e => e.classeurs || [])])].sort().map(c => `<label><input type="checkbox" data-xc="${esc(c)}"${(x.classeurs || []).includes(c) ? ' checked' : ''}> ${esc(c)}</label>`).join('')}<input id="xNouveauClasseur" maxlength="40" placeholder="New binder" aria-label="New binder" style="flex:1 1 140px;margin:0"></fieldset>
     <label class="ligneCoche"><input type="checkbox" id="xEchange"${x.echange ? ' checked' : ''}> <span><b>Open to trade</b><br><span class="small">Shown to other collectors once public collections are available. You stay in charge of any trade.</span></span></label>
     <label for="xPoss">This card is</label><select id="xPoss"><option value="1">In my cards</option><option value="0">Watchlist (not mine)</option></select>
     <label for="xNotes">Notes</label><textarea id="xNotes">${v('notes')}</textarea>
@@ -396,7 +400,8 @@ async function ouvrirEx(id) {
     e.preventDefault(); const g = id => $(id).value.trim();
     Object.assign(x.champs, { ligue: $('#xLigueBloc').hidden ? '' : g('#xLigue'), categorie: g('#xCat'), joueur: g('#xNom'), saison: g('#xAn'), numero: g('#xNum'), serie: g('#xSerie'), variante: g('#xVar'), notes: g('#xNotes') });
     x.prix_paye = g('#xPrix'); x.possede = $('#xPoss').value === '1'; x.modifie = new Date().toISOString();
-    { const dev = typesEx({ ...x, types: {} }, s), t = {}; document.querySelectorAll('#xForm [data-xt]').forEach(c => { if (c.checked !== dev[c.dataset.xt]) t[c.dataset.xt] = c.checked; }); x.types = t; x.echange = $('#xEchange').checked; }
+    { const dev = typesEx({ ...x, types: {} }, s), t = {}; document.querySelectorAll('#xForm [data-xt]').forEach(c => { if (c.checked !== dev[c.dataset.xt]) t[c.dataset.xt] = c.checked; }); x.types = t; x.echange = $('#xEchange').checked;
+      const cl = [...document.querySelectorAll('#xForm [data-xc]')].filter(c => c.checked).map(c => c.dataset.xc), nv = $('#xNouveauClasseur').value.trim(); if (nv) { cl.push(nv); garderClasseurs([...classeursVides(), nv]); } x.classeurs = [...new Set(cl)]; }
     if (!x.carte_ref) { const ref = await trouverRefAuto(x.champs); if (ref) { x.carte_ref = ref; x.ident = 'identified'; } }
     await DB.put(x, 'exemplaires'); if (!x.possede) await suivre('exemplaire', x.id, true);
     retour();
@@ -462,6 +467,12 @@ function renderCatalogue() {
     $('#kListe').innerHTML = '<p class="small">Looking in the other game catalogues…</p>';
     assurerTous().then(n => { if (n) renderCatalogue(); else $('#kListe').innerHTML = '<p class="small">No card found.</p>'; }); return;
   }
+  { // players and characters whose name matches the search: one line each, opens their page
+    const mots = norm(q).split(' ').filter(Boolean), cpt = new Map();
+    if (mots.length) for (const o of L) for (const p of o.c.joueurs || []) { const k = cleNom(p); if (k && mots.every(m => k.includes(m))) { const e = cpt.get(k) || { nom: k === norm(String(p).split(/,|\(/)[0]) ? String(p).split(/,|\(/)[0].trim() : k.replace(/\b\p{L}/gu, c => c.toUpperCase()), n: 0 }; e.n++; cpt.set(k, e); } }
+    const J = [...cpt.values()].sort((x, y) => y.n - x.n).slice(0, 3);
+    $('#kJoueurs').innerHTML = J.length ? `<h2>Players & characters</h2><div class="lignes">${J.map(j => `<button type="button" class="ligne" data-joueur="${esc(j.nom)}"><div><b>${esc(j.nom)}</b><span>All their cards, every set and year</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}</div><h2>Cards</h2>` : '';
+  }
   $('#kListe').innerHTML = L.length ? L.slice(0, kMax).map(o => ligneRef(o.c, false)).join('') : '<p class="small">No card found. Tell us about it: add it to your library with a quick add, it will be identified and added to the catalogue.</p>';
   $('#kPlus').hidden = L.length <= kMax;
   marquerSuivis($('#kListe'));
@@ -494,7 +505,6 @@ async function ouvrirRef(id) {
     for (const [l, n] of Object.entries(r.noms)) if (!langs.includes(l)) ajout(n, LANGUE[l] || l);
     if (parNom.size > 1) nomsHtml = `<h2>Names</h2><dl class="faits">${[...parNom].map(([n, L]) => `<dt>${esc(n)}</dt><dd>${esc(L.join(', '))}</dd>`).join('')}</dl>`;
   }
-  const autres = sport && (r.joueurs || [])[0] ? chercherCatalogue(r.joueurs[0], 40).filter(x => x.c.id !== r.id && (x.c.joueurs || []).some(p => (r.joueurs || []).includes(p))).slice(0, 12) : [];
   $('#refFiche').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
    <h1>${esc((r.joueurs || []).join(', '))}</h1><p>${esc(libelleRef(r))}</p>
    <div class="faces"><figure><span class="vign" style="width:100%;height:auto;aspect-ratio:5/7">Photo to come</span></figure></div>
@@ -506,7 +516,9 @@ async function ouvrirRef(id) {
    <h2>Market value</h2><p class="small">Not available yet.</p>
    <div class="barre"><button type="button" data-k="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button><button type="button" class="prim" data-k="ajout">Add to my cards</button></div>
    <p class="small ok" id="kMsg">${ex.length ? `You have ${ex.length} in your library.` : ''}</p>
-   ${autres.length && sport ? `<h2>Other cards of ${esc((r.joueurs || [])[0])}</h2><div class="liste">${autres.map(o => ligneRef(o.c, false)).join('')}</div>` : ''}`;
+   <div class="lignes" style="margin-top:14px">${(r.joueurs || []).slice(0, 2).map(p => `<button type="button" class="ligne" data-joueur="${esc(String(p).split(/,|\(/)[0].trim())}"><div><b>All cards of ${esc(String(p).split(/,|\(/)[0].trim())}</b><span>Every set and year, with what you have</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}
+    <button type="button" class="ligne" data-set="${esc(r.serie_id)}"><div><b>${esc(s.libelle || s.nom || 'This set')}</b><span id="refSetProg">See the whole set and what is missing</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
+  possessions().then(P => { const L = cartesSet(r.serie_id), n = L.filter(x => P.mien.has(x.c.id)).length, z = $('#refSetProg'); if (z && L.length) z.textContent = `You have ${n} / ${L.length} cards of this set`; });
   $('#refFiche').onclick = async e => {
     const b = e.target.closest('[data-k]'); if (!b) return;
     if (b.dataset.k === 'watch') { await suivre('carte', r.id, !w); rafraichir = true; await ouvrirRef(r.id); rafraichir = false; return; }
@@ -974,6 +986,106 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { if (window.Ligues) for (const x of await tous('exemplaires')) { const m = Ligues.migrer(x.champs.categorie); if (m) { x.champs.categorie = m[0]; if (m[1] && !x.champs.ligue) x.champs.ligue = m[1]; await DB.put(x, 'exemplaires'); } } } catch (e) { console.error(e); }
   debut();
 });
+/* ---------- Player / character page, set page, binders ---------- */
+/* One page per player or character: the name before a comma or bracket ("Son Goku, the Awakened" → Son Goku), plus common nicknames. */
+const ALIAS = { goku: 'son goku', kakarot: 'son goku', gohan: 'son gohan', goten: 'son goten', freezer: 'frieza', lebron: 'lebron james', 'king james': 'lebron james', wemby: 'victor wembanyama', kobe: 'kobe bryant', 'steph curry': 'stephen curry', mj: 'michael jordan', cr7: 'cristiano ronaldo' };
+/* Forms of the same character count as one (SS Son Goku, SS4 Son Goku, Xeno Son Goku → Son Goku). Placeholder names ("Card N°12") are not characters. */
+const FORME = /^(?:(?:ss|ssj)\d?|ssb|ssg|ssgss|super saiyan(?: god| blue)?(?: \d)?|xeno|golden|ui|ultra instinct|mastered ultra instinct|great ape|kid|young|child|mini|god)\s+/;
+const cleNom = n => { let k = norm(String(n || '').split(/,|\(| \/ /)[0]); if (/^card n/.test(k)) return ''; for (let i = 0; i < 3 && FORME.test(k); i++) k = k.replace(FORME, ''); return ALIAS[k] || k; };
+const typesRef = r => { const t = norm([r.section, (r.variantes || []).join(' '), r.numerotation].join(' ')); return { rc: !!r.rc, auto: /auto|signature|signed/.test(t), relic: /patch|relic|memorabilia|jersey|material|swatch/.test(t), num: /\/ ?\d+|numbered|serial/.test(t) || !!r.numerotation, parallel: /parallel|refractor|holo|foil|shimmer|wave|mojo|cracked ice/.test(t) }; };
+const TYPES_REF = TYPES_LIB.filter(([k]) => k !== 'trade');
+async function possessions() {
+  const ex = await tous('exemplaires'), su = await tous('suivis');
+  return { mien: new Set(ex.filter(x => x.possede && x.carte_ref).map(x => x.carte_ref)), suivi: new Set(su.filter(w => w.cible_type === 'carte').map(w => w.cible_id)) };
+}
+const ligneRefP = (r, P) => ligneRef(r, P.suivi.has(r.id)).replace('<br>', `<br>${P.mien.has(r.id) ? '<span class="badge b-cert">In my cards</span>' : ''}`);
+let jEtat = null;
+function cartesJoueur(nom) {
+  const k = cleNom(nom); if (!k) return [];
+  const vu = new Set();
+  return chercherCatalogue(k, 20000).filter(x => { if (vu.has(x.c.id)) return false; vu.add(x.c.id); return [...(x.c.joueurs || []), ...Object.values(x.c.noms || {})].some(p => cleNom(p) === k); });
+}
+async function ouvrirJoueur(nom, garder) {
+  indexer(); libererUrls();
+  if (!garder) jEtat = { nom, L: cartesJoueur(nom), vue: '', an: '', fab: '', set: '', types: new Set(), max: 60 };
+  const J = jEtat, P = await possessions(), L = J.L;
+  if (!J.dispo) { J.dispo = {}; for (const x of L) { const t = typesRef(x.c); for (const k in t) if (t[k]) J.dispo[k] = true; } }
+  const ans = [...new Set(L.map(x => x.an).filter(Boolean))].sort((a, b) => b - a), fabs = [...new Set(L.map(x => x.fab).filter(Boolean))].sort(), sets = [...new Map(L.map(x => [x.c.serie_id, x.s.libelle || x.s.nom])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  const F = L.filter(x => (!J.an || x.an === +J.an) && (!J.fab || x.fab === J.fab) && (!J.set || x.c.serie_id === J.set) && (!J.types.size || (() => { const t = typesRef(x.c); return [...J.types].every(k => t[k]); })())
+    && (!J.vue || (J.vue === 'mine' ? P.mien.has(x.c.id) : J.vue === 'missing' ? !P.mien.has(x.c.id) : P.suivi.has(x.c.id))))
+    .sort((a, b) => (b.an || 0) - (a.an || 0) || String(a.s.libelle).localeCompare(String(b.s.libelle)));
+  const nMien = L.filter(x => P.mien.has(x.c.id)).length, nRc = L.filter(x => x.c.rc).length, nom0 = (L[0] && (L[0].c.joueurs || [])[0] && cleNom(L[0].c.joueurs[0]) === cleNom(nom)) ? String(L[0].c.joueurs[0]).split(/,|\(/)[0].trim() : nom;
+  const opt = (v, vals, lib, tout) => `<option value="">${tout}</option>` + vals.map(o => { const [val, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}"${String(val) === String(v) ? ' selected' : ''}>${esc(lib ? lib(l) : l)}</option>`; }).join('');
+  $('#joueurFiche').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
+   <h1>${esc(nom0)}</h1>
+   <div class="chiffres"><div><b>${L.length}</b><span>cards</span></div><div class="c2"><b>${nMien}</b><span>in my cards</span></div>${nRc ? `<div class="c3"><b>${nRc}</b><span>rookie cards</span></div>` : `<div class="c3"><b>${sets.length}</b><span>sets</span></div>`}</div>
+   <p class="small">${sets.length} sets${ans.length ? ` · ${ans[ans.length - 1]}–${ans[0]}` : ''}</p>
+   <div class="seg" id="jVue" role="group" aria-label="Show">${[['', 'All'], ['mine', 'Mine'], ['missing', 'Missing'], ['watch', 'Watchlist']].map(([v, l]) => `<button type="button" data-jv="${v}" aria-pressed="${J.vue === v}">${l}</button>`).join('')}</div>
+   <div class="g3" style="margin-top:10px"><div><label for="jAn">Year</label><select id="jAn">${opt(J.an, ans, null, 'All')}</select></div><div><label for="jFab">Maker</label><select id="jFab">${opt(J.fab, fabs, null, 'All')}</select></div><div><label for="jSet">Set</label><select id="jSet">${opt(J.set, sets, null, 'All')}</select></div></div>
+   <div class="chips typesJ" role="group" aria-label="Card type">${TYPES_REF.filter(([k]) => J.types.has(k) || J.dispo[k]).map(([k, l]) => `<button type="button" data-jt="${k}" aria-pressed="${J.types.has(k)}">${l}</button>`).join('')}</div>
+   <p class="small">${F.length} ${F.length === 1 ? 'card' : 'cards'}</p>
+   <div class="liste">${F.slice(0, J.max).map(x => ligneRefP(x.c, P)).join('') || '<p class="small">No card matches.</p>'}</div>
+   ${F.length > J.max ? '<div class="barre"><button type="button" id="jPlus" style="width:100%">Show more</button></div>' : ''}`;
+  const R = () => ouvrirJoueur(nom, true);
+  $('#jAn').onchange = e => { J.an = e.target.value; R(); }; $('#jFab').onchange = e => { J.fab = e.target.value; R(); }; $('#jSet').onchange = e => { J.set = e.target.value; R(); };
+  $('#jVue').onclick = e => { const b = e.target.closest('[data-jv]'); if (b) { J.vue = b.dataset.jv; R(); } };
+  $('#joueurFiche .typesJ').onclick = e => { const b = e.target.closest('[data-jt]'); if (!b) return; J.types.has(b.dataset.jt) ? J.types.delete(b.dataset.jt) : J.types.add(b.dataset.jt); R(); };
+  if ($('#jPlus')) $('#jPlus').onclick = () => { J.max += 60; R(); };
+  if (!garder) onglet('joueur', true);
+}
+/* A set: every card, what I have and what is missing. Sections (base, inserts…) can be picked. */
+function cartesSet(sid) {
+  const pp = prodParId[sid];
+  if (pp) { const { F, pi } = pp, o = []; for (let i = F.debut[pi]; i >= 0 && i < F.cartes.length && F.cartes[i][0] === pi; i++) o.push(entree(F, i)); return o; }
+  return catIndex.filter(x => x.c.serie_id === sid);
+}
+let sEtat = null;
+async function ouvrirSet(sid, garder) {
+  indexer();
+  if (!garder) sEtat = { sid, L: cartesSet(sid), vue: 'missing', sec: '', max: 80 };
+  const S = sEtat, P = await possessions(), se = serieParId[sid] || {};
+  const secs = [...new Set(S.L.map(x => x.c.section).filter(Boolean))];
+  const base = S.sec ? S.L.filter(x => x.c.section === S.sec) : S.L, n = base.filter(x => P.mien.has(x.c.id)).length;
+  const F = base.filter(x => S.vue === 'mine' ? P.mien.has(x.c.id) : S.vue === 'missing' ? !P.mien.has(x.c.id) : true);
+  $('#setFiche').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
+   <h1>${esc(se.libelle || se.nom || sid)}</h1>
+   <p><b>${n} / ${base.length}</b> cards${S.sec ? ` in ${esc(titre(S.sec))}` : ''} · ${base.length ? Math.round(n * 100 / base.length) : 0} %</p>
+   <div class="jaugeSet"><i style="width:${base.length ? (n * 100 / base.length).toFixed(1) : 0}%"></i></div>
+   ${secs.length > 1 ? `<label for="sSec">Section</label><select id="sSec"><option value="">Whole set</option>${secs.map(v => `<option${v === S.sec ? ' selected' : ''} value="${esc(v)}">${esc(titre(v))}</option>`).join('')}</select>` : ''}
+   <div class="seg" id="sVue" role="group" aria-label="Show" style="margin-top:10px">${[['missing', 'Missing'], ['mine', 'Mine'], ['', 'All']].map(([v, l]) => `<button type="button" data-sv="${v}" aria-pressed="${S.vue === v}">${l}</button>`).join('')}</div>
+   <div class="liste" style="margin-top:10px">${F.slice(0, S.max).map(x => ligneRefP(x.c, P)).join('') || `<p class="small">${S.vue === 'missing' ? 'Nothing missing: complete!' : 'No card yet.'}</p>`}</div>
+   ${F.length > S.max ? '<div class="barre"><button type="button" id="sPlus" style="width:100%">Show more</button></div>' : ''}`;
+  const R = () => ouvrirSet(sid, true);
+  if ($('#sSec')) $('#sSec').onchange = e => { S.sec = e.target.value; R(); };
+  $('#sVue').onclick = e => { const b = e.target.closest('[data-sv]'); if (b) { S.vue = b.dataset.sv; R(); } };
+  if ($('#sPlus')) $('#sPlus').onclick = () => { S.max += 80; R(); };
+  if (!garder) onglet('set', true);
+}
+/* Binders: a name list on each of my cards (x.classeurs); empty binders kept on the phone. */
+const classeursVides = () => { try { return JSON.parse(localStorage.getItem('classeurs') || '[]'); } catch (e) { return []; } };
+const garderClasseurs = L => { try { localStorage.setItem('classeurs', JSON.stringify([...new Set(L)].sort())); } catch (e) {} };
+let bClasseur = '';
+async function renderClasseurs(mine) {
+  // sets in progress: every set where I have at least one identified card
+  const parSet = new Map(); mine.forEach(x => { const r = x.carte_ref && getRef(x.carte_ref); if (r) parSet.set(r.serie_id, (parSet.get(r.serie_id) || new Set()).add(r.id)); });
+  const sets = [...parSet].map(([sid, ids]) => { const tot = cartesSet(sid).length; return { sid, n: ids.size, tot, lib: (serieParId[sid] || {}).libelle || sid }; }).filter(o => o.tot).sort((a, b) => b.n / b.tot - a.n / a.tot);
+  const noms = [...new Set([...classeursVides(), ...mine.flatMap(x => x.classeurs || [])])].sort();
+  const nb = c => mine.filter(x => (x.classeurs || []).includes(c)).length;
+  $('#bListe').innerHTML = `<h2 class="titreGroupe">My binders</h2>
+   <div class="lignes">${noms.map(c => `<button type="button" class="ligne" data-classeur="${esc(c)}"><div><b>${esc(c)}</b><span>${nb(c)} ${nb(c) === 1 ? 'card' : 'cards'}</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}
+    <form class="ligne" id="bNouveau" style="display:flex"><input id="bNouveauNom" maxlength="40" placeholder="New binder (team, season, theme…)" aria-label="New binder name" style="flex:1;margin:0"><button type="submit" class="petit">Create</button></form></div>
+   <p class="small">Add a card to a binder from its page (Details). Sharing a binder comes with public collections.</p>
+   <h2 class="titreGroupe">Sets in progress</h2>
+   ${sets.length ? `<div class="lignes">${sets.map(o => `<button type="button" class="ligne" data-set="${esc(o.sid)}"><div><b>${esc(o.lib)}</b><span>${o.n} / ${o.tot} cards</span><span class="jaugeSet"><i style="width:${(o.n * 100 / o.tot).toFixed(1)}%"></i></span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}</div>` : '<p class="small">Sets appear here once your cards are identified.</p>'}`;
+  $('#bNouveau').onsubmit = e => { e.preventDefault(); const v = $('#bNouveauNom').value.trim(); if (!v) return; garderClasseurs([...classeursVides(), v]); renderBiblio(); };
+}
+document.addEventListener('click', e => {
+  const j = e.target.closest('[data-joueur]'); if (j) { e.preventDefault(); return ouvrirJoueur(j.dataset.joueur); }
+  const st = e.target.closest('[data-set]'); if (st) { e.preventDefault(); return ouvrirSet(st.dataset.set); }
+  const c = e.target.closest('[data-classeur]'); if (c) { bClasseur = c.dataset.classeur; bVue = 'mine'; document.querySelectorAll('#bVue [data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === 'mine')); return renderBiblio(); }
+  if (e.target.closest('#bClasseurOff')) { bClasseur = ''; return renderBiblio(); }
+});
+
 })();
 
 /* Nickname for the rankings: the only personal detail asked, with the email when online accounts come */
@@ -986,4 +1098,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     try { v ? localStorage.setItem('pseudo', v) : localStorage.removeItem('pseudo'); } catch (e) {}
     document.getElementById('pseudoInfo').textContent = v ? 'Saved.' : 'Removed.';
   });
+
 })();

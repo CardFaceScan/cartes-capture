@@ -73,6 +73,9 @@ textarea{min-height:64px}
 fieldset.types{border:0;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px 14px}fieldset.types legend{font-size:14px;color:var(--mute);padding:0;margin-bottom:4px}fieldset.types label{display:flex;align-items:center;gap:6px;margin:0;min-height:40px}
 .ligneCoche{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0}.ligneCoche input{margin-top:4px}
 #bFiltresBloc .legende{display:block;margin:10px 0 6px}#bType{margin:0 0 4px;flex-wrap:wrap;overflow:visible;padding:0}
+.jaugeSet{display:block;height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:6px 0 10px}.jaugeSet i{display:block;height:100%;background:var(--orange,#FF8A1F);border-radius:99px}.ligne .jaugeSet{margin:6px 0 0;max-width:220px}
+.filtreClasseur{display:flex;align-items:center;gap:10px;margin:0 0 10px}.filtreClasseur .petit{min-height:36px}.typesJ{margin:10px -18px 4px;flex-wrap:nowrap}
+#kJoueurs .lignes{margin-bottom:12px}#kJoueurs h2{margin:4px 0 8px;font-size:15px;color:var(--mute)}
 #feuilleVue{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 24px}#feuilleVue>div{max-width:520px;margin:0 auto}#feuilleVue[hidden]{display:none}
 #controle{position:absolute;inset:0;display:grid;place-items:center;background:#05070Ddd;z-index:5;text-align:center;padding:24px}#controle b{display:block;font:700 28px "Space Grotesk";color:var(--amber)}#controle p{max-width:420px;margin:10px auto 16px}#controle .barre{justify-content:center;flex-wrap:wrap}
 .avert{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:12px}
@@ -281,7 +284,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
   <button type="button" data-a="scan"><b>Certified scan</b><span>The full 360 Scan, with the condition report and our certificate.</span></button>
  </div>
  <div class="chiffres" id="bStats"></div>
- <div class="seg" id="bVue" role="group" aria-label="View"><button type="button" data-v="mine" aria-pressed="true">My cards <span class="nb" id="nbMine"></span></button><button type="button" data-v="watch" aria-pressed="false">Watchlist <span class="nb" id="nbWatch"></span></button></div>
+ <div class="seg" id="bVue" role="group" aria-label="View"><button type="button" data-v="mine" aria-pressed="true">My cards <span class="nb" id="nbMine"></span></button><button type="button" data-v="watch" aria-pressed="false">Watchlist <span class="nb" id="nbWatch"></span></button><button type="button" data-v="binders" aria-pressed="false">Binders</button></div>
  <div class="recherche"><label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="bRech" type="search" placeholder="Player, set, year" aria-label="Search the library"></label><button type="button" id="bFiltres" class="btnFiltres" aria-label="Filters and sort" aria-expanded="false" aria-controls="bFiltresBloc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button></div>
  <div id="bFiltresBloc" hidden><div class="g3"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div id="bLigueBloc" hidden><label for="bLigue" class="lLigue">League</label><select id="bLigue"><option value="">All</option></select></div><div><label for="bFab">Maker</label><select id="bFab"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="annee">Year</option><option value="note">Grade</option><option value="nom">Name</option><option value="valeur" disabled>Value (coming soon)</option></select></div></div>
   <span class="legende">Type</span><div class="chips" id="bType" role="group" aria-label="Card type"></div>
@@ -307,6 +310,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
   <select id="mTri" aria-label="Sort"><option value="">Best match</option><option value="prix">Lowest price</option><option value="fin">Ending soon</option><option value="recent">Newly listed</option></select>
  </div>
  <p class="small mNote">Listings are coming soon: you can already find a card and add it to your watchlist.</p>
+ <div id="kJoueurs"></div>
  <div class="liste" id="kListe"></div>
  <div class="barre"><button type="button" id="kPlus" style="width:100%" hidden>Show more</button></div>
 </section>
@@ -377,6 +381,8 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <div id="t-prises" class="texteLearn apprendre"></div>
  <p class="small">Install the app: in Safari, Share → "Add to Home Screen". It then opens even offline. "Stop" during a scan keeps what is already done.</p>
 </section>
+<section id="joueurFiche" class="ecran onglet" data-onglet="joueur" hidden></section>
+<section id="setFiche" class="ecran onglet" data-onglet="set" hidden></section>
 <section id="compte" class="ecran onglet" data-onglet="compte" hidden>
  <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Account</h1></div>
  <div class="vert"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12l2 2 3.5-3.5"/></svg><div><b>Everything stays on this phone</b><span class="small" style="color:var(--ok-text)">Sign-in and online sync come with the online library.</span></div></div>
