@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.43';
+const APP_VERSION = 'v11.44';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -283,7 +283,7 @@ function fermerGuide(plus) {
   if (ph === 'balayage') S.balPause = t + 2500;
   journal(`instructions read: ${ph}`);
 }
-if (location.hostname === 'localhost') window.__test = { S: () => S, niveauVue, phase: ph => { S.phase = ph; }, pro: () => debutPro() }; // local tests only
+if (location.hostname === 'localhost') window.__test = { S: () => S, niveauVue, phase: ph => { S.phase = ph; }, pro: () => debutPro(), bal: () => { debutBalayage(); S.balCote = 3; } }; // local tests only
 $('#guideOk').onclick = () => fermerGuide(false);
 $('#guideStop').onclick = () => fermerGuide(true);
 
@@ -634,7 +634,7 @@ function debutBalayage() {
   etape('Deep scan', 'Low angles: 4 sides');
 }
 function passerBalayage() { journal(`sweep side ${S.balCote} skipped at ${S.balIdx}`); suivantCoteBal(); }
-function suivantCoteBal() { S.balCote++; S.balIdx = 0; S.balPause = Date.now() + 6000; if (S.balCote >= 4) { if (proActif()) debutPro(); else finFace(); } else etape('Turn the card', 'A quarter turn, then lower the phone again'); }
+function suivantCoteBal() { S.balCote++; S.balIdx = 0; S.balPause = Date.now() + 6000; if (S.balCote >= 4) { debutLumExt(); } else etape('Turn the card', 'A quarter turn, then lower the phone again'); }
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 async function prendreExtra(nom, info) {
   const c = copieVideo(2200), blob = await versBlob(c, 0.9); c.width = c.height = 0;
@@ -676,7 +676,7 @@ const COTES_LAMPE = ['top', 'right', 'bottom', 'left'];
 async function photoLumExt() {
   if (S.extraOccupe) return; S.extraOccupe = true;
   try { await prendreExtra(`lampe-cote-${S.extIdx + 1}`, { angle: inclinaison != null ? Math.round(inclinaison) : null, cote_lampe: COTES_LAMPE[S.extIdx], carte_fixe: true }); S.extIdx++;
-    if (S.extIdx >= 4) { S.extraOccupe = false; return finFace(); } etape('Move the lamp', `Next: the ${COTES_LAMPE[S.extIdx]} side · the card stays still`); } finally { S.extraOccupe = false; }
+    if (S.extIdx >= 4) { S.extraOccupe = false; return proActif() ? debutPro() : finFace(); } etape('Move the lamp', `Next: the ${COTES_LAMPE[S.extIdx]} side · the card stays still`); } finally { S.extraOccupe = false; }
 }
 
 /* ---------- Autograph views: taken by hand with the button, kept as photos for the autograph grade (to come) ---------- */
@@ -927,7 +927,9 @@ function dessinerBord(x, r, E, P) {
 
 /* ---------- Assembly ---------- */
 function estNoir(cv) { try { const t = document.createElement('canvas'); t.width = t.height = 16; const x = t.getContext('2d'); x.drawImage(cv, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; t.width = t.height = 0; return s / (d.length / 4) < 6; } catch (e) { return false; } }
-const versBlob = (c, q = 0.92) => new Promise(ok => c.toBlob(ok, 'image/jpeg', q));
+const versBlob = (c, q = 0.92) => new Promise(ok => { try { if (!c || !c.width || !c.height) return ok(null); c.toBlob(b => ok(b && b.size > 200 ? b : null), 'image/jpeg', q); } catch (e) { ok(null); } });
+/* thumbnail rebuilt from the full picture when the first one failed */
+async function miniDe(blob) { try { const b = await createImageBitmap(blob), k = 300 / b.height, t = document.createElement('canvas'); t.height = 300; t.width = Math.round(b.width * k); t.getContext('2d').drawImage(b, 0, 0, t.width, t.height); const m = await versBlob(t, 0.8); t.width = t.height = 0; b.close && b.close(); return m || blob; } catch (e) { return blob; } }
 function mini(c) { const t = document.createElement('canvas'), k = 300 / c.height; t.height = 300; t.width = Math.round(c.width * k); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); return t; }
 async function assemblerTout() {
   $('#retourne').hidden = true; $('#consigne').textContent = 'Building your report…'; $('#detail').textContent = 'A few seconds.';
@@ -966,6 +968,7 @@ async function assemblerTout2() {
   /* An iPhone short of memory gives empty (black) images instead of an error: say so plainly. */
   S.noir = res.some(r => estNoir(r.canvas)); if (S.noir) journal('assembled image is black: phone short of memory');
   const images = await Promise.all(res.map(r => versBlob(r.canvas))), minis = await Promise.all(res.map(r => versBlob(mini(r.canvas), 0.8)));
+  for (let i = 0; i < minis.length; i++) if (!minis[i] && images[i]) { minis[i] = await miniDe(images[i]); journal(`thumbnail ${i + 1} rebuilt`); }
   const surfaces = {}, coins = {}, bords = {};
   for (const [i, r] of res.entries()) {
     if (r.surface) surfaces[faces[i].nom] = await versBlob(r.surface, 0.85);
@@ -1000,6 +1003,7 @@ async function assemblerTout2() {
 }
 function enregistrement(champs) {
   const R2 = S.resultat;
+  R2.minis = (R2.minis || []).map((m, i) => m || R2.images[i]); // a missing thumbnail falls back to the picture itself
   return { id: S.idFiche, type, cree: new Date(S.debut).toISOString(), faces: R2.faces, images: R2.images, mini: R2.minis, surfaces: R2.surfaces, coins: R2.coins, bords: R2.bords,
     notes: R2.notes, champs, lecture: R2.lecture || null, centrage: R2.centrage, capture: R2.capture, incomplet: R2.incomplet, brut: R2.brut, diag: R2.diag, version_app: APP_VERSION,
     annotes: R2.annotes || {}, mesures: R2.mesures || null, empreinte: R2.empreinte || null,
