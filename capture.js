@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.39';
+const APP_VERSION = 'v11.40';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -157,7 +157,7 @@ function nouvelleFace(i) {
   Object.assign(S, { face: i, phase: 'cadre', plats: 0, vues: {}, ticks: new Set(), hist: [], echecs: 0, coinIdx: 0, coinPlats: 0, coinPrev: null, coinVues: [], coinBloque: null,
     bordIdx: 0, bordPlats: 0, bordPrev: null, bordVues: [], bordBloque: null, rasIdx: 0, rasPlats: 0, rasVues: [], lampeCercle: false, echecsGardes: [],
     coinTampon: [], bordTampon: [], rasTampon: [], feuille: null, etui: null, fond: null, extras: [], balCote: 0, balIdx: 0, extIdx: 0 });
-  $('#titre').textContent = `${TYPES[type].nom} · ${TYPES[type].libFaces[i]}`; $('#btnTerminer').disabled = true; $('#btnTerminer').textContent = 'Finish this side';
+  $('#titre').textContent = `${TYPES[type].nom} · ${TYPES[type].libFaces[i]}`; $('#btnPhotoPro').hidden = true; $('#btnTerminer').disabled = true; $('#btnTerminer').textContent = 'Finish this side';
 }
 $('#btnScan').onclick = async () => {
   if (approfondi() && type === 'carte') await demanderOrientation(); // asked here: iPhone only allows it right after a tap
@@ -173,7 +173,7 @@ $('#btnScan').onclick = async () => {
 };
 const journal = m => { if (S && S.diag) { S.diag.journal.push(`${((Date.now() - S.debut) / 1000).toFixed(1)} s · ${m}`); if (S.diag.journal.length > 200) S.diag.journal.shift(); } };
 /* "Stop": keeps everything already captured. */
-$('#btnFermer').onclick = () => { $('#guide').hidden = true;
+$('#btnFermer').onclick = () => { $('#guide').hidden = true; $('#btnPhotoPro').hidden = true;
   const aDeja = S && (S.faces.some(Boolean) || (S.vues && S.vues.centre));
   if (S && S.aNoter === 'auto' && S.sig && S.sig.length) { clearInterval(boucle); boucle = null; regleLampe(false); return enregistrerSignatureSeule(); }
   if (!aDeja) { fermerCamera(); S = null; $('#vue').hidden = true; App.onglet('scan'); renderListe(); return; }
@@ -283,7 +283,7 @@ function fermerGuide(plus) {
   if (ph === 'balayage') S.balPause = t + 2500;
   journal(`instructions read: ${ph}`);
 }
-if (location.hostname === 'localhost') window.__test = { S: () => S, niveauVue, phase: ph => { S.phase = ph; } }; // local tests only
+if (location.hostname === 'localhost') window.__test = { S: () => S, niveauVue, phase: ph => { S.phase = ph; }, pro: () => debutPro() }; // local tests only
 $('#guideOk').onclick = () => fermerGuide(false);
 $('#guideStop').onclick = () => fermerGuide(true);
 
@@ -539,9 +539,16 @@ function vignette() { const c = copieVideo(48), d = c.getContext('2d').getImageD
 const ecartV = (a, b) => { if (!a || !b || a.length !== b.length) return 999; let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
 function debutPro() {
   S.phase = 'pro'; S.proIdx = 0; S.proRef = null; S.proPrec = null; S.proStable = 0; S.extraOccupe = false; S.proPause = Date.now() + 5000;
-  regleLampe(false); $('#btnTerminer').textContent = 'Skip'; $('#btnTerminer').disabled = false;
+  regleLampe(false); $('#btnTerminer').textContent = 'Skip'; $('#btnTerminer').disabled = false; $('#btnPhotoPro').hidden = false;
   etape('Pro scan', 'Phone on a stand · LED lamp · UV');
 }
+async function photoPro() {
+  const et = PRO_ETAPES[S.proIdx]; if (!et || S.extraOccupe) return; S.extraOccupe = true;
+  try { await prendreExtra(`pro-${et.cle}`, { etape: et.cle, manuel: true }); S.proRef = vignette(); S.proIdx++; S.proStable = 0; S.proPause = Date.now() + 1200; journal(`pro view ${et.cle} taken by hand`);
+    if (S.proIdx >= PRO_ETAPES.length) { $('#btnPhotoPro').hidden = true; finFace(); } }
+  catch (e) { journal('pro view: ' + (e.message || e)); } finally { S.extraOccupe = false; }
+}
+$('#btnPhotoPro').onclick = () => photoPro();
 function passerPro() { journal(`pro step ${PRO_ETAPES[S.proIdx].cle} skipped`); S.proIdx++; S.proStable = 0; S.proPause = Date.now() + 1500; if (S.proIdx >= PRO_ETAPES.length) finFace(); }
 function analyserPro(E) {
   const et = PRO_ETAPES[S.proIdx]; if (!et) return;
@@ -558,11 +565,11 @@ function analyserPro(E) {
         if (S.proIdx >= PRO_ETAPES.length) finFace(); }
       catch (e) { journal('pro view: ' + (e.message || e)); } finally { S.extraOccupe = false; }
     })();
-  } else if (S.proStable < 8 && mvt >= 1.2) E.detail = S.proIdx === 0 ? 'Keep the phone still on its stand.' : 'Hold the lamp still…';
+  } else if (S.proStable < 8 && mvt >= 1.2) E.detail = S.proIdx === 0 ? 'Keep the phone still on its stand, or tap Take photo.' : 'Hold the lamp still, or tap Take photo.';
   else if (!change) E.detail = et.aide;
 }
-function dessinerPro(x, r) {
-  const W = Math.min(r.width - 24, 300), H = 200, X = (r.width - W) / 2, Y = r.height - H - 150, et = PRO_ETAPES[S.proIdx] || {};
+function dessinerPro(x, r, bas = 0) {
+  const W = Math.min(r.width - 24, 300), H = 200, X = (r.width - W) / 2, Y = Math.max(bas + 10, Math.min(r.height - H - 150, r.height - H - 8)), et = PRO_ETAPES[S.proIdx] || {};
   x.save(); x.fillStyle = 'rgba(0,0,0,.62)'; x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, 14) : x.rect(X, Y, W, H); x.fill();
   const cx = X + W / 2, cy = Y + H / 2 - 6, cw = 52, ch = 74, R = 78;
   x.strokeStyle = '#f3f4f6'; x.lineWidth = 2; x.strokeRect(cx - cw / 2, cy - ch / 2, cw, ch);
@@ -712,7 +719,7 @@ async function restaurer(F) {
 function stockerFace() {
   S.faces[S.face] = { nom: TYPES[type].faces[S.face], vues: S.vues, lampe: S.lampeCercle, coins: S.coinVues, bords: S.bordVues, rasants: S.rasVues, extras: S.extras, ticks: S.ticks.size, empreinte: S.empreinteFace, echecs: S.echecsGardes, feuille: S.feuille, etui: S.etui, fond: S.fond };
 }
-function finFace() {
+function finFace() { $('#btnPhotoPro').hidden = true;
   if (!S.vues.centre || !['cercle', 'cadre', 'rasant', 'balayage', 'lumext', 'pro'].includes(S.phase)) return;
   if (S.face === 0 && !S.sigFait) return debutSignature(); // card + auto: the signature views, before the flip
   regleLampe(false); stockerFace(); journal(`side ${S.faces[S.face].nom} finished (${S.ticks.size} segments)`);
@@ -742,9 +749,9 @@ function dessiner(E) {
   $('#consigne').textContent = E.msg; $('#consigne').style.color = E.ok ? 'var(--ok)' : 'var(--ink)'; $('#detail').textContent = E.detail;
   if (!v.videoWidth || !S || S.phase === 'retourner') return;
   const { P } = projection(), g = cadreCible(r);
-  croquis(x, r);
+  const basCroquis = croquis(x, r);
   if (S.phase === 'balayage') return dessinerBalayage(x, r);
-  if (S.phase === 'pro') return dessinerPro(x, r);
+  if (S.phase === 'pro') return dessinerPro(x, r, basCroquis);
   if (S.phase === 'lumext' || S.phase === 'signature') return;
   if (S.phase === 'coins') return dessinerCoin(x, r, E, P);
   if (S.phase === 'bords') return dessinerBord(x, r, E, P);
@@ -798,7 +805,9 @@ function dessiner(E) {
 /* Small sketch top left: the card, corners/edges done (green) and the current target (orange), and the steps. */
 function croquis(x, r) {
   const w = 34, h = 48, x0 = 16, y0 = 20;
-  x.save(); x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.roundRect ? x.roundRect(x0 - 8, y0 - 6, w + 16 + 118, h + 12 + 34, 10) : x.rect(x0 - 8, y0 - 6, w + 134, h + 46); x.fill();
+  const etapes = type === 'carte' ? [['cadre', '1 · flat'], ['coins', '2 · 4 corners'], ['bords', '3 · 4 edges'], ['cercle', '4 · circle'], ['rasant', '5 · low light'], ...(approfondi() ? [['balayage', '6 · side sweep'], ['lumext', '7 · side lamp']] : []), ...(proActif() ? [['pro', (approfondi() ? '8' : '6') + ' · pro lights']] : []), ...(S.aNoter && S.aNoter !== 'carte' ? [['signature', 'autograph']] : [])] : [['cadre', '1 · flat'], ['cercle', '2 · circle']];
+  const hP = Math.max(h + 12, etapes.length * 16 + 10);
+  x.save(); x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.roundRect ? x.roundRect(x0 - 8, y0 - 6, w + 16 + 118, hP, 10) : x.rect(x0 - 8, y0 - 6, w + 134, hP); x.fill();
   x.strokeStyle = '#f3f4f6'; x.lineWidth = 2; x.strokeRect(x0, y0, w, h);
   const pts = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]];
   if (['coins', 'bords', 'cercle', 'rasant'].includes(S.phase)) pts.forEach((p, i) => {
@@ -810,11 +819,10 @@ function croquis(x, r) {
     const seg = [[[x0 + 8, y0], [x0 + w - 8, y0]], [[x0 + w, y0 + 10], [x0 + w, y0 + h - 10]], [[x0 + 8, y0 + h], [x0 + w - 8, y0 + h]], [[x0, y0 + 10], [x0, y0 + h - 10]]];
     seg.forEach((s, j) => { const fait = S.bordVues[j], cour = S.phase === 'bords' && j === S.bordIdx; if (!fait && !cour) return; x.strokeStyle = cour ? '#FFB224' : '#3DDC97'; x.lineWidth = cour ? 5 : 4; x.beginPath(); x.moveTo(...s[0]); x.lineTo(...s[1]); x.stroke(); });
   }
-  const etapes = type === 'carte' ? ['1 · flat', '2 · 4 corners', '3 · 4 edges', '4 · circle', '5 · low light', ...(approfondi() ? ['6 · side sweep'] : []), ...(proActif() ? ['7 · pro lights'] : [])] : ['1 · flat', '2 · circle'];
-  const idx = S.phase === 'cadre' ? 0 : S.phase === 'coins' ? 1 : S.phase === 'bords' ? 2 : S.phase === 'cercle' ? 3 : S.phase === 'rasant' ? 4 : etapes.length - 1;
+  const idx = Math.max(0, etapes.findIndex(e => e[0] === S.phase));
   x.font = '600 13px Inter, sans-serif'; x.textBaseline = 'top';
-  etapes.forEach((t, i) => { x.fillStyle = i === idx ? '#ffffff' : i < idx ? '#FFB224' : 'rgba(255,255,255,.45)'; x.fillText(t, x0 + w + 12, y0 + i * 16 - 1); });
-  x.restore();
+  etapes.forEach(([, t], i) => { x.fillStyle = i === idx ? '#ffffff' : i < idx ? '#FFB224' : 'rgba(255,255,255,.45)'; x.fillText(t, x0 + w + 12, y0 + i * 16 - 1); });
+  x.restore(); return y0 - 6 + hP;
 }
 /* Deep scan sweep: a side view (table, card, phone moving down along an arc) and a top view (which edge faces you) */
 function dessinerBalayage(x, r) {
