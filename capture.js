@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.41';
+const APP_VERSION = 'v11.42';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -266,7 +266,7 @@ const cibleBord = (r, k) => [r.width * [0.5, 0.7, 0.5, 0.3][k], r.height * [0.33
 /* ---------- Step instructions: a sketch before each step (guides.js). The analysis waits until "Got it". ---------- */
 function montrerGuide(phase) {
   const g = GUIDES[phase], z = $('#guide'); S.guideOuvert = phase;
-  const nb = Guides.ORDRE.filter(k => S.guidesVus.has(k)).length + 1;
+  const nb = Guides.ORDRE.filter(k => S.guidesVus.has(S.face + ':' + k)).length + 1;
   z.querySelector('.gNum').textContent = `Step ${nb} · ${g.niveau}${S.face ? ' · back' : ''}`;
   z.querySelector('.gCroquis').innerHTML = g.croquis; $('#guideTitre').textContent = g.titre;
   z.querySelector('.gTexte').textContent = g.texte; z.querySelector('.gPoints').innerHTML = g.points.map(p => `<li>${p}</li>`).join('');
@@ -274,7 +274,7 @@ function montrerGuide(phase) {
 }
 function fermerGuide(plus) {
   $('#guide').hidden = true; if (!S || !S.guideOuvert) return;
-  const ph = S.guideOuvert, t = Date.now(); S.guidesVus.add(ph); S.guideOuvert = null; pauseJusqua = t + 700;
+  const ph = S.guideOuvert, t = Date.now(); S.guidesVus.add(S.face + ':' + ph); S.guideOuvert = null; pauseJusqua = t + 700;
   if (plus) { try { localStorage.setItem('guides', '0'); } catch (e) {} $('#guides').checked = false; }
   // the step's own timers start now, not while the instructions were open
   if (ph === 'coins') { S.coinDebut = t; if (S.coinBloque) S.coinBloque.depuis = t; }
@@ -287,6 +287,40 @@ if (location.hostname === 'localhost') window.__test = { S: () => S, niveauVue, 
 $('#guideOk').onclick = () => fermerGuide(false);
 $('#guideStop').onclick = () => fermerGuide(true);
 
+
+/* ---------- Back: return to the previous step and take its photos again ----------
+   The scan state is saved at the start of every step (copies of its lists); Back puts the previous one back,
+   so the photos taken since are dropped. Live parts (journal, instructions already read) are kept. */
+const GARDER = new Set(['diag', 'guidesVus', 'guideOuvert', 'travers', 'pile', 'etapeCour']);
+const etapeCle = () => S ? [S.face, S.phase, S.coinIdx, S.bordIdx, S.rasIdx, S.balCote, S.extIdx, S.proIdx, S.sigIdx].join('|') : '';
+function copieEtat(o) {
+  const n = {};
+  for (const [k, v] of Object.entries(o)) { if (GARDER.has(k)) continue;
+    n[k] = Array.isArray(v) ? v.slice() : v instanceof Set ? new Set(v) : v instanceof Map ? new Map(v) : v && Object.getPrototypeOf(v) === Object.prototype ? { ...v } : v; }
+  return n;
+}
+function noterEtape() {
+  if (S.phase === 'retourner') return; // the flip screen is not a step of its own
+  (S.pile = S.pile || []).push(copieEtat(S)); if (S.pile.length > 60) S.pile.shift();
+  $('#btnPrec').disabled = S.pile.length < 2;
+}
+function etapePrecedente() {
+  if (!S || !S.pile || S.pile.length < 2 || S.extraOccupe || enCours) return;
+  S.pile.pop(); const prec = copieEtat(S.pile[S.pile.length - 1]);
+  for (const k of Object.keys(S)) if (!GARDER.has(k) && !(k in prec)) delete S[k];
+  Object.assign(S, prec); S.etapeCour = etapeCle(); S.guidesVus.delete(S.face + ':' + S.phase);
+  journal(`back to ${S.phase} (side ${S.face + 1})`);
+  $('#retourne').hidden = true; remettreBoutons(); pauseJusqua = Date.now() + 1500; $('#btnPrec').disabled = S.pile.length < 2;
+}
+function remettreBoutons() {
+  const ph = S.phase, t = $('#btnTerminer'), lab = { cadre: 'Finish this side', coins: 'Skip this corner', bords: 'Skip this edge', cercle: 'Finish this side', rasant: 'Skip this view', balayage: 'Skip this side', lumext: 'Take photo', pro: 'Skip', signature: 'Take photo' };
+  t.textContent = lab[ph] || 'Finish this side'; t.disabled = ph === 'cadre' || (ph === 'cercle' && S.ticks.size < R.minTicks);
+  $('#btnPhotoPro').hidden = ph !== 'pro';
+  $('#titre').textContent = ph === 'signature' ? 'Autograph' : `${TYPES[type].nom} · ${TYPES[type].libFaces[S.face]}`;
+  regleLampe(['cercle', 'rasant', 'balayage'].includes(ph) || (ph === 'signature' && (etapesSig()[S.sigIdx] || {}).lampe));
+}
+$('#btnPrec').onclick = () => etapePrecedente();
+
 /* ---------- Analysis loop ---------- */
 /* iPhone cannot lock portrait in a web app: when the screen turns sideways (phone tilted too far), the camera image turns too.
    The analysis waits until the phone is upright again, so no sideways frame is kept. */
@@ -296,7 +330,8 @@ function analyser() {
   if (tr) { if (S && !S.travers) { S.travers = true; journal('screen turned sideways: paused'); } return; }
   if (S && S.travers) { S.travers = false; journal('upright again'); pauseJusqua = Date.now() + 600; }
   if (enCours || !S || Date.now() < pauseJusqua || S.guideOuvert) return;
-  if (S.guidesVus && guidesActifs() && GUIDES[S.phase] && !S.guidesVus.has(S.phase)) return montrerGuide(S.phase);
+  { const k = etapeCle(); if (k !== S.etapeCour) { S.etapeCour = k; noterEtape(); } }
+  if (S.guidesVus && guidesActifs() && GUIDES[S.phase] && !S.guidesVus.has(S.face + ':' + S.phase)) return montrerGuide(S.phase);
   enCours = true;
   try {
     const v = $('#video'); if (!v.videoWidth) return;
@@ -740,7 +775,6 @@ function finFace() { $('#btnPhotoPro').hidden = true;
   } else { clearInterval(boucle); boucle = null; etape('Surface', 'Captured · analysing'); setTimeout(assemblerTout, 1300); }
 }
 function retourFait() { if (!S || S.phase !== 'retourner') return; $('#retourne').hidden = true; S.retStable = 0; journal('back side detected'); nouvelleFace(S.face + 1); pauseJusqua = Date.now() + 1500; }
-$('#btnRetourne').onclick = () => retourFait();
 function retournement(det) {
   const ecoule = performance.now() - S.debutRetour;
   if (!det.formatOk || det.confiance < 0.45) { S.vuDisparu = true; S.retStable = 0; return; }
