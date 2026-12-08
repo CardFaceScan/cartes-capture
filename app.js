@@ -351,6 +351,7 @@ document.addEventListener('click', e => {
 /* ---------- One of my cards ---------- */
 async function ouvrirEx(id) {
   const x = await DB.get(id, 'exemplaires'); if (!x) return;
+  if (x.champs.categorie && /\//.test(x.champs.numero || '')) { try { if (await assurerCategorie(x.champs.categorie)) indexer(); } catch (e) {} } // suggestions by number need that catalogue
   const s = x.dernier_scan ? await DB.get(x.dernier_scan) : null, sc = s ? { [s.id]: s } : {}, cert = certifie(x, sc), w = await suivi('exemplaire', x.id);
   const r = x.carte_ref && getRef(x.carte_ref);
   libererUrls();
@@ -370,7 +371,8 @@ async function ouvrirEx(id) {
    <details class="photosPlates"><summary>Flat photos</summary><div class="faces">${photos}</div></details>
    <p>${r ? `Card: <a href="#" data-ref="${esc(r.id)}" style="color:var(--ink)">${esc(libelleRef(r))}</a>` : '<span class="small wait">Not identified yet: we will identify it. You can also search it below.</span>'}</p>
    ${(x.champs.joueur || r) ? `<div class="lignes" style="margin:10px 0">${x.champs.joueur ? `<button type="button" class="ligne" data-joueur="${esc(x.champs.joueur)}"><div><b>All cards of ${esc(x.champs.joueur)}</b><span>Every set and year, with what you have</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}${r ? `<button type="button" class="ligne" data-set="${esc(r.serie_id)}"><div><b>${esc((serieParId[r.serie_id] || {}).libelle || 'This set')}</b><span>See the whole set and what is missing</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}</div>` : ''}
-   ${r ? '<p class="small"><button type="button" class="lien" id="xChanger">Wrong card? Change it</button></p><div id="xChangerBloc" hidden><input id="xRech" type="search" placeholder="Find the right card (name, set, number)"><div id="xCands"></div></div>' : ''}
+   ${r ? '<p class="small"><button type="button" class="lien" id="xChanger">Wrong card? Change it</button></p><div id="xChangerBloc" hidden>' + candidatsNumero(x.champs.numero) + '<input id="xRech" type="search" placeholder="Or find it (name, set, number)"><div id="xCands"></div></div>' : ''}
+   ${r ? '' : candidatsNumero(x.champs.numero)}
    ${r ? '' : '<input id="xRech" type="search" placeholder="Find this card (player, set, year)"><div id="xCands"></div>'}
    <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="certificat">Get the certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button>${x.possede ? '<button type="button" data-action="vendre">Sell this card</button>' : ''}</div>
    ${w || !x.possede ? blocAnnonces('exAnnonces') : ''}
@@ -400,8 +402,9 @@ async function ouvrirEx(id) {
     if (a.dataset.action === 'vendre') return ouvrirVente(x, s, r, cert);
     if (a.dataset.action === 'certifier') { App.aCertifier = x.id; if (x.champs.categorie) { try { localStorage.setItem('categorie', x.champs.categorie); } catch (er) {} $('#hCat').value = x.champs.categorie; } return onglet('scan'); }
     if (a.dataset.action === 'lier') { x.carte_ref = a.dataset.id; x.ident = 'identified'; const rr = getRef(a.dataset.id), ss = serieParId[rr.serie_id] || {};
-      x.champs.joueur = x.champs.joueur || (rr.joueurs || [])[0] || ''; x.champs.numero = x.champs.numero || rr.numero || ''; x.champs.saison = x.champs.saison || ss.saison || ''; x.champs.serie = x.champs.serie || ss.nom || '';
-      x.champs.categorie = x.champs.categorie || ss.categorie || 'Basketball'; await DB.put(x, 'exemplaires'); rafraichir = true; await ouvrirEx(x.id); rafraichir = false; return; }
+      /* the chosen card wins over what was read (a wrong reading must not stay) */
+      x.champs.joueur = (rr.joueurs || [])[0] || x.champs.joueur || ''; x.champs.numero = rr.numero || x.champs.numero || ''; x.champs.saison = ss.saison || x.champs.saison || ''; x.champs.serie = ss.nom || x.champs.serie || '';
+      x.champs.categorie = ss.categorie || x.champs.categorie || 'Basketball'; x.champs.ligue = ''; await DB.put(x, 'exemplaires'); rafraichir = true; await ouvrirEx(x.id); rafraichir = false; return; }
     if (a.dataset.action === 'suppr') {
       if (a.dataset.ok !== '1') { a.dataset.ok = '1'; a.textContent = 'Confirm: remove (its scans stay in Account → Transfer)'; return; }
       await suivre('exemplaire', x.id, false); await DB.suppr(x.id, 'exemplaires'); return retour();
@@ -1173,6 +1176,15 @@ async function photoPerso(refId) {
   return null;
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-groupe]'); if (g) { e.stopPropagation(); ouvrirGroupe(g.dataset.groupe); } }, true);
+
+/* Not identified, but the number and set size were read ("021/103"): every card printed with them, in every catalogue
+   and edition (a Japanese Pikachu and an English Magmortar can share 021/103). The owner picks the right one. */
+function candidatsNumero(num) {
+  const { n, total } = numCle(num); if (!n || !total) return '';
+  const L = parNumero(n).filter(o => { const p = o.s.produit || {}; return String(p.total_imprime || '') === total || (p.sections || []).some(sc => String(sc.total || '') === total) || String(o.s.total || '') === total; }).slice(0, 8);
+  if (!L.length) return '';
+  return `<h2>Is it one of these?</h2><p class="small">Cards numbered ${esc(n)}/${esc(total)} in our catalogues, every language. Tap the right one.</p><div class="liste">${L.map(o => `<button type="button" class="carte" data-action="lier" data-id="${esc(o.c.id)}"><span class="vign">card</span><span><b>${esc((o.c.joueurs || []).join(', '))}</b><span class="sous">${esc(libelleRef(o.c))}</span></span></button>`).join('')}</div>`;
+}
 
 })();
 
