@@ -686,7 +686,7 @@ function vue3d(s, x) {
   const ratio = s && s.type === 'boitier' ? 0.617 : 0.714, m = scan && window.Assemblage ? Assemblage.MARGE : 0;
   const face = (b, cls, lib) => b ? `<div class="f ${cls}"><img alt="${lib}" src="${url(b)}" style="width:${(1 + 2 * m) * 100}%;height:${(1 + 2 * m) * 100}%;left:${-m * 100}%;top:${-m * 100}%"></div>`
     : `<div class="f ${cls} sans"><span>No ${lib.toLowerCase()} photo</span></div>`;
-  return `<div class="v3d" id="v3d"><div class="v3dScene" id="v3dScene"><div class="v3dCarte" id="v3dCarte" style="aspect-ratio:${ratio}">${face(imgs[0], 'av', 'Front')}${face(imgs[1], 'ar', 'Back')}<i class="reflet"></i></div></div>
+  return `<div class="v3d" id="v3d"><div class="v3dScene" id="v3dScene"><div class="v3dCarte" id="v3dCarte" style="aspect-ratio:${ratio}">${face(imgs[0], 'av', 'Front')}${face(imgs[1], 'ar', 'Back')}<i class="tr g"></i><i class="tr d"></i><i class="tr h"></i><i class="tr b"></i><i class="reflet"></i></div></div>
    <div class="v3dBarre"><button type="button" data-v3d="flip">Flip</button><button type="button" data-v3d="reset">Reset</button><span class="small">Drag to turn · pinch to zoom</span></div></div>`;
 }
 function initVue3d() {

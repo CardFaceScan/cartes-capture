@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.44';
+const APP_VERSION = 'v11.45';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -154,7 +154,7 @@ function fermerCamera() { clearInterval(boucle); boucle = null; if (flux) flux.g
 
 /* ---------- Scan flow: flat overview → 4 corners → 4 edges → circle with the lamp → flip ---------- */
 function nouvelleFace(i) {
-  Object.assign(S, { face: i, phase: 'cadre', plats: 0, vues: {}, ticks: new Set(), hist: [], echecs: 0, coinIdx: 0, coinPlats: 0, coinPrev: null, coinVues: [], coinBloque: null,
+  Object.assign(S, { face: i, phase: 'cadre', cadreDebut: Date.now() + 1500, plats: 0, vues: {}, ticks: new Set(), hist: [], echecs: 0, coinIdx: 0, coinPlats: 0, coinPrev: null, coinVues: [], coinBloque: null,
     bordIdx: 0, bordPlats: 0, bordPrev: null, bordVues: [], bordBloque: null, rasIdx: 0, rasPlats: 0, rasVues: [], lampeCercle: false, echecsGardes: [],
     coinTampon: [], bordTampon: [], rasTampon: [], feuille: null, etui: null, fond: null, extras: [], balCote: 0, balIdx: 0, extIdx: 0 });
   $('#titre').textContent = `${TYPES[type].nom} · ${TYPES[type].libFaces[i]}`; $('#btnPhotoPro').hidden = true; $('#btnTerminer').disabled = true; $('#btnTerminer').textContent = 'Finish this side';
@@ -371,7 +371,9 @@ function analyser() {
         else if (bouge > R.stabPlat) { E.msg = 'Hold still'; E.detail = 'The photo of the side is taken when the phone stops moving.'; S.plats = Math.max(0, S.plats - 2); }
         else { E.ok = true; S.plats++; E.msg = 'Perfect, hold still'; E.detail = '';
           garder(S.vues, 'centre', det.quad, net, refl, k);
-          if (S.plats >= R.platRequis) finCadre(det.quad); }
+          const nc = S.vues.centre ? S.vues.centre.net : 0, ref = S.netRecto, assez = !ref || S.face === 0 || nc >= 0.7 * ref || Date.now() - (S.cadreDebut || 0) > 8000;
+          if (S.plats >= R.platRequis && !assez) { E.ok = false; E.msg = 'Hold still, sharpening'; E.detail = 'This side needs a sharper picture (it is used for the 3D view). More light helps.'; }
+          if (S.plats >= R.platRequis && assez) finCadre(det.quad); }
       } else if (ras) {
         // tilt estimated from the perspective of the card (frame at the usual distance)
         const tilt = Math.asin(Math.min(1, Math.hypot(dir.dx / 0.21, dir.dy / 0.29))) * 180 / Math.PI, cible = RAS_DIRS[S.rasIdx];
@@ -424,6 +426,7 @@ function fusionnerTampon(t, ref) {
 /* ---------- Corners close up ---------- */
 function finCadre(q) {
   S.empreinteFace = empreinte(petit, q);
+  if (S.face === 0 && S.vues.centre) S.netRecto = S.vues.centre.net;
   journal(`overview taken (${TYPES[type].faces[S.face]})`);
   let sousTitre = 'Overview captured';
   if (type === 'carte') {
@@ -603,26 +606,35 @@ function analyserPro(E) {
   } else if (S.proStable < 8 && mvt >= 1.2) E.detail = S.proIdx === 0 ? 'Keep the phone still on its stand, or tap Take photo.' : 'Hold the lamp still, or tap Take photo.';
   else if (!change) E.detail = et.aide;
 }
+function cadrePro(x, r, bas) {
+  /* where the card should be: big in the picture (close = more detail), whole card inside */
+  const hDispo = r.height - bas - 24, hh = Math.min(hDispo * 0.92, (r.width * 0.86) / 0.714), ww = hh * 0.714, X0 = (r.width - ww) / 2, Y0 = bas + 12 + (hDispo - hh) / 2;
+  x.save(); x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 3; x.setLineDash([10, 8]); x.beginPath(); x.roundRect ? x.roundRect(X0, Y0, ww, hh, 12) : x.rect(X0, Y0, ww, hh); x.stroke(); x.setLineDash([]);
+  x.font = '600 13px Inter, sans-serif'; x.textAlign = 'center'; x.fillStyle = 'rgba(0,0,0,.55)'; const t = 'Card inside this frame, as big as possible'; const tw = x.measureText(t).width + 16;
+  x.fillRect(r.width / 2 - tw / 2, Y0 + hh - 30, tw, 22); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(t, r.width / 2, Y0 + hh - 19); x.restore();
+}
 function dessinerPro(x, r, bas = 0) {
-  const W = Math.min(r.width - 24, 300), H = 200, X = (r.width - W) / 2, Y = Math.max(bas + 10, Math.min(r.height - H - 150, r.height - H - 8)), et = PRO_ETAPES[S.proIdx] || {};
+  cadrePro(x, r, bas);
+  x.save(); const sc = 0.5; x.translate(r.width - 300 * sc - 8, 8); x.scale(sc, sc); r = { width: 300, height: 200 / sc }; bas = -10;
+  const W = 300, H = 200, X = 0, Y = 0, et = PRO_ETAPES[S.proIdx] || {};
   x.save(); x.fillStyle = 'rgba(0,0,0,.62)'; x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, 14) : x.rect(X, Y, W, H); x.fill();
   const cx = X + W / 2, cy = Y + H / 2 - 6, cw = 52, ch = 74, R = 78;
   x.strokeStyle = '#f3f4f6'; x.lineWidth = 2; x.strokeRect(cx - cw / 2, cy - ch / 2, cw, ch);
-  x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 11px Inter, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText('card', cx, cy);
+  x.fillStyle = 'rgba(255,255,255,.7)'; x.font = '600 19px Inter, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText('card', cx, cy);
   if (et.cle === 'transparence' || et.cle === 'uv') { // one photo: lamp under the card, or UV lamp above it
     const uv = et.cle === 'uv', col = uv ? '#B57BFF' : '#FFB224', ly = uv ? cy - ch / 2 - 26 : cy + ch / 2 + 26;
     x.fillStyle = col; x.beginPath(); x.arc(cx, ly, 9, 0, 7); x.fill(); x.strokeStyle = col; x.lineWidth = 2;
     for (const dx of [-18, 0, 18]) { x.beginPath(); x.moveTo(cx + dx * 0.4, ly + (uv ? 10 : -10)); x.lineTo(cx + dx, uv ? cy - ch / 2 - 2 : cy + ch / 2 + 2); x.stroke(); }
     x.fillStyle = 'rgba(255,255,255,.85)'; x.textAlign = 'left'; x.fillText(`Photo ${Math.min(S.proIdx + 1, PRO_ETAPES.length)} / ${PRO_ETAPES.length}`, X + 12, Y + 16);
-    x.fillText(uv ? 'UV lamp above · one photo' : 'lamp under the card · one photo', X + 12, Y + H - 14); x.restore(); return;
+    x.fillText(uv ? 'UV above · 1 photo' : 'lamp under · 1 photo', X + 12, Y + H - 14); x.restore(); x.restore(); return;
   }
   // the 8 lamp positions around the card, seen from above (1 = bottom, then clockwise)
   for (let i = 0; i < 8; i++) { const a = Math.PI / 2 + i * Math.PI / 4, px = cx + Math.cos(a) * R * 0.95, py = cy + Math.sin(a) * R * 0.75, fait = S.proIdx > i + 1, cour = et.led === i;
     x.fillStyle = fait ? '#FFB224' : cour ? '#FFFFFF' : 'rgba(255,255,255,.3)'; x.beginPath(); x.arc(px, py, cour ? 9 : 6, 0, 7); x.fill();
     if (cour) { x.strokeStyle = 'rgba(255,176,32,.8)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (cx - px) * 0.55, py + (cy - py) * 0.55); x.stroke(); } }
   x.fillStyle = 'rgba(255,255,255,.85)'; x.textAlign = 'left'; x.fillText(`Photo ${Math.min(S.proIdx + 1, PRO_ETAPES.length)} / ${PRO_ETAPES.length}`, X + 12, Y + 16);
-  x.fillText(et.led != null ? 'lamp on the table' : 'phone on a stand · no lamp', X + 12, Y + H - 14);
-  x.restore();
+  x.fillText(et.led != null ? 'lamp on the table' : 'no lamp', X + 12, Y + H - 14);
+  x.restore(); x.restore();
 }
 
 /* ---------- Deep scan (test): low-angle sweep and side lamp, to find which views reveal creases and edge damage ---------- */

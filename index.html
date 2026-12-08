@@ -123,7 +123,7 @@ body:has(#vue:not([hidden])) #tabs,body:has(#fiche:not([hidden])) #tabs{display:
 .v3d{margin:6px 0 10px}.v3dScene{height:430px;perspective:1300px;display:grid;place-items:center;touch-action:none;overflow:hidden;border-radius:16px;background:radial-gradient(circle at 50% 40%,#1A2238,#05070D 70%);cursor:grab;user-select:none}
 .v3dCarte{position:relative;width:230px;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.7,.2,1)}.v3dCarte.glisse{transition:none}
 .v3dCarte .f{position:absolute;inset:0;overflow:hidden;border-radius:10px;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 18px 40px rgba(0,0,0,.55);background:#1A2238}.v3dCarte .f img{position:absolute;max-width:none;pointer-events:none}.v3dCarte .ar{transform:rotateY(180deg)}
-.v3dCarte .sans{display:grid;place-items:center;color:var(--mute);font-size:13px}.v3dCarte .reflet{position:absolute;inset:0;border-radius:10px;pointer-events:none;transform:translateZ(1px);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);background-size:300% 100%;mix-blend-mode:screen}
+.v3dCarte .sans{display:grid;place-items:center;color:var(--mute);font-size:13px}.v3dCarte .reflet{position:absolute;inset:0;border-radius:10px;pointer-events:none;transform:translateZ(1px);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);background-size:300% 100%}
 .v3dBarre{display:flex;align-items:center;gap:8px;margin-top:8px}.v3dBarre button{min-height:40px;padding:0 14px;font-size:14px}.photosPlates{margin:4px 0 10px}.photosPlates summary{color:var(--link);cursor:pointer;font-size:14px;padding:6px 0}
 .copier{width:100%;margin:6px 0 4px;min-height:40px;font-size:14px}#vDesc{width:100%;font-size:14px;line-height:1.4}.vPhotos figcaption a{color:var(--link)}
 .bientot{display:flex;flex-direction:column;align-items:center;gap:10px;padding:40px 16px;color:var(--mute);text-align:center}.bientot b{font:700 20px "Space Grotesk";color:var(--ink)}.lienCat{margin-top:14px;width:100%;background:linear-gradient(180deg,#171D30,#0F1422);border:1px solid var(--line);border-radius:14px}
@@ -246,6 +246,12 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 .ligne>button.petit,form.ligne button{min-height:44px;flex:none}
 fieldset.types input[type=checkbox],.ligneCoche input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none;margin:0;padding:0;accent-color:#FF8A1F}fieldset.types label{white-space:nowrap}
 #btnPrec{flex:0 0 88px}
+/* 3D card: a thin edge (card stock) between front and back */
+.v3dCarte{--ep:5px}.v3dCarte .av{transform:translateZ(calc(var(--ep) / 2))}.v3dCarte .ar{transform:rotateY(180deg) translateZ(calc(var(--ep) / 2))}
+.v3dCarte .reflet{transform:translateZ(calc(var(--ep) / 2 + 1px))}
+.v3dCarte .tr{position:absolute;background:linear-gradient(90deg,#cfcbc0,#f4f1ea 50%,#cfcbc0);pointer-events:none}
+.v3dCarte .tr.g,.v3dCarte .tr.d{top:9px;bottom:9px;width:var(--ep)}.v3dCarte .tr.g{left:calc(var(--ep) / -2);transform:rotateY(-90deg)}.v3dCarte .tr.d{right:calc(var(--ep) / -2);transform:rotateY(90deg)}
+.v3dCarte .tr.h,.v3dCarte .tr.b{left:9px;right:9px;height:var(--ep);background:linear-gradient(180deg,#cfcbc0,#f4f1ea 50%,#cfcbc0)}.v3dCarte .tr.h{top:calc(var(--ep) / -2);transform:rotateX(90deg)}.v3dCarte .tr.b{bottom:calc(var(--ep) / -2);transform:rotateX(-90deg)}
 </style>
 </head>
 <body>
