@@ -78,6 +78,7 @@ fieldset.types{border:0;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;ga
 #kJoueurs .lignes{margin-bottom:12px}#kJoueurs h2{margin:4px 0 8px;font-size:15px;color:var(--mute)}
 a.bouton{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:16px;text-decoration:none;font-weight:600;font-size:17px}a.bouton.prim{background:var(--grad);color:var(--on-orange)}#mVue{margin-bottom:12px}.sortie{display:flex;gap:12px;align-items:center}.sortie .jour{flex:none;width:52px;text-align:center;border-radius:12px;background:var(--panel2);padding:6px 0;line-height:1.1}.sortie .jour b{display:block;font-size:20px}.sortie .jour span{font-size:11px;text-transform:uppercase;color:var(--mute)}
 #mSorties .tetebloc{display:flex;justify-content:space-between;align-items:baseline}#mSorties h2{margin:0 0 6px}
+.carte{position:relative}.qte{position:absolute;left:6px;top:6px;background:var(--orange,#FF8A1F);color:#0B0F1A;font-weight:700;font-size:13px;border-radius:99px;padding:1px 7px}
 #feuilleVue{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 24px}#feuilleVue>div{max-width:520px;margin:0 auto}#feuilleVue[hidden]{display:none}
 #controle{position:absolute;inset:0;display:grid;place-items:center;background:#05070Ddd;z-index:5;text-align:center;padding:24px}#controle b{display:block;font:700 28px "Space Grotesk";color:var(--amber)}#controle p{max-width:420px;margin:10px auto 16px}#controle .barre{justify-content:center;flex-wrap:wrap}
 .avert{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:12px}
@@ -239,6 +240,11 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 #jeu.enJeu .barre{margin-top:8px}#jeu.enJeu #jRep .jeuZone{font-size:14px}
 #jeu.enJeu .jeuFaces{max-width:300px;margin:0 auto}#jeu.enJeu .notesGrille button{min-height:44px}
 .signature{background:#fff;border-radius:12px;display:grid;place-items:center;padding:14px;height:calc(100dvh - 470px);min-height:180px;overflow:hidden}.signature img{width:100%;height:100%;min-height:0;object-fit:contain}
+/* buttons: one size per role. Action rows: all the same height and width; small buttons in a line: 44 px */
+.barre>button,.barre>a.bouton{min-height:52px;font-size:16px;border-radius:14px;flex:1 1 140px;box-shadow:none}.barre>button.prim,.barre>a.bouton.prim{box-shadow:0 6px 18px rgba(255,122,26,.3)}
+.petit,button.petit,button.prim.petit{min-height:44px;font-size:15px;padding:6px 14px;border-radius:12px}
+.ligne>button.petit,form.ligne button{min-height:44px;flex:none}
+fieldset.types input[type=checkbox],.ligneCoche input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none;margin:0;padding:0;accent-color:#FF8A1F}fieldset.types label{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -396,6 +402,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 </section>
 <section id="joueurFiche" class="ecran onglet" data-onglet="joueur" hidden></section>
 <section id="setFiche" class="ecran onglet" data-onglet="set" hidden></section>
+<section id="groupeFiche" class="ecran onglet" data-onglet="groupe" hidden></section>
 <section id="compte" class="ecran onglet" data-onglet="compte" hidden>
  <div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Account</h1></div>
  <div class="vert"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 12l2 2 3.5-3.5"/></svg><div><b>Everything stays on this phone</b><span class="small" style="color:var(--ok-text)">Sign-in and online sync come with the online library.</span></div></div>

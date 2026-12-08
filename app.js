@@ -158,7 +158,7 @@ function trouverRef(ch) {
 
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
-const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche', sorties: '#sortiesFiche' };
+const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche', sorties: '#sortiesFiche', groupe: '#groupeFiche' };
 let rafraichir = false;
 function onglet(t, empiler) {
   if (!ONGLETS[t]) t = 'scan';
@@ -166,7 +166,7 @@ function onglet(t, empiler) {
   if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'market', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente', 'joueur', 'set', 'sorties'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
+  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente', 'joueur', 'set', 'sorties', 'groupe'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'market', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'learn') renderStats();
@@ -282,7 +282,8 @@ async function renderBiblio() {
       && (!bStatut || (bStatut === 'certified' ? o.cert : bStatut === 'not_certified' ? !o.cert : o.x.ident === 'to_identify'))
       && (!q || norm([nomEx(o.x), o.x.champs.serie, o.x.champs.saison, o.x.champs.numero, o.x.carte_ref && libelleRef(getRef(o.x.carte_ref) || {})].join(' ')).includes(q)));
     L.sort(tri === 'annee' ? (a, b) => (parseInt(b.x.champs.saison, 10) || 0) - (parseInt(a.x.champs.saison, 10) || 0) : tri === 'note' ? (a, b) => (noteScan(b.s) ?? -1) - (noteScan(a.s) ?? -1) : tri === 'nom' ? (a, b) => nomEx(a.x).localeCompare(nomEx(b.x)) : (a, b) => String(b.x.modifie || b.x.cree).localeCompare(String(a.x.modifie || a.x.cree)));
-    $('#bListe').innerHTML = (bClasseur ? `<p class="filtreClasseur">Binder: <b>${esc(bClasseur)}</b> <button type="button" id="bClasseurOff" class="petit">Show all</button></p>` : '') + (L.length ? L.map(o => ligneEx(o.x, o.s, o.cert, watched.has(o.x.id))).join('')
+    const G = grouper(L); L = G;
+    $('#bListe').innerHTML = (bClasseur ? `<p class="filtreClasseur">Binder: <b>${esc(bClasseur)}</b> <button type="button" id="bClasseurOff" class="petit">Show all</button></p>` : '') + (L.length ? L.map(o => ligneEx(o.x, o.s, o.cert, watched.has(o.x.id), o.n, o.cle)).join('')
       : `<p class="small">${mine.length ? (bClasseur ? 'No card in this binder yet: add cards from their page (Details).' : 'No card matches.') : 'No card yet. Add one with “Add a card”, from the Market, or with a 360 Scan.'}</p>`);
   } else {
     const C = CAT(), exPar = Object.fromEntries(ex.map(x => [x.id, x]));
@@ -294,10 +295,12 @@ async function renderBiblio() {
   }
 }
 /* Card types for the filters: what the owner ticked in Details wins; otherwise guessed from the catalogue and the set, section and variant names. */
+/* A card from the player's rookie season counts as a rookie card (the player list gives the season). */
+const rookieSaison = r => { if (!r) return false; const se = serieParId[r.serie_id] || {}; return (r.joueurs || []).some(n => { const j = joueurParNom[norm(n)]; return j && j.rookie && se.saison && String(se.saison).startsWith(String(j.rookie).slice(0, 4)); }); };
 function typesEx(x, s) {
   const r = x.carte_ref && getRef(x.carte_ref), m = x.types || {};
   const t = norm([r && r.section, r && (r.variantes || []).join(' '), x.champs.variante, x.champs.serie].join(' '));
-  const devine = { rc: !!(r && r.rc) || /\brc\b|rookie/.test(t), auto: /auto|signature|signed/.test(t) || !!(s && /auto/.test(s.a_noter || '')),
+  const devine = { rc: !!(r && r.rc) || rookieSaison(r) || /\brc\b|rookie/.test(t), auto: /auto|signature|signed/.test(t) || !!(s && /auto/.test(s.a_noter || '')),
     relic: /patch|relic|memorabilia|jersey|material|swatch/.test(t), num: /\/ ?\d+|numbered|serial/.test(t),
     parallel: /parallel|refractor|holo|foil|shimmer|wave|mojo|cracked ice|silver|gold|red|blue|green|orange|purple/.test(norm(x.champs.variante || r && (r.variantes || []).join(' ') || '')) };
   const o = {}; for (const k of Object.keys(devine)) o[k] = m[k] != null ? !!m[k] : devine[k];
@@ -305,14 +308,22 @@ function typesEx(x, s) {
 }
 const TYPES_LIB = [['rc', 'Rookie'], ['auto', 'Auto'], ['relic', 'Patch / relic'], ['num', 'Numbered'], ['parallel', 'Parallel'], ['trade', 'Open to trade']];
 let bTypes = new Set();
-function ligneEx(x, s, cert, watched) {
+/* Copies of the same catalogue card make one line: the best graded copy represents them. */
+const etatCopie = (x, s, cert) => x.officiel ? `${x.officiel.organisme} ${x.officiel.note}` : cert ? `SPG ${noteScan(s)}` : 'Raw';
+function grouper(L) {
+  const m = new Map();
+  for (const o of L) { const k = o.x.carte_ref || o.x.id; if (!m.has(k)) m.set(k, []); m.get(k).push(o); }
+  const rang = o => (o.x.officiel ? 100 + (parseFloat(o.x.officiel.note) || 0) : 0) + (o.cert ? 10 + (noteScan(o.s) || 0) : 0);
+  return [...m].map(([cle, os]) => { const best = [...os].sort((p, q) => rang(q) - rang(p))[0]; return { ...best, n: os.length, cle, copies: os }; });
+}
+function ligneEx(x, s, cert, watched, n = 1, cle = null) {
   const r = x.carte_ref && getRef(x.carte_ref), g = cert ? noteScan(s) : null;
   const sous = [String(x.champs.serie || '').startsWith(x.champs.saison) ? '' : x.champs.saison, x.champs.serie, x.champs.numero && '#' + x.champs.numero].filter(Boolean).join(' ') || (r ? libelleRef(r) : x.champs.categorie);
   const badges = (cert ? '<span class="badge b-cert">Certified</span>' : '<span class="badge b-noncert">Not certified</span>')
     + (x.ident === 'to_identify' ? '<span class="badge b-ident">To identify</span>' : '') + (x.officiel ? `<span class="badge b-graded">${esc(x.officiel.organisme)} ${esc(x.officiel.note)}</span>` : '')
     + (watched ? '<span class="badge b-watch">Watched</span>' : '') + (!x.possede ? '<span class="badge b-noncert">Not mine</span>' : '');
   const img = (s && s.mini && s.mini[0]) || (x.mini && x.mini[0]);
-  return `<button type="button" class="carte" data-ex="${esc(x.id)}">${vign(img, nomEx(x))}<span><b>${esc(nomEx(x) || (r ? (r.joueurs || []).join(', ') : ''))}</b><span class="sous">${esc(sous)}</span><br>${badges}</span>${g != null ? `<span class="note" aria-label="Grade ${esc(g)}">${esc(g)}</span>` : '<span class="note vide" aria-label="No grade">–</span>'}</button>`;
+  return `<button type="button" class="carte" ${n > 1 ? `data-groupe="${esc(cle)}"` : `data-ex="${esc(x.id)}"`}>${vign(img, nomEx(x))}${n > 1 ? `<span class="qte" aria-label="${n} copies">×${n}</span>` : ''}<span><b>${esc(nomEx(x) || (r ? (r.joueurs || []).join(', ') : ''))}</b><span class="sous">${esc(sous)}</span><br>${badges}</span>${g != null ? `<span class="note" aria-label="Grade ${esc(g)}">${esc(g)}</span>` : '<span class="note vide" aria-label="No grade">–</span>'}</button>`;
 }
 function ligneRef(r, watched) {
   const sec = r.sectionIdx != null ? (serieParId[r.serie_id] || {}).produit.sections[r.sectionIdx] : null;
@@ -507,15 +518,18 @@ async function ouvrirRef(id) {
   }
   $('#refFiche').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
    <h1>${esc((r.joueurs || []).join(', '))}</h1><p>${esc(libelleRef(r))}</p>
-   <div class="faces"><figure><span class="vign" style="width:100%;height:auto;aspect-ratio:5/7">Photo to come</span></figure></div>
+   <div class="faces" id="refPhotos"><figure><span class="vign" style="width:100%;height:auto;aspect-ratio:5/7">Photo to come</span></figure></div>
    <dl class="faits">${faits.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
    ${nomsHtml}
    ${joueurs.map(j => `<p class="small">${esc(j.nom)}: rookie season ${esc(j.rookie)}${j.carte_ref_texte ? ' · key rookie card: ' + esc(j.carte_ref_texte) : ''}.</p>`).join('')}
    ${ou}
    ${blocAnnonces('refAnnonces')}
+   <h2>Collectors who own it</h2>
+   <div class="lignes">${ex.length ? `<button type="button" class="ligne" ${ex.length > 1 ? `data-groupe="${esc(r.id)}"` : `data-ex="${esc(ex[0].id)}"`}><div><b>You</b><span>${ex.length} ${ex.length === 1 ? 'copy' : 'copies'}</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}
+    <div class="ligne"><div><b>Other collectors <span class="bientot">· coming soon</span></b><span>With public collections: who owns this card, and a way to contact those open to trade it.</span></div></div></div>
    <h2>Market value</h2><p class="small">Not available yet.</p>
-   <div class="barre"><button type="button" data-k="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button><button type="button" class="prim" data-k="ajout">Add to my cards</button></div>
-   <p class="small ok" id="kMsg">${ex.length ? `You have ${ex.length} in your library.` : ''}</p>
+   <div class="barre"><button type="button" data-k="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button><button type="button" class="${ex.length ? '' : 'prim'}" data-k="ajout">${ex.length ? 'Add another copy' : 'Add to my cards'}</button></div>
+   <p class="small ok" id="kMsg">${ex.length ? `You have ${ex.length === 1 ? 'this card' : ex.length + ' copies'} in your library.` : ''}</p>
    <div class="lignes" style="margin-top:14px">${(r.joueurs || []).slice(0, 2).map(p => `<button type="button" class="ligne" data-joueur="${esc(String(p).split(/,|\(/)[0].trim())}"><div><b>All cards of ${esc(String(p).split(/,|\(/)[0].trim())}</b><span>Every set and year, with what you have</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}
     <button type="button" class="ligne" data-set="${esc(r.serie_id)}"><div><b>${esc(s.libelle || s.nom || 'This set')}</b><span id="refSetProg">See the whole set and what is missing</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
   possessions().then(P => { const L = cartesSet(r.serie_id), n = L.filter(x => P.mien.has(x.c.id)).length, z = $('#refSetProg'); if (z && L.length) z.textContent = `You have ${n} / ${L.length} cards of this set`; });
@@ -525,11 +539,12 @@ async function ouvrirRef(id) {
     if (b.dataset.k === 'ajout') {
       await DB.put({ id: uid('x'), cree: new Date().toISOString(), modifie: new Date().toISOString(), origine: 'catalogue', possede: true, carte_ref: r.id, ident: 'identified',
         champs: { categorie: s.categorie || 'Basketball', joueur: (r.joueurs || [])[0] || '', saison: s.saison || '', serie: s.nom || '', numero: r.numero || '', variante: '', tirage: '', notes: '', fabricant: s.fabricant || '' }, scans: [], photos: [], mini: [], officiel: null, prix_paye: '', lieu: '', valeur: null }, 'exemplaires');
-      $('#kMsg').textContent = `Added to your library (${ex.length + 1}). Not certified until you scan it.`;
+      rafraichir = true; await ouvrirRef(r.id); rafraichir = false; $('#kMsg').textContent = ex.length ? `Copy added: you now have ${ex.length + 1}. They show as one line in your Library.` : 'Added to your library. Not certified until you scan it.'; return;
     }
   };
   onglet('ref', true);
   remplirAnnonces('refAnnonces', r);
+  photoPerso(r.id).then(p => { if (!p || !$('#refPhotos')) return; $('#refPhotos').innerHTML = `<figure><img alt="Front" src="${url(p.recto)}"><figcaption>Front · your photo</figcaption></figure>${p.verso ? `<figure><img alt="Back" src="${url(p.verso)}"><figcaption>Back · your photo</figcaption></figure>` : ''}`; });
 }
 
 /* ---------- Quick add ---------- */
@@ -992,7 +1007,7 @@ const ALIAS = { goku: 'son goku', kakarot: 'son goku', gohan: 'son gohan', goten
 /* Forms of the same character count as one (SS Son Goku, SS4 Son Goku, Xeno Son Goku → Son Goku). Placeholder names ("Card N°12") are not characters. */
 const FORME = /^(?:(?:ss|ssj)\d?|ssb|ssg|ssgss|super saiyan(?: god| blue)?(?: \d)?|xeno|golden|ui|ultra instinct|mastered ultra instinct|great ape|kid|young|child|mini|god)\s+/;
 const cleNom = n => { let k = norm(String(n || '').split(/,|\(| \/ /)[0]); if (/^card n/.test(k)) return ''; for (let i = 0; i < 3 && FORME.test(k); i++) k = k.replace(FORME, ''); return ALIAS[k] || k; };
-const typesRef = r => { const t = norm([r.section, (r.variantes || []).join(' '), r.numerotation].join(' ')); return { rc: !!r.rc, auto: /auto|signature|signed/.test(t), relic: /patch|relic|memorabilia|jersey|material|swatch/.test(t), num: /\/ ?\d+|numbered|serial/.test(t) || !!r.numerotation, parallel: /parallel|refractor|holo|foil|shimmer|wave|mojo|cracked ice/.test(t) }; };
+const typesRef = r => { const t = norm([r.section, (r.variantes || []).join(' '), r.numerotation].join(' ')); return { rc: !!r.rc || rookieSaison(r), auto: /auto|signature|signed/.test(t), relic: /patch|relic|memorabilia|jersey|material|swatch/.test(t), num: /\/ ?\d+|numbered|serial/.test(t) || !!r.numerotation, parallel: /parallel|refractor|holo|foil|shimmer|wave|mojo|cracked ice/.test(t) }; };
 const TYPES_REF = TYPES_LIB.filter(([k]) => k !== 'trade');
 async function possessions() {
   const ex = await tous('exemplaires'), su = await tous('suivis');
@@ -1014,7 +1029,7 @@ async function ouvrirJoueur(nom, garder) {
   const F = L.filter(x => (!J.an || x.an === +J.an) && (!J.fab || x.fab === J.fab) && (!J.set || x.c.serie_id === J.set) && (!J.types.size || (() => { const t = typesRef(x.c); return [...J.types].every(k => t[k]); })())
     && (!J.vue || (J.vue === 'mine' ? P.mien.has(x.c.id) : J.vue === 'missing' ? !P.mien.has(x.c.id) : P.suivi.has(x.c.id))))
     .sort((a, b) => (b.an || 0) - (a.an || 0) || String(a.s.libelle).localeCompare(String(b.s.libelle)));
-  const nMien = L.filter(x => P.mien.has(x.c.id)).length, nRc = L.filter(x => x.c.rc).length, nom0 = (L[0] && (L[0].c.joueurs || [])[0] && cleNom(L[0].c.joueurs[0]) === cleNom(nom)) ? String(L[0].c.joueurs[0]).split(/,|\(/)[0].trim() : nom;
+  const nMien = L.filter(x => P.mien.has(x.c.id)).length, nRc = L.filter(x => typesRef(x.c).rc).length, nom0 = (L[0] && (L[0].c.joueurs || [])[0] && cleNom(L[0].c.joueurs[0]) === cleNom(nom)) ? String(L[0].c.joueurs[0]).split(/,|\(/)[0].trim() : nom;
   const opt = (v, vals, lib, tout) => `<option value="">${tout}</option>` + vals.map(o => { const [val, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}"${String(val) === String(v) ? ' selected' : ''}>${esc(lib ? lib(l) : l)}</option>`; }).join('');
   $('#joueurFiche').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
    <h1>${esc(nom0)}</h1>
@@ -1130,6 +1145,32 @@ document.addEventListener('click', e => {
   const m = e.target.closest('#mVue [data-m]'); if (m) { document.querySelectorAll('#mVue [data-m]').forEach(x => x.setAttribute('aria-pressed', x === m)); $('#mTrade').hidden = m.dataset.m !== 'trade'; $('#mBuy').hidden = m.dataset.m !== 'buy';
     if (m.dataset.m === 'trade') tous('exemplaires').then(ex => { const n = ex.filter(x => x.possede && x.echange).length; $('#mMesEchanges').textContent = n ? `You have marked ${n} ${n === 1 ? 'card' : 'cards'} as open to trade.` : 'Mark your cards as "Open to trade" from their page (Details) to be ready.'; }); }
 }, true);
+
+/* ---------- Several copies of one card ---------- */
+async function ouvrirGroupe(cle) {
+  libererUrls();
+  const { ex, sc } = await charger(), C = ex.filter(x => x.possede && (x.carte_ref || x.id) === cle); if (!C.length) return retour();
+  if (C.length === 1) return ouvrirEx(C[0].id);
+  const r = C[0].carte_ref && getRef(C[0].carte_ref);
+  const lignes = C.map(x => { const s = sc[x.dernier_scan], cert = certifie(x, sc), img = (s && s.mini && s.mini[0]) || (x.mini && x.mini[0]);
+    return `<button type="button" class="carte" data-ex="${esc(x.id)}">${vign(img, nomEx(x))}<span><b>${esc(etatCopie(x, s, cert))}</b><span class="sous">${esc(x.origine === 'catalogue' ? 'Added from the Market' : x.origine === 'rapide' ? 'Quick add (photos)' : 'Scanned')} · ${esc(String(x.cree).slice(0, 10))}</span></span>${cert ? `<span class="note">${esc(noteScan(s))}</span>` : '<span class="note vide">–</span>'}</button>`; }).join('');
+  $('#groupeFiche').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
+   <h1>${esc(nomEx(C[0]) || (r ? (r.joueurs || []).join(', ') : 'Card'))}</h1><p>${esc(r ? libelleRef(r) : C[0].champs.serie || '')}</p>
+   <p><b>${C.length} copies</b> · ${C.filter(x => certifie(x, sc)).length} certified · ${C.filter(x => x.officiel).length} officially graded</p>
+   <div class="liste">${lignes}</div>
+   <div class="barre"><button type="button" id="gAjout">Add a raw copy</button>${r ? `<button type="button" data-ref="${esc(r.id)}">Card page</button>` : ''}</div>
+   <p class="small">Open a copy to scan it, add its official grade or remove it.</p>`;
+  $('#gAjout').onclick = async () => { const x0 = C[0]; await DB.put({ id: uid('x'), cree: new Date().toISOString(), modifie: new Date().toISOString(), origine: 'catalogue', possede: true, carte_ref: x0.carte_ref, ident: x0.ident, champs: { ...x0.champs, notes: '' }, scans: [], photos: [], mini: [], officiel: null, prix_paye: '', lieu: '', valeur: null, classeurs: x0.classeurs || [] }, 'exemplaires'); rafraichir = true; await ouvrirGroupe(cle); rafraichir = false; };
+  onglet('groupe', true);
+}
+/* My own photo of a catalogue card (cropped to the card), best copy first. */
+async function photoPerso(refId) {
+  const { ex, sc } = await charger(), C = ex.filter(x => x.possede && x.carte_ref === refId);
+  C.sort((p, q) => (certifie(q, sc) - certifie(p, sc)));
+  for (const x of C) { const s = sc[x.dernier_scan]; if (s && s.images && s.images.length) return { recto: await recadrer(s.images[0]), verso: s.images[1] ? await recadrer(s.images[1]) : null }; if (x.photos && x.photos.length) return { recto: x.photos[0], verso: x.photos[1] || null }; }
+  return null;
+}
+document.addEventListener('click', e => { const g = e.target.closest('[data-groupe]'); if (g) { e.stopPropagation(); ouvrirGroupe(g.dataset.groupe); } }, true);
 
 })();
 
