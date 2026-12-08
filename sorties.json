@@ -1,0 +1,14 @@
+{
+ "maj": "2026-12-08",
+ "note": "Dates announced by the publishers or retailers; they can change.",
+ "sorties": [
+  {"date": "2026-12-10", "nom": "2026-27 Topps NBA Hoops Basketball", "categorie": "Basketball", "editeur": "Topps", "source": "https://www.midwestcards.com/products/2026-27-topps-nba-hoops-basketball-hobby-pack"},
+  {"date": "2026-12-11", "nom": "Pokémon TCG: Mega Greninja ex League Battle Deck", "categorie": "Pokémon", "editeur": "The Pokémon Company", "source": "https://www.pikawiz.com/guides/pokemon-tcg-release-schedule"},
+  {"date": "2026-12-18", "nom": "Dragon Ball Super Fusion World: Reach the God [FB12]", "categorie": "Dragon Ball", "editeur": "Bandai", "source": "https://icv2.com/print/article/64013"},
+  {"date": "2027-01-15", "nom": "Dragon Ball Super Fusion World: Story Booster", "categorie": "Dragon Ball", "editeur": "Bandai", "source": "https://www.midwestcards.com/products/dragon-ball-super-tcg-fusion-world-story-booster-pack"},
+  {"date": "2027-01-29", "nom": "Pokémon Day 2027 Collection", "categorie": "Pokémon", "editeur": "The Pokémon Company", "source": "https://icv2.com/articles/news/view/63870/pokemon-day-2027-collection-hits-preorder"},
+  {"date": "2027-02-06", "nom": "Pokémon TCG: Mega Evolution – Flowing Fists", "categorie": "Pokémon", "editeur": "The Pokémon Company", "source": "https://www.pikawiz.com/guides/pokemon-tcg-release-schedule"},
+  {"date": "2027-06-11", "nom": "Dragon Ball Super Fusion World: Story Booster 03 [ST-03]", "categorie": "Dragon Ball", "editeur": "Bandai", "source": "https://icv2.com/articles/news/view/63727/new-dragon-ball-super-cg-fusion-world-booster-set-unveiled"},
+  {"date": "2027-07-30", "nom": "Dragon Ball Super Fusion World: Booster Set 14 [FB14]", "categorie": "Dragon Ball", "editeur": "Bandai", "source": "https://icv2.com/articles/news/view/64030/bandai-next-dragon-ball-super-cg-fusion-world-set-features-assassins"}
+ ]
+}

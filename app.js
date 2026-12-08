@@ -158,7 +158,7 @@ function trouverRef(ch) {
 
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
-const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche' };
+const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche', sorties: '#sortiesFiche' };
 let rafraichir = false;
 function onglet(t, empiler) {
   if (!ONGLETS[t]) t = 'scan';
@@ -166,11 +166,11 @@ function onglet(t, empiler) {
   if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'market', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente', 'joueur', 'set'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
+  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente', 'joueur', 'set', 'sorties'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'market', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'learn') renderStats();
-  if (t === 'library') renderBiblio(); if (t === 'market') renderCatalogue(); if (t === 'compte') renderCompte(); if (t === 'scan') { bandeauCertif(); if (window.Capture) Capture.renderListe(); }
+  if (t === 'library') renderBiblio(); if (t === 'market') { renderCatalogue(); renderSortiesBloc(); } if (t === 'compte') renderCompte(); if (t === 'scan') { bandeauCertif(); if (window.Capture) Capture.renderListe(); }
   try { localStorage.setItem('onglet', ['library', 'market', 'scan', 'learn', 'games'].includes(t) ? t : racine); } catch (e) {}
   scrollTo(0, 0);
 }
@@ -1076,7 +1076,8 @@ async function renderClasseurs(mine) {
     <form class="ligne" id="bNouveau" style="display:flex"><input id="bNouveauNom" maxlength="40" placeholder="New binder (team, season, theme…)" aria-label="New binder name" style="flex:1;margin:0"><button type="submit" class="petit">Create</button></form></div>
    <p class="small">Add a card to a binder from its page (Details). Sharing a binder comes with public collections.</p>
    <h2 class="titreGroupe">Sets in progress</h2>
-   ${sets.length ? `<div class="lignes">${sets.map(o => `<button type="button" class="ligne" data-set="${esc(o.sid)}"><div><b>${esc(o.lib)}</b><span>${o.n} / ${o.tot} cards</span><span class="jaugeSet"><i style="width:${(o.n * 100 / o.tot).toFixed(1)}%"></i></span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}</div>` : '<p class="small">Sets appear here once your cards are identified.</p>'}`;
+   ${''}${sets.length ? `<div class="lignes">${sets.map(o => `<button type="button" class="ligne" data-set="${esc(o.sid)}"><div><b>${esc(o.lib)}</b><span>${o.n} / ${o.tot} cards</span><span class="jaugeSet"><i style="width:${(o.n * 100 / o.tot).toFixed(1)}%"></i></span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('')}</div>` : '<p class="small">Sets appear here once your cards are identified.</p>'}
+   <h2 class="titreGroupe">Collectors' rankings <span class="bientot">· coming soon</span></h2><p class="small">With public collections: the collectors who scanned the most cards today, this week and this month.</p>`;
   $('#bNouveau').onsubmit = e => { e.preventDefault(); const v = $('#bNouveauNom').value.trim(); if (!v) return; garderClasseurs([...classeursVides(), v]); renderBiblio(); };
 }
 document.addEventListener('click', e => {
@@ -1085,6 +1086,50 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-classeur]'); if (c) { bClasseur = c.dataset.classeur; bVue = 'mine'; document.querySelectorAll('#bVue [data-v]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === 'mine')); return renderBiblio(); }
   if (e.target.closest('#bClasseurOff')) { bClasseur = ''; return renderBiblio(); }
 });
+
+/* ---------- Market: Buy / Trade and the release calendar (sorties.json, updated by us; sorties.ics = calendar subscription) ---------- */
+let SORTIES = null;
+async function chargerSorties(frais) {
+  try { const r = await fetch('sorties.json' + (frais ? '?t=' + Date.now() : ''), { cache: frais ? 'reload' : 'default' }); if (r.ok) SORTIES = await r.json(); } catch (e) {}
+  return SORTIES;
+}
+const MOIS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const aVenir = () => { const auj = new Date().toISOString().slice(0, 10); return ((SORTIES || {}).sorties || []).filter(s => s.date >= auj).sort((x, y) => x.date.localeCompare(y.date)); };
+const ligneSortie = s => { const [y, m, d] = s.date.split('-'); const jours = Math.round((new Date(s.date) - new Date(new Date().toISOString().slice(0, 10))) / 864e5);
+  return `<div class="ligne sortie"><div class="jour"><b>${+d}</b><span>${MOIS[+m - 1]}</span></div><div><b>${esc(s.nom)}</b><span>${esc(s.categorie)} · ${jours === 0 ? 'today' : jours === 1 ? 'tomorrow' : 'in ' + jours + ' days'}</span></div><button type="button" class="petit" data-agenda="${esc(s.date + '|' + s.nom)}" aria-label="Add ${esc(s.nom)} to my calendar">Add</button></div>`; };
+async function renderSortiesBloc() {
+  if (!SORTIES) await chargerSorties(); const L = aVenir(); const z = $('#mSorties'); if (!z) return;
+  z.innerHTML = L.length ? `<div class="tetebloc"><h2>Upcoming releases</h2><button type="button" class="lien" data-va="sorties">See all</button></div><div class="lignes">${L.slice(0, 3).map(ligneSortie).join('')}</div>` : '';
+}
+function icsDe(L) {
+  const e = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,');
+  const ev = L.map(s => { const j = s.date.replace(/-/g, ''), f = new Date(Date.parse(s.date) + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+    return ['BEGIN:VEVENT', `UID:${j}-${e(s.nom).replace(/\W+/g, '').slice(0, 30)}@spiralgrade`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;VALUE=DATE:${j}`, `DTEND;VALUE=DATE:${f}`, `SUMMARY:${e(s.nom)}`, `DESCRIPTION:${e(s.editeur + ' · ' + s.categorie + '. Dates can change.')}`, 'TRANSP:TRANSPARENT', 'END:VEVENT'].join('\r\n'); });
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SpiralGrade//Releases//EN', ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n';
+}
+async function partagerIcs(L, nom) {
+  const b = new Blob([icsDe(L)], { type: 'text/calendar' }), f = new File([b], nom, { type: 'text/calendar' });
+  try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Card release' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+async function ouvrirSorties(frais) {
+  if (frais || !SORTIES) await chargerSorties(frais);
+  const L = aVenir(), cats = [...new Set(L.map(s => s.categorie))].sort(), abo = new URL('sorties.ics', location.href).href.replace(/^https?:/, 'webcal:');
+  $('#sortiesFiche').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Upcoming releases</h1></div>
+   <p class="small">${esc((SORTIES || {}).note || '')} Last update: ${esc((SORTIES || {}).maj || '–')}.</p>
+   <div class="barre" style="display:grid"><a class="bouton prim" href="${esc(abo)}">Subscribe in my calendar</a><button type="button" id="sAgendaTout">Add all to my calendar (file)</button><button type="button" id="sMaj">Check for updates</button></div>
+   <p class="small">Subscribing keeps your calendar up to date by itself. The file adds today's list once.</p>
+   ${cats.map(c => `<h2>${esc(c)}</h2><div class="lignes">${L.filter(s => s.categorie === c).map(ligneSortie).join('')}</div>`).join('') || '<p class="small">No release announced yet.</p>'}`;
+  $('#sAgendaTout').onclick = () => partagerIcs(L, 'card-releases.ics');
+  $('#sMaj').onclick = async () => { $('#sMaj').textContent = 'Checking…'; await ouvrirSorties(true); $('#sMaj').textContent = 'Up to date'; };
+  if (!frais) onglet('sorties', true);
+}
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-agenda]'); if (g) { const [d, ...n] = g.dataset.agenda.split('|'), s = ((SORTIES || {}).sorties || []).find(x => x.date === d && x.nom === n.join('|')); if (s) partagerIcs([s], 'card-release.ics'); return; }
+  const v = e.target.closest('[data-va="sorties"]'); if (v) { e.stopPropagation(); return ouvrirSorties(); }
+  const m = e.target.closest('#mVue [data-m]'); if (m) { document.querySelectorAll('#mVue [data-m]').forEach(x => x.setAttribute('aria-pressed', x === m)); $('#mTrade').hidden = m.dataset.m !== 'trade'; $('#mBuy').hidden = m.dataset.m !== 'buy';
+    if (m.dataset.m === 'trade') tous('exemplaires').then(ex => { const n = ex.filter(x => x.possede && x.echange).length; $('#mMesEchanges').textContent = n ? `You have marked ${n} ${n === 1 ? 'card' : 'cards'} as open to trade.` : 'Mark your cards as "Open to trade" from their page (Details) to be ready.'; }); }
+}, true);
 
 })();
 

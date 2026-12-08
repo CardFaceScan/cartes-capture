@@ -76,6 +76,8 @@ fieldset.types{border:0;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;ga
 .jaugeSet{display:block;height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:6px 0 10px}.jaugeSet i{display:block;height:100%;background:var(--orange,#FF8A1F);border-radius:99px}.ligne .jaugeSet{margin:6px 0 0;max-width:220px}
 .filtreClasseur{display:flex;align-items:center;gap:10px;margin:0 0 10px}.filtreClasseur .petit{min-height:36px}.typesJ{margin:10px -18px 4px;flex-wrap:nowrap}
 #kJoueurs .lignes{margin-bottom:12px}#kJoueurs h2{margin:4px 0 8px;font-size:15px;color:var(--mute)}
+a.bouton{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:16px;text-decoration:none;font-weight:600;font-size:17px}a.bouton.prim{background:var(--grad);color:var(--on-orange)}#mVue{margin-bottom:12px}.sortie{display:flex;gap:12px;align-items:center}.sortie .jour{flex:none;width:52px;text-align:center;border-radius:12px;background:var(--panel2);padding:6px 0;line-height:1.1}.sortie .jour b{display:block;font-size:20px}.sortie .jour span{font-size:11px;text-transform:uppercase;color:var(--mute)}
+#mSorties .tetebloc{display:flex;justify-content:space-between;align-items:baseline}#mSorties h2{margin:0 0 6px}
 #feuilleVue{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 24px}#feuilleVue>div{max-width:520px;margin:0 auto}#feuilleVue[hidden]{display:none}
 #controle{position:absolute;inset:0;display:grid;place-items:center;background:#05070Ddd;z-index:5;text-align:center;padding:24px}#controle b{display:block;font:700 28px "Space Grotesk";color:var(--amber)}#controle p{max-width:420px;margin:10px auto 16px}#controle .barre{justify-content:center;flex-wrap:wrap}
 .avert{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:12px}
@@ -295,7 +297,16 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 
 <section id="catalogue" class="ecran onglet" data-onglet="market" hidden>
  <div class="tete"><h1>Market</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
- <p class="small" id="catInfo" style="margin:0 0 10px">Find a card, see who sells it, add it to your watchlist.</p>
+ <div class="seg" id="mVue" role="group" aria-label="Market"><button type="button" data-m="buy" aria-pressed="true">Buy</button><button type="button" data-m="trade" aria-pressed="false">Trade</button></div>
+ <div id="mTrade" hidden>
+  <div class="panel" style="padding:14px;margin-top:12px"><b>Trades between collectors <span class="bientot">· coming soon</span></b>
+   <p class="small">With public collections, you will see the cards other collectors are open to trade, and contact them the way they choose (Instagram, Discord or e-mail). SpiralGrade only helps you find each other: no messages, payments or shipping go through the app, and the trade is between you.</p>
+   <p class="small" id="mMesEchanges"></p></div>
+  <button type="button" class="ligne panel" data-va="learn" style="margin-top:10px"><div><b>Trading safely</b><span>Learn to buy, sell & trade</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+ </div>
+ <div id="mBuy">
+ <div id="mSorties"></div>
+ <p class="small" id="catInfo" style="margin:10px 0">Find a card, see who sells it, add it to your watchlist.</p>
  <label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="kRech" type="search" placeholder="Player, card, set, year" aria-label="Search the Market"></label>
  <div class="chips filtres" role="group" aria-label="Filters">
   <select id="kCat" aria-label="Category"><option value="">All</option></select>
@@ -313,7 +324,9 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
  <div id="kJoueurs"></div>
  <div class="liste" id="kListe"></div>
  <div class="barre"><button type="button" id="kPlus" style="width:100%" hidden>Show more</button></div>
+ </div>
 </section>
+<section id="sortiesFiche" class="ecran onglet" data-onglet="sorties" hidden></section>
 
 <section id="learn" class="ecran onglet" data-onglet="learn" hidden>
  <div class="tete"><h1>Learn</h1><span class="small reseau"></span><button type="button" class="btnCompte" aria-label="Account and settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>

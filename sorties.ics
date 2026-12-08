@@ -1,0 +1,80 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//SpiralGrade//Releases//EN
+CALSCALE:GREGORIAN
+X-WR-CALNAME:SpiralGrade · card releases
+REFRESH-INTERVAL;VALUE=DURATION:P1D
+X-PUBLISHED-TTL:P1D
+BEGIN:VEVENT
+UID:e4b0e36204e897dc@spiralgrade
+DTSTAMP:20261208T134213Z
+DTSTART;VALUE=DATE:20261210
+DTEND;VALUE=DATE:20261211
+SUMMARY:2026-27 Topps NBA Hoops Basketball
+DESCRIPTION:Topps · Basketball. Dates announced by the publishers or retailers\; they can change.
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:dcbc5478c1724602@spiralgrade
+DTSTAMP:20261208T134213Z
+DTSTART;VALUE=DATE:20261211
+DTEND;VALUE=DATE:20261212
+SUMMARY:Pokémon TCG: Mega Greninja ex League Battle Deck
+DESCRIPTION:The Pokémon Company · Pokémon. Dates announced by the publishers or retailers\; they can change.
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:9e767365ca329dbb@spiralgrade
+DTSTAMP:20261208T134213Z
+DTSTART;VALUE=DATE:20261218
+DTEND;VALUE=DATE:20261219
+SUMMARY:Dragon Ball Super Fusion World: Reach the God [FB12]
+DESCRIPTION:Bandai · Dragon Ball. Dates announced by the publishers or retailers\; they can change.
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:c1dd993d9e3c98f8@spiralgrade
+DTSTAMP:20261208T134213Z
+DTSTART;VALUE=DATE:20270115
+DTEND;VALUE=DATE:20270116
+SUMMARY:Dragon Ball Super Fusion World: Story Booster
+DESCRIPTION:Bandai · Dragon Ball. Dates announced by the publishers or retailers\; they can change.
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:f36cb85d6ec6b3d5@spiralgrade
+DTSTAMP:20261208T134213Z
+DTSTART;VALUE=DATE:20270129
+DTEND;VALUE=DATE:20270130
+SUMMARY:Pokémon Day 2027 Collection
+DESCRIPTION:The Pokémon Company · Pokémon. Dates announced by the publishers or retailers\; they can change.
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:810d88d7bc1ec85d@spiralgrade
+DTSTAMP:20261208T134213Z
+DTSTART;VALUE=DATE:20270206
+DTEND;VALUE=DATE:20270207
+SUMMARY:Pokémon TCG: Mega Evolution – Flowing Fists
+DESCRIPTION:The Pokémon Company · Pokémon. Dates announced by the publishers or retailers\; they can change.
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:7429e2ff77559baa@spiralgrade
+DTSTAMP:20261208T134213Z
+DTSTART;VALUE=DATE:20270611
+DTEND;VALUE=DATE:20270612
+SUMMARY:Dragon Ball Super Fusion World: Story Booster 03 [ST-03]
+DESCRIPTION:Bandai · Dragon Ball. Dates announced by the publishers or retailers\; they can change.
+TRANSP:TRANSPARENT
+END:VEVENT
+BEGIN:VEVENT
+UID:9fa4dfdf9b5549e1@spiralgrade
+DTSTAMP:20261208T134213Z
+DTSTART;VALUE=DATE:20270730
+DTEND;VALUE=DATE:20270731
+SUMMARY:Dragon Ball Super Fusion World: Booster Set 14 [FB14]
+DESCRIPTION:Bandai · Dragon Ball. Dates announced by the publishers or retailers\; they can change.
+TRANSP:TRANSPARENT
+END:VEVENT
+END:VCALENDAR
