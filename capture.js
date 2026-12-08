@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.45';
+const APP_VERSION = 'v11.46';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -571,7 +571,6 @@ function passerRasant() { journal(`low-angle view ${S.rasIdx} skipped`); suivant
    A photo is taken by itself when the picture has changed (lamp moved) and then stays still for a moment. ---------- */
 const PRO_ETAPES = [{ cle: 'ambiant', titre: 'Phone light off, no lamp', aide: 'Put the phone on a stand or on a pile of books, above the card, card fully in the picture. Turn the room light down if you can. The first photo is taken by itself when everything is still.' },
   ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ cle: 'led-' + (i + 1), led: i, titre: `LED lamp at position ${i + 1} of 8`, aide: 'Lamp resting on the table, 20–30 cm from the card, at the place shown in orange. Tilt it down just enough for the light to skim the card (10–20°). Hold it still: the photo is taken by itself.' })),
-  { cle: 'transparence', uv: true, titre: 'LED lamp behind the card', aide: 'Lift the card onto something clear (an empty toploader or a CD case resting on two piles of books), the LED lamp underneath shining up through the card, phone still above. Room light down. Thick or chrome cards let little light through: take it anyway, or tap Skip.' },
   { cle: 'uv', uv: true, titre: 'UV lamp, one photo from above', aide: 'Room as dark as possible, LED lamp off. Shine the UV lamp on the whole card from above (20–30 cm) and hold still: one photo is enough, UV shows repairs, glue and cleaning from any direction. No UV lamp: tap Skip.' }];
 function vignette() { const c = copieVideo(48), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, v = new Float32Array(d.length / 4); for (let i = 0; i < v.length; i++) v[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; c.width = c.height = 0; return v; }
 const ecartV = (a, b) => { if (!a || !b || a.length !== b.length) return 999; let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
