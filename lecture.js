@@ -134,7 +134,9 @@
       const P = await pokemon(), tot = +String(res.total).replace(/\D/g, ''), cands = [];
       for (const k of P.clesCartes) for (const [si, num] of P.cartes[k]) { const st = P.sets[si]; if (st[4] === tot && norm(num) === norm(res.numero)) cands.push({ nom: k, affichage: P.affichage[k] || k, set: st[1], serie: st[2], annee: st[3], numero: num, total: st[4], score: 8 }); }
       res.candidats = cands.slice(0, 8);
-      if (cands.length === 1) { const c = cands[0]; res.nom = res.nomCarte = c.affichage; res.serie = c.set; res.annee = res.annee || c.annee; res.categorie = 'Pokémon'; res.confiance.nom = 'medium'; res.confiance.serie = 'high'; }
+      /* Number only, no name read: only a suggestion to confirm. Japanese, Korean and Chinese cards share numbers with English sets
+         (a Japanese Pikachu was taken for a Magmortar), and their names are not read by the text recognition. */
+      if (cands.length === 1) { res.suggestion = cands[0].affichage; res.confiance.nom = 'low'; }
     }
     // a player of the loaded lists, found in the text even when misread by a letter or two ("OUBRBE")
     if (!res.nom && opts.joueurs && opts.joueurs.length && !/pok|magic|yu-gi|lorcana/i.test(res.categorie || '')) {

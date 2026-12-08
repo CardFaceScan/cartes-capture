@@ -370,6 +370,7 @@ async function ouvrirEx(id) {
    <details class="photosPlates"><summary>Flat photos</summary><div class="faces">${photos}</div></details>
    <p>${r ? `Card: <a href="#" data-ref="${esc(r.id)}" style="color:var(--ink)">${esc(libelleRef(r))}</a>` : '<span class="small wait">Not identified yet: we will identify it. You can also search it below.</span>'}</p>
    ${(x.champs.joueur || r) ? `<div class="lignes" style="margin:10px 0">${x.champs.joueur ? `<button type="button" class="ligne" data-joueur="${esc(x.champs.joueur)}"><div><b>All cards of ${esc(x.champs.joueur)}</b><span>Every set and year, with what you have</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}${r ? `<button type="button" class="ligne" data-set="${esc(r.serie_id)}"><div><b>${esc((serieParId[r.serie_id] || {}).libelle || 'This set')}</b><span>See the whole set and what is missing</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>` : ''}</div>` : ''}
+   ${r ? '<p class="small"><button type="button" class="lien" id="xChanger">Wrong card? Change it</button></p><div id="xChangerBloc" hidden><input id="xRech" type="search" placeholder="Find the right card (name, set, number)"><div id="xCands"></div></div>' : ''}
    ${r ? '' : '<input id="xRech" type="search" placeholder="Find this card (player, set, year)"><div id="xCands"></div>'}
    <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="certificat">Get the certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button>${x.possede ? '<button type="button" data-action="vendre">Sell this card</button>' : ''}</div>
    ${w || !x.possede ? blocAnnonces('exAnnonces') : ''}
@@ -406,6 +407,7 @@ async function ouvrirEx(id) {
       await suivre('exemplaire', x.id, false); await DB.suppr(x.id, 'exemplaires'); return retour();
     }
   };
+  if ($('#xChanger')) $('#xChanger').onclick = () => { $('#xChangerBloc').hidden = false; $('#xChanger').hidden = true; $('#xRech').focus(); };
   const xr = $('#xRech'); if (xr) xr.oninput = () => { $('#xCands').innerHTML = chercherCatalogue(xr.value, 8).map(o => `<button type="button" class="carte" data-action="lier" data-id="${esc(o.c.id)}"><span class="vign">catalogue</span><span><b>${esc((o.c.joueurs || []).join(', '))}</b><span class="sous">${esc(libelleRef(o.c))}</span></span><span>Link</span></button>`).join(''); };
   $('#xForm').onsubmit = async e => {
     e.preventDefault(); const g = id => $(id).value.trim();
