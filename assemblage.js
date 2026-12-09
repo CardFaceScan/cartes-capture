@@ -237,7 +237,12 @@
     if (!['l', 'r', 't', 'b'].every(k => ins[k + 'Auto'])) return { incomplet: true, ins };
     const W = card.width, H = card.height, r = Etat.ratios({ L: 0, R: W - 1, T: 0, B: H - 1, l: ins.l, r: W - 1 - ins.r, t: ins.t, b: H - 1 - ins.b });
     const fine = Math.max(ins.l, ins.r) < W * 0.035; // thin border: less precise, said so
-    return { gd: r.gd, hb: r.hb, pire: Math.max(r.gd, r.hb), autre: Math.min(r.gd, r.hb), bordureFine: fine, px: { l: ins.l, r: ins.r, t: ins.t, b: ins.b, w: W, h: H } };
+    // a border only found on the second pass with weak support is usually a line of the picture (full-art, Prizm, Phoenix):
+    // that axis is not measured rather than graded on a wrong border (Wembanyama Phoenix and Obi Toppin back, 9 Dec 2026)
+    const faible = k => ins[k + 'Repris'] && ins[k + 'Part'] < 0.6;
+    const gd = faible('l') || faible('r') ? null : r.gd, hb = faible('t') || faible('b') ? null : r.hb, v = [gd, hb].filter(x => x != null);
+    if (!v.length) return { incomplet: true, ins, sansBordure: true };
+    return { gd, hb, pire: Math.max(...v), autre: v.length > 1 ? Math.min(...v) : null, partiel: v.length < 2, bordureFine: fine, px: { l: ins.l, r: ins.r, t: ins.t, b: ins.b, w: W, h: H } };
   }
 
   window.Assemblage = { MARGE, assemblerFace, centrage, cadreInterieur, carteSurface, recaler, corrigerReflets };

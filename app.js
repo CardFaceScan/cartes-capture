@@ -790,7 +790,7 @@ function annonceVente(x, s, r, cert) {
     '',
     g != null ? [
       `Condition: SpiralGrade condition scan (SPG) ${g}${libNote(g) ? ' – ' + libNote(g) : ''}. This is an estimate made from a 360° phone scan, not an official grade from a grading company.`,
-      `Centering ${N.centrage ?? '—'} · Corners ${N.coins ?? '—'} · Edges ${N.bords ?? '—'} · Surface ${N.surface ?? '—'}${s.centrage && s.centrage.recto && !s.centrage.recto.incomplet ? ' (front centering ' + s.centrage.recto.gd + '/' + (100 - s.centrage.recto.gd) + ' left/right, ' + s.centrage.recto.hb + '/' + (100 - s.centrage.recto.hb) + ' top/bottom)' : ''}.`,
+      `Centering ${N.centrage ?? '—'} · Corners ${N.coins ?? '—'} · Edges ${N.bords ?? '—'} · Surface ${N.surface ?? '—'}${s.centrage && s.centrage.recto && !s.centrage.recto.incomplet ? ' (front centering ' + (s.centrage.recto.gd != null ? s.centrage.recto.gd + '/' + (100 - s.centrage.recto.gd) : '—') + ' left/right, ' + (s.centrage.recto.hb != null ? s.centrage.recto.hb + '/' + (100 - s.centrage.recto.hb) : '—') + ' top/bottom)' : ''}.`,
       ...(defs.length ? ['What the scan noticed:', ...defs] : ['The scan noticed no notable defect.']),
       `SpiralGrade report no. ${numCertif(s)}, ${String(s.cree).slice(0, 10)}. The report is shown in the photos.`
     ].join('\n') : 'Raw card, not graded. Please look at the photos for the condition.',

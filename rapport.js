@@ -158,7 +158,7 @@
     /* page 3: how each grade was set */
     pages.push(async () => {
       let y = rubrique(D, 36, 'How each grade was set', 'The four criteria used by the grading companies, each measured on the photos. A criterion with low confidence could not be measured well: scanning again as advised raises it.');
-      const c = s.centrage || {}, t = z => z && !z.incomplet ? `left/right ${z.gd}/${100 - z.gd}, top/bottom ${z.hb}/${100 - z.hb}` : 'not measured';
+      const c = s.centrage || {}, t = z => z && !z.incomplet ? `left/right ${z.gd != null ? z.gd + '/' + (100 - z.gd) : 'not measurable'}, top/bottom ${z.hb != null ? z.hb + '/' + (100 - z.hb) : 'not measurable'}` : z && z.sansBordure ? 'not measurable (no printed border)' : 'not measured';
       const blocs = [['Centering', N.centrage, 'centrage', [...(rs.centrage || []), `Front: ${t(c.recto)}.`, `Back: ${t(c.verso)}.`], 'How evenly the picture sits inside the border. 50/50 is perfect; PSA allows about 55/45 on the front for a 10.'],
         ['Corners', N.coins, 'coins', rs.coins || [], 'Each corner photographed close up: whitening (paper showing through) and rounded or bent tips.'],
         ['Edges', N.bords, 'bords', rs.bords || [], 'The outline of the card all round: nicks, chips, whitening and tears running into the card.'],

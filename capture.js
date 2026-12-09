@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.60';
+const APP_VERSION = 'v11.61';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -1105,7 +1105,7 @@ function afficherFiche() {
   $('#coinsZoom').innerHTML = ''; if (0) $('#coinsZoom').innerHTML = (zc.length ? `<h3>Corners close up</h3><div class="coinsZoom">${zc.map(([n, b]) => `<figure><img alt="${esc(n)}" src="${u(b)}"><figcaption>${esc(n.replace('coin-recto-', 'front ').replace('coin-verso-', 'back '))}</figcaption></figure>`).join('')}</div>` : '')
     + (zb.length ? `<h3>Edges close up</h3><div class="bordsZoom">${zb.map(([n, b]) => `<figure><img alt="${esc(n)}" src="${u(b)}"><figcaption>${esc(n.replace('bord-recto-', 'front ').replace('bord-verso-', 'back ').replace(/ (\d)$/, (m, d) => ' ' + NOMS_BORDS[d - 1]))}</figcaption></figure>`).join('')}</div>` : '');
   if (c) {
-    const t = x => x && !x.incomplet ? `${x.gd}/${100 - x.gd} left/right · ${x.hb}/${100 - x.hb} top/bottom${x.bordureFine ? ' (thin border: less precise)' : ''}` : 'not measured';
+    const t = x => x && !x.incomplet ? `${x.gd != null ? x.gd + '/' + (100 - x.gd) : 'not measurable'} left/right · ${x.hb != null ? x.hb + '/' + (100 - x.hb) : 'not measurable'} top/bottom${x.partiel ? ' (no printed border on one axis)' : ''}${x.bordureFine ? ' (thin border: less precise)' : ''}` : x && x.sansBordure ? 'not measurable (no printed border)' : 'not measured';
     const rs = N.raisons || {}, li = a => (a || []).map(s => `<li>${esc(s)}</li>`).join(''), C = N.confiance || {};
     const badge = k => C[k] ? `<span class="conf conf-${C[k]}">${C[k]} confidence</span>` : '';
     const ligne = (nom, v, txt, k) => `<div class="crit court"><div class="crit-n"><b>${fmt(v)}</b><span>${nom}</span></div><div class="crit-b"><i style="--v:${v == null ? 0 : v * 10}%"></i>${badge(k)}</div></div>`; // the explanations are in the PDF report
