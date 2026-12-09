@@ -177,7 +177,7 @@
      Returns a straightened strip for display, nicks and wear measured at close range. */
   function zoomBord(cv, k) {
     const c = cv.canvas, w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data, horiz = k === 0 || k === 2;
-    const m = Math.min(w, h), L = horiz ? w : h, inw = (k === 0 || k === 3) ? 1 : -1; // inward direction along the normal
+    const m = cv.m || Math.min(w, h), L = horiz ? w : h, inw = (k === 0 || k === 3) ? 1 : -1; // inward direction along the normal (cv.m: replay on a saved strip)
     const bil = (x, y, ch) => { if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) return null; const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, p = (y0 * w + x0) * 4 + ch; return (d[p] * (1 - fx) + d[p + 4] * fx) * (1 - fy) + (d[p + w * 4] * (1 - fx) + d[p + w * 4 + 4] * fx) * fy; };
     const pt = (t, q) => horiz ? [t, cv.line.a * t + cv.line.b + inw * q] : [cv.line.a * t + cv.line.b + inw * q, t]; // t along the edge, q depth inward (negative = outside)
     const px = (t, q) => { const [x, y] = pt(t, q); const r = bil(x, y, 0); return r == null ? null : [r, bil(x, y, 1), bil(x, y, 2)]; };
@@ -241,7 +241,11 @@
       for (let i = 0; i < 4; i++) { const c = z[i]; if (c && c.sigma && c.vide != null && c.correlation >= 0.7) { a.coins[i] = c.vide; a.blancCoins[i] = c.blanc; a.zoom[i] = true; } }
       // edge close-ups, when taken, replace the overview measure of that edge
       a.zoomB = [false, false, false, false]; a.dech = [[], [], [], []]; a.uni = [null, null, null, null];
-      for (let k = 0; k < 4; k++) { const b = (f.bordsZoom || [])[k]; if (b && b.ok) { a.bords[k] = b.entailles; a.usure[k] = b.usure; a.zoomB[k] = true; a.dech[k] = b.dechirures || []; a.uni[k] = b.uni; } }
+      a.motif = [false, false, false, false];
+      for (let k = 0; k < 4; k++) { const b = (f.bordsZoom || [])[k]; if (b && b.ok) { a.bords[k] = b.entailles; a.usure[k] = b.usure; a.zoomB[k] = true; a.dech[k] = b.dechirures || []; a.uni[k] = b.uni;
+        // picture or pattern reaching the edge (full-art, Prizm, Phoenix…): a lighter band there is printed, not whitening;
+        // with a very mixed edge even the nicks are unreliable. Left to the AI check (Wembanyama Phoenix, 9 Dec 2026).
+        if (b.uni != null && b.uni < 0.6) { a.usure[k] = 0; a.motif[k] = true; if (b.uni < 0.3) a.bords[k] = 0; } } }
       // background too close to the card colour on this side: overview measures are left out, only close-ups count
       a.fondFaible = !!f.fondFaible;
       if (a.fondFaible) { for (let i = 0; i < 4; i++) if (!a.zoom[i]) { a.coins[i] = null; a.blancCoins[i] = 0; } for (let k = 0; k < 4; k++) if (!a.zoomB[k]) { a.bords[k] = null; a.usure[k] = 0; } }
@@ -251,13 +255,16 @@
     const raisons = { coins: [], bords: [], surface: [] }, NOMS = ['top left', 'top right', 'bottom right', 'bottom left'], FACES = ['front', 'back'];
     // corners: the 8 corners share the same die-cut shape, so each is compared with the MEDIAN corner (not the sharpest one,
     // which would turn measurement noise into damage), plus whitening against the card's own border colour
-    const nZoom = A.reduce((t, a) => t + a.zoom.filter(Boolean).length, 0), garde = (a, i) => a.coins[i] != null && (nZoom < 4 || a.zoom[i]);
+    const nZoom = A.reduce((t, a) => t + a.zoom.filter(Boolean).length, 0), garde = (a, i) => a.coins[i] != null && (nZoom < 2 || a.zoom[i]);
+    // corners only seen in the overview are unreliable once close-ups exist (dark card edge against the mat): not graded, to redo
+    const sansGP = nZoom >= 2 ? A.flatMap(a => a.coins.map((v, i) => v != null && !a.zoom[i] ? { a, i } : null).filter(Boolean)) : [];
     const toutes = A.flatMap(a => a.coins.filter((v, i) => garde(a, i))), medC = toutes.slice().sort((x, y) => x - y)[toutes.length >> 1];
     const ecarts = A.flatMap((a, f) => a.coins.map((v, i) => ({ f, i, e: garde(a, i) ? Math.max(0, v - medC - 0.04) + a.blancCoins[i] * 1.2 : 0 })));
     const tri = ecarts.slice().sort((x, y) => y.e - x.e), pireCoin = tri[0].e, nbAbimes = ecarts.filter(c => c.e > 0.06).length;
     let coins = toutes.length >= 2 ? vers(pireCoin, [[0.02, 10], [0.05, 9.5], [0.09, 9], [0.14, 8.5], [0.2, 8], [0.28, 7], [0.38, 6], [0.5, 5]]) : null;
     if (nbAbimes >= 3) coins = Math.min(coins, 8);
     for (const c of tri.filter(c => c.e > 0.05).slice(0, 3)) raisons.coins.push(`${FACES[A[c.f].fi]} ${NOMS[c.i]}: ${A[c.f].blancCoins[c.i] > 0.03 ? 'whitening' : 'soft or rounded tip'}`);
+    if (sansGP.length) { raisons.coins.push(`Not measured (no usable close-up): ${sansGP.map(c => FACES[c.a.fi] + ' ' + NOMS[c.i]).join(', ')}. Scan these corners again for a full grade.`); if (coins != null && sansGP.length >= 3) coins = Math.min(coins, 9.5); }
     if (coins == null) raisons.coins.push('Not graded: the corners could not be told apart from the background.');
     else if (!raisons.coins.length) raisons.coins.push('All corners look sharp and even.');
     const fondF = A.filter(a => a.fondFaible).map(a => FACES[a.fi]);
@@ -282,6 +289,9 @@
     if (douteuses.length && bords != null) bords = Math.min(bords, 7);
     for (const t of douteuses.slice(0, 2)) raisons.bords.push(`${FACES[A[t.f].fi]} ${COTES[t.k]} edge: possible nick running in, not seen on the other side (check by eye)`);
     for (const b of triB.filter(b => b.e > 0.04).slice(0, 3)) raisons.bords.push(`${FACES[A[b.f].fi]} ${COTES[b.k]} edge: ${A[b.f].usure[b.k] * 2 > A[b.f].bords[b.k] ? 'whitening / wear' : 'small nicks'}`);
+    const motifs = A.flatMap(a => a.motif ? a.motif.map((v, k) => v ? FACES[a.fi] + ' ' + COTES[k] : null).filter(Boolean) : []);
+    if (motifs.length && bords != null) bords = Math.min(bords, 9); // not fully measured: at most 9 until the visual check
+    if (motifs.length) raisons.bords.push(`Picture reaching the edge (${motifs.join(', ')}): whitening there is left to the visual check.`);
     if (bords == null) raisons.bords.push('Not graded: the edges could not be told apart from the background.');
     else if (!raisons.bords.length) raisons.bords.push('Clean edges, no visible wear.');
     // surface: line-shaped marks on the lamp map (beta)

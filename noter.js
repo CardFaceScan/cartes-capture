@@ -130,6 +130,14 @@ function appliquerIA(notes0, ia, centrage, capture) {
   if (n.surface != null && ia.surface_note_max != null) n.surface = Math.min(n.surface, +ia.surface_note_max);
   else if (n.surface == null && ia.surface_note_max != null) n.surface = +ia.surface_note_max;
   n.raisons.surface.unshift(L.length ? `AI check: ${L.map(d => `${fr(nomFace(d.face))} ${d.type.replace('_', ' ')}${d.gravite ? ' (' + d.gravite + ')' : ''}`).join(', ')}.` : 'AI check: no crease, scratch or stain seen.');
+  // corner and edge wear seen by the AI (whitening on full-art or patterned cards, where the measure cannot tell it from the print)
+  const capU = { severe: 6, moderate: 8, minor: 9 };
+  for (const [type, cle] of [['corner_wear', 'coins'], ['edge_wear', 'bords']]) {
+    const W = L.filter(d => d.type === type); if (!W.length) continue;
+    const cap = Math.min(...W.map(d => capU[d.gravite] || 9));
+    if (n[cle] != null) n[cle] = Math.min(n[cle], cap);
+    (n.raisons[cle] = n.raisons[cle] || []).unshift(`AI check: ${W.map(d => `${fr(nomFace(d.face))} ${d.description || type.replace('_', ' ')}`).join('; ')}.`);
+  }
   // one crease seen on both sides is one crease (the card is turned like a page: x becomes 1 - x)
   const plis = L.filter(d => /crease|tear/.test(d.type) && d.gravite !== 'minor'), uniques = [];
   for (const d of plis) if (!uniques.some(u => nomFace(u.face) !== nomFace(d.face) && Math.abs(u.y - d.y) < 0.15 && Math.abs((1 - u.x) - d.x) < 0.35)) uniques.push(d);
