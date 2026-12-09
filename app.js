@@ -898,6 +898,25 @@ $('#btnCsv').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 /* My data: erase everything on this phone (two taps). */
+/* AI surface check (test phase): a file with the result for one or more scans, keyed by scan id */
+$('#btnIA').onclick = () => $('#fIA').click();
+$('#fIA').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; let J;
+  try { J = JSON.parse(await f.text()); } catch (er) { alert('This is not a valid AI check file.'); return; }
+  const L = Array.isArray(J) ? J : J.scans ? Object.entries(J.scans).map(([id, v]) => ({ id, ...v })) : [J];
+  let n = 0;
+  for (const x of L) {
+    const s = x && x.id && await DB.get(x.id); if (!s || !s.notes) continue;
+    s.ia = x; s.notes = Noter.appliquerIA(s.notes, x, s.centrage, s.capture);
+    for (const [i, nom] of (s.faces || []).entries()) { const b = s.images && s.images[i]; if (!b) continue;
+      try { const bmp = await createImageBitmap(b), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+        const d = s.notes.defauts.filter(z => z.face === nom).map(z => ({ ...z, face: i }));
+        s.annotes = s.annotes || {}; s.annotes[nom] = await new Promise(ok => Mesure.annoter(c, d).toBlob(ok, 'image/jpeg', 0.88)); } catch (er) { console.error(er); } }
+    await DB.put(s); n++;
+  }
+  e.target.value = '';
+  alert(n ? `${n} scan${n > 1 ? 's' : ''} updated with the AI check.` : 'No matching scan on this phone.');
+};
 $('#btnEffacer').onclick = async () => {
   const b = $('#btnEffacer'); if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Tap again: delete everything, for good'; setTimeout(() => { b.dataset.ok = ''; b.textContent = 'Delete all my data'; }, 6000); return; }
   b.disabled = true; b.textContent = 'Deleting…';

@@ -105,6 +105,7 @@ function noter(res, faces, o) {
     for (const k of sp) for (const c of SPECIALES[k].nul) notes.confiance[c] = null; // not graded: no confidence badge
     if (sp.length) notes.confiance.refaire = notes.confiance.refaire.filter(t => !SPECIALES[sp[0]].nul.some(c => t.toLowerCase().startsWith({ centrage: 'centering', coins: 'corners', bords: 'edges' }[c])));
     notes.finale = notes.notre ? notes.notre.note : notes.bgs;
+    if (notes.raisons) notes.raisons.surface.push('Creases and deep scratches: AI check not done yet for this scan.');
     const defauts = [...(g?.defauts || []), ...impression];
     for (let i = 0; i < res.length; i++) defauts.filter(x => x.face === i).forEach((x, j) => { x.numero = j + 1; });
     // the same knock on both sides: each one names the number it has on the other side
@@ -113,5 +114,68 @@ function noter(res, faces, o) {
     notes.defauts = defauts.map(d => ({ face: faces[d.face] ? faces[d.face].nom : d.face, numero: d.numero, type: d.type, texte: d.texte, grave: !!d.grave, deduit: !!d.deduit, autre: d.autre || null, x: +(d.x ?? 0).toFixed(3), y: +(d.y ?? 0).toFixed(3) }));
     return { centrage, notes, mesures, defauts };
 }
-window.Noter = { noter, confiances, speciale, SPECIALES };
+/* AI surface check (creases, scratches, stains…) by a vision model on the front and back photos, applied on top of the
+   measured grades. ia: { defauts: [{ face: 'front'|'back', type, gravite: 'severe'|'moderate'|'minor', x, y (fractions of that
+   side), longueur, confiance: 'high'|'medium'|'low', description }], surface_note_max, source, modele, date }.
+   Re-applying replaces the previous AI result (the measured notes are kept in notes.auto). */
+function appliquerIA(notes0, ia, centrage, capture) {
+  if (!notes0 || !ia) return notes0;
+  const base = notes0.auto || notes0, n = JSON.parse(JSON.stringify(base));
+  n.auto = JSON.parse(JSON.stringify(base)); delete n.auto.auto;
+  const M = (window.Assemblage && window.Assemblage.MARGE) || 0.04, pos = v => +(((M + Math.max(0, Math.min(1, +v || 0))) / (1 + 2 * M))).toFixed(3);
+  const L = (ia.defauts || []).filter(d => d && d.confiance !== 'low');
+  const nomFace = f => /back|verso/i.test(f) ? 'verso' : 'recto', fr = f => f === 'verso' ? 'back' : 'front';
+  if (!n.raisons) n.raisons = { coins: [], bords: [], surface: [] };
+  n.raisons.surface = (n.raisons.surface || []).filter(t => !/^AI check/.test(t) && !/AI check not done/.test(t));
+  if (n.surface != null && ia.surface_note_max != null) n.surface = Math.min(n.surface, +ia.surface_note_max);
+  else if (n.surface == null && ia.surface_note_max != null) n.surface = +ia.surface_note_max;
+  n.raisons.surface.unshift(L.length ? `AI check: ${L.map(d => `${fr(nomFace(d.face))} ${d.type.replace('_', ' ')}${d.gravite ? ' (' + d.gravite + ')' : ''}`).join(', ')}.` : 'AI check: no crease, scratch or stain seen.');
+  // one crease seen on both sides is one crease (the card is turned like a page: x becomes 1 - x)
+  const plis = L.filter(d => /crease|tear/.test(d.type) && d.gravite !== 'minor'), uniques = [];
+  for (const d of plis) if (!uniques.some(u => nomFace(u.face) !== nomFace(d.face) && Math.abs(u.y - d.y) < 0.15 && Math.abs((1 - u.x) - d.x) < 0.35)) uniques.push(d);
+  // scans graded before v11.59 counted a tear seen on one side only: same check as Grading now does (other side's edge photographed close up and clean)
+  if (n.details && n.details.dechirures && !n.details.dechiruresDouteuses) {
+    const T = n.details.dechirures, gp = n.details.grosPlansBords || [], ok = [], dout = [];
+    for (const t of T) { const kk = t.k === 1 ? 3 : t.k === 3 ? 1 : t.k, p = t.k === 0 || t.k === 2 ? 1 - t.pos : t.pos, o = 1 - t.f;
+      (gp[o] && gp[o][kk] && !T.some(u => u.f === o && u.k === kk && Math.abs(u.pos - p) < 0.12) ? dout : ok).push(t); }
+    n.details.dechirures = ok; n.details.dechiruresDouteuses = dout;
+    if (dout.length && !ok.length) {
+      const vers = (x, bar) => { for (const [lim, v] of bar) if (x <= lim) return v; return bar[bar.length - 1][1] - 1; };
+      if (n.details.pireBord != null) n.bords = Math.min(7, vers(n.details.pireBord, [[0.02, 10], [0.04, 9.5], [0.07, 9], [0.1, 8.5], [0.14, 8], [0.2, 7], [0.28, 6], [0.38, 5]]));
+      const lt = Math.max(0, ...((capture || []).map(f => (f && f.surface && f.surface.longueurTotale) || 0)));
+      n.surface = vers(lt, [[0.4, 9.5], [0.8, 9], [1.2, 8.5], [1.7, 8], [2.3, 7], [3, 6]]);
+      if (ia.surface_note_max != null) n.surface = Math.min(n.surface, +ia.surface_note_max);
+      n.raisons.bords = n.raisons.bords.filter(t => !/crease or tear/.test(t));
+      n.raisons.surface = n.raisons.surface.filter(t => !/creases? or tears? running/.test(t));
+      for (const t of dout) n.raisons.bords.unshift(`${t.f ? 'back' : 'front'} ${['top', 'right', 'bottom', 'left'][t.k]} edge: possible nick running in, not seen on the other side (check by eye)`);
+      n.defauts = (n.defauts || []).filter(d => !/crease or tear/.test(d.texte));
+    }
+  }
+  const nPlis = ((n.details && n.details.dechirures) || []).length + uniques.length;
+  n.globale = Notes.globale(n); n.provisoire = n.globale == null ? Notes.globalePartielle(n) : null;
+  n.bgs = n.globale ?? n.provisoire?.note ?? null;
+  const c = centrage || {}, okR = c.recto && !c.recto.incomplet, okV = c.verso && !c.verso.incomplet;
+  n.psa = Notes.psa(n, okR ? c.recto : null, okV ? c.verso : null);
+  const qualifs = ((base.notre && base.notre.qualifs) || []).filter(q => q !== 'CREASE');
+  n.notre = Notes.notre(n, qualifs);
+  n.plafond = null; n.raisons.surface = n.raisons.surface.filter(t => !/graders give/.test(t));
+  const pl = Notes.plafondDefauts(nPlis);
+  if (pl) { n.plafond = pl;
+    if (n.globale != null) n.globale = Math.min(n.globale, pl.note);
+    if (n.provisoire) n.provisoire.note = Math.min(n.provisoire.note, pl.note);
+    if (n.bgs != null) n.bgs = Math.min(n.bgs, pl.note);
+    if (n.psa) n.psa.note = Math.min(n.psa.note, pl.note);
+    n.raisons.surface.unshift(pl.raison);
+    if (n.notre) { n.notre.note = Math.min(n.notre.note, pl.note); n.notre.qualifs.push('CREASE'); } }
+  n.finale = n.notre ? n.notre.note : n.bgs;
+  // defects: measured ones kept, AI ones added and numbered after them on each side
+  const D = (n.defauts || []).filter(d => !d.ia);
+  for (const d of L) { const f = nomFace(d.face), num = D.filter(x => x.face === f).length + 1;
+    D.push({ face: f, numero: num, type: 'surface', ia: true, texte: `${fr(f)} surface: ${d.type.replace('_', ' ')}${d.description ? ' – ' + d.description : ''} (AI check)`, grave: d.gravite !== 'minor', deduit: false, autre: null, x: pos(d.x), y: pos(d.y), r: Math.min(0.2, Math.max(0.05, (+d.longueur || 0.1) * 0.6)) }); }
+  n.defauts = D;
+  n.ia = { source: ia.source || 'manual', modele: ia.modele || null, date: ia.date || new Date().toISOString().slice(0, 10), nombre: L.length };
+  return n;
+}
+window.Noter = { noter, confiances, speciale, SPECIALES, appliquerIA };
+
 })();

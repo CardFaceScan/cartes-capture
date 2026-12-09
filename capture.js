@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.58';
+const APP_VERSION = 'v11.59';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -111,6 +111,13 @@ $('#liste').addEventListener('click', async e => {
 });
 /* Which scan level took a raw view. Standard: overview, corners, edges, circle, low-angle light. Deep: side sweep (no equipment). Pro: stand, LED lamp, UV (the LED positions replace the former side lamp step). */
 const niveauVue = n => /-pro-/.test(n) ? 'pro' : /-(bal|lampe-cote)/.test(n) ? 'deep' : /-sig/.test(n) ? 'autograph' : 'standard';
+/* side-sweep frames are many (about 100 per card) and only used for edge height and warp: exported smaller (export about 2x lighter) */
+async function reduireExport(b, cote = 1280, q = 0.72) {
+  try { const bmp = await createImageBitmap(b), k = Math.min(1, cote / Math.max(bmp.width, bmp.height));
+    if (k >= 1 && b.size < 400000) { bmp.close && bmp.close(); return b; }
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close && bmp.close();
+    const r = await new Promise(ok => c.toBlob(ok, 'image/jpeg', q)); c.width = c.height = 0; return r && r.size < b.size ? r : b; } catch (e) { return b; }
+}
 async function exporter(tout, ids) {
   const L = (await DB.tout()).filter(c => ids ? ids.includes(c.id) : (tout || !c.exporte)); if (!L.length) return false;
   const fichiers = [], cartes = [];
@@ -124,9 +131,9 @@ async function exporter(tout, ids) {
     if (c.signature && c.signature.photos) for (const x of c.signature.photos) { const chemin = `cartes/${c.id}/${x.nom}.jpg`; fichiers.push({ nom: chemin, donnees: x.blob }); f[x.nom] = chemin; }
     const brut = [];
     const niveaux = {};
-    for (const x of c.brut || []) { const chemin = `cartes/${c.id}/brut/${x.nom}`; fichiers.push({ nom: chemin, donnees: x.blob }); brut.push(chemin); niveaux[chemin] = niveauVue(x.nom); }
+    for (const x of c.brut || []) { const chemin = `cartes/${c.id}/brut/${x.nom}`; fichiers.push({ nom: chemin, donnees: /-balayage-/.test(x.nom) ? await reduireExport(x.blob) : x.blob }); brut.push(chemin); niveaux[chemin] = niveauVue(x.nom); }
     if (c.brouillon) { cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: [], fichiers: {}, champs: {}, brouillon: true, diagnostic: c.diag || null, brut, brut_niveaux: niveaux, test: c.test || null, version_app: c.version_app || APP_VERSION }); continue; }
-    cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, lecture: c.lecture ? { ...c.lecture, texte: undefined } : null, texte_lu: c.lecture ? c.lecture.texte : null, centrage: c.centrage, notes: c.notes, mesures: c.mesures || null, a_noter: c.a_noter || 'carte', signature: c.signature ? { ...c.signature, photos: c.signature.photos.map(x => ({ nom: x.nom, lampe: x.lampe, angle: x.angle })) } : null, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, brut_niveaux: niveaux, test: c.test || null, version_app: c.version_app || APP_VERSION });
+    cartes.push({ id: c.id, type: c.type, cree: c.cree, ia: c.ia || null, brut_reduit: ['balayage'], faces: c.faces, fichiers: f, champs: c.champs, lecture: c.lecture ? { ...c.lecture, texte: undefined } : null, texte_lu: c.lecture ? c.lecture.texte : null, centrage: c.centrage, notes: c.notes, mesures: c.mesures || null, a_noter: c.a_noter || 'carte', signature: c.signature ? { ...c.signature, photos: c.signature.photos.map(x => ({ nom: x.nom, lampe: x.lampe, angle: x.angle })) } : null, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, brut_niveaux: niveaux, test: c.test || null, version_app: c.version_app || APP_VERSION });
   }
   fichiers.unshift({ nom: 'manifest.json', donnees: JSON.stringify({ format: 'capture-cartes', version: 4, version_app: APP_VERSION, exporte: new Date().toISOString(), cartes }, null, 1) });
   const quand0 = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');

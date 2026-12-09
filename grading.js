@@ -273,8 +273,14 @@
     // a tear (cut running from the edge into the card) is major damage: edges 2, which keeps the overall grade at 3 or less
     // only on faces with a plain printed border all round: on a full-art face the picture reaches the edge and its strokes mean nothing
     const bordee = a => { const u = a.uni.filter(x => x != null).sort((x, y) => x - y); return u.length >= 2 && u[(u.length - 1) >> 1] >= 0.6; };
-    const dechs = A.flatMap((a, f) => bordee(a) ? a.dech.flatMap((l, k) => l.map(t => ({ f, k, ...t }))) : []);
+    const tous = A.flatMap((a, f) => bordee(a) ? a.dech.flatMap((l, k) => l.map(t => ({ f, k, ...t }))) : []);
+    // a tear or crease goes through the card: it must also show on the other side (same edge seen from behind: left <-> right,
+    // and along the top/bottom edges the position is mirrored). Seen on one side only while the other side's edge was
+    // photographed close up and looks clean = most likely a printed shape near the edge (Obi Toppin, 9 Dec 2026): "check", no cap.
+    const { dechs, douteuses } = confirmerDechirures(tous, A, bordee);
     if (dechs.length) { bords = Math.min(bords ?? 2, 2); dechs.sort((a, b) => b.profondeur - a.profondeur); for (const t of dechs.slice(0, 4).reverse()) raisons.bords.unshift(`${FACES[A[t.f].fi]} ${COTES[t.k]} edge: crease or tear running into the card`); }
+    if (douteuses.length && bords != null) bords = Math.min(bords, 7);
+    for (const t of douteuses.slice(0, 2)) raisons.bords.push(`${FACES[A[t.f].fi]} ${COTES[t.k]} edge: possible nick running in, not seen on the other side (check by eye)`);
     for (const b of triB.filter(b => b.e > 0.04).slice(0, 3)) raisons.bords.push(`${FACES[A[b.f].fi]} ${COTES[b.k]} edge: ${A[b.f].usure[b.k] * 2 > A[b.f].bords[b.k] ? 'whitening / wear' : 'small nicks'}`);
     if (bords == null) raisons.bords.push('Not graded: the edges could not be told apart from the background.');
     else if (!raisons.bords.length) raisons.bords.push('Clean edges, no visible wear.');
@@ -295,16 +301,29 @@
       defauts.push({ face: a.fi, type: 'corner', i: c.i, x: x / r.Wt, y: y / r.Ht, r: 0.07, grave: c.e > 0.14, texte: `${FACES[a.fi]} ${NOMS[c.i]} corner: ${a.blancCoins[c.i] > 0.03 ? 'whitening' : 'soft or rounded tip'}` }); }
     for (const b of triB.filter(b => b.e > 0.04).slice(0, 6)) { const a = A[b.f], r = a.rect, k = b.k, x = r.mx + (k === 1 ? r.W : k === 3 ? 0 : r.W / 2), y = r.my + (k === 0 ? 0 : k === 2 ? r.H : r.H / 2);
       defauts.push({ face: a.fi, type: 'edge', k, horiz: k % 2 === 0, x: x / r.Wt, y: y / r.Ht, grave: b.e > 0.1, texte: `${FACES[a.fi]} ${COTES[k]} edge: ${a.usure[k] * 2 > a.bords[k] ? 'whitening / wear' : 'small nicks'}` }); }
+    for (const t of douteuses.slice(0, 2)) { const a = A[t.f], r = a.rect, k = t.k, u = 0.1 + 0.8 * t.pos, x = r.mx + (k === 1 ? r.W : k === 3 ? 0 : u * r.W), y = r.my + (k === 0 ? 0 : k === 2 ? r.H : u * r.H);
+      defauts.push({ face: a.fi, type: 'edge', k, horiz: k % 2 === 0, x: x / r.Wt, y: y / r.Ht, r: 0.05, grave: false, texte: `${FACES[a.fi]} ${COTES[k]} edge: possible nick, not seen on the other side (check)` }); }
     for (const t of dechs.slice(0, 4)) { const a = A[t.f], r = a.rect, k = t.k, u = 0.1 + 0.8 * t.pos, x = r.mx + (k === 1 ? r.W : k === 3 ? 0 : u * r.W), y = r.my + (k === 0 ? 0 : k === 2 ? r.H : u * r.H);
       defauts.push({ face: a.fi, type: 'edge', k, horiz: k % 2 === 0, x: x / r.Wt, y: y / r.Ht, r: 0.05, grave: true, texte: `${FACES[a.fi]} ${COTES[k]} edge: crease or tear running into the card` }); }
     faces.forEach((f, fi) => { for (const l of ((f.surfaceMesure && f.surfaceMesure.lignes) || []).filter(l => l.long >= 0.06).sort((x, y) => y.long - x.long).slice(0, 4)) defauts.push({ face: fi, type: 'surface', x: l.x, y: l.y, r: Math.min(0.1, Math.max(0.04, l.long * 0.4)), grave: l.long >= 0.08, texte: `${FACES[fi]} surface: line-shaped mark (${Math.round(l.long * 100)} % of the card height)` }); });
     lierFaces(defauts, FACES);
-    return { coins, bords, surface, raisons, defauts, rects: A.map(a => ({ face: a.fi, ...a.rect })), details: { pireCoin: +pireCoin.toFixed(3), pireBord: +pireBord.toFixed(3), coinsParFace: A.map(a => a.coins.map(v => v == null ? null : +v.toFixed(3))), blancCoins: A.map(a => a.blancCoins.map(v => +v.toFixed(3))), usure: A.map(a => a.usure.map(v => +v.toFixed(3))), bords: A.map(a => a.bords.map(v => v == null ? null : +v.toFixed(3))), grosPlans: A.map(a => a.zoom), grosPlansBords: A.map(a => a.zoomB), dechirures: dechs } };
+    return { coins, bords, surface, raisons, defauts, rects: A.map(a => ({ face: a.fi, ...a.rect })), details: { pireCoin: +pireCoin.toFixed(3), pireBord: +pireBord.toFixed(3), coinsParFace: A.map(a => a.coins.map(v => v == null ? null : +v.toFixed(3))), blancCoins: A.map(a => a.blancCoins.map(v => +v.toFixed(3))), usure: A.map(a => a.usure.map(v => +v.toFixed(3))), bords: A.map(a => a.bords.map(v => v == null ? null : +v.toFixed(3))), grosPlans: A.map(a => a.zoom), grosPlansBords: A.map(a => a.zoomB), dechirures: dechs, dechiruresDouteuses: douteuses } };
   }
   /* One knock is often seen on both sides. The card is turned over like a page, so a spot at x on the front is at 1 - x on the back (same height).
      - marks on the same face right next to a tear are the folds around it: they become part of that defect;
      - a serious edge or corner defect is looked for at the same place on the other side: found = the two are linked,
        not found = it is added there (seen from the other side), so the report shows the damage on both faces. */
+  /* tears found on the edge close-ups, split into confirmed (seen on both sides, or the other side could not be checked)
+     and doubtful (the other side's matching edge was checked close up and is clean). */
+  function confirmerDechirures(tous, A, bordee) {
+    const dechs = [], douteuses = [];
+    for (const t of tous) {
+      const o = A.find(a => a.fi !== A[t.f].fi), kk = t.k === 1 ? 3 : t.k === 3 ? 1 : t.k, p = t.k === 0 || t.k === 2 ? 1 - t.pos : t.pos;
+      const verifiable = o && o.zoomB[kk] && bordee(o);
+      if (!verifiable || o.dech[kk].some(u => Math.abs(u.pos - p) < 0.12)) dechs.push(t); else douteuses.push(t);
+    }
+    return { dechs, douteuses };
+  }
   function lierFaces(D, FACES) {
     const miroir = t => t.replace(/\b(left|right)\b/g, m => m === 'left' ? 'right' : 'left');
     const pres = (a, b, r) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.4) <= r;
@@ -335,5 +354,5 @@
     for (let i = D.length - 1; i >= 0; i--) if (D[i].fusion) D.splice(i, 1);
     for (const d of D) if (d.lien) { d.lie = true; delete d.lien; }
   }
-  window.Grading = { analyser, estimer, zoomCoin, zoomBord };
+  window.Grading = { analyser, estimer, zoomCoin, zoomBord, confirmerDechirures };
 })();
