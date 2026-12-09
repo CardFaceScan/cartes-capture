@@ -107,17 +107,18 @@
     // printed edges of the flat photo: ink gloss differs from one ink to the next, so they count less
     const bf = flouBoite(b, w, h, 1), gr = new Float32Array(w * h);
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; gr[i] = Math.hypot(bf[i + 1] - bf[i - 1], bf[i + w] - bf[i - w]); }
-    const grD = new Float32Array(w * h);
+    const grD = new Float32Array(w * h); // printed edges, widened by 2 px (the views are aligned to about a pixel)
+    for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { let m = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const g = gr[(y + dy) * w + x + dx]; if (g > m) m = g; } grD[y * w + x] = m; }
     const mx = Math.round(w * MARGE / (1 + 2 * MARGE)), my = Math.round(h * MARGE / (1 + 2 * MARGE)), cw = w - 2 * mx, ch = h - 2 * my;
-    const v = new Float32Array(w * h), n = rel.length, buf = new Float32Array(n);
+    const v = new Float32Array(w * h), brut = new Float32Array(w * h), n = rel.length, buf = new Float32Array(n);
     const bx = Math.round(cw * 0.022), by = Math.round(ch * 0.016); // the card outline itself is not surface
     for (let y = my + by; y < h - my - by; y++) for (let x = mx + bx; x < w - mx - bx; x++) {
       const i = y * w + x; for (let j = 0; j < n; j++) buf[j] = rel[j][i];
       const t = Array.from(buf).sort((a, c) => c - a), s = n >= 3 ? t[1] : t[0]; // seen in at least two light directions
-      v[i] = s / (1 + (grD[i] / 30) ** 2);
+      brut[i] = s; v[i] = s / (1 + (grD[i] / 30) ** 2);
     }
     // threshold relative to the card's own texture (holo, print grain): robust noise level
-    const ech2 = []; for (let i = 0; i < v.length; i += 7) if (v[i] > 0) ech2.push(v[i]); ech2.sort((a, c) => a - c);
+    const ech2 = []; for (let i = 0; i < brut.length; i += 7) if (brut[i] > 0) ech2.push(brut[i]); ech2.sort((a, c) => a - c); // noise level measured before the printed edges are discounted
     const bruit = ech2.length ? ech2[Math.floor(ech2.length * 0.9)] : 0.02, seuil = Math.max(0.045, bruit * 2.2);
     const masque = new Uint8Array(w * h); for (let i = 0; i < v.length; i++) if (v[i] > seuil) masque[i] = 1;
     // connected marks: keep the line-shaped ones (length, slenderness)

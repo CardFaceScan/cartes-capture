@@ -285,7 +285,42 @@
     for (const t of dechs.slice(0, 4)) { const a = A[t.f], r = a.rect, k = t.k, u = 0.1 + 0.8 * t.pos, x = r.mx + (k === 1 ? r.W : k === 3 ? 0 : u * r.W), y = r.my + (k === 0 ? 0 : k === 2 ? r.H : u * r.H);
       defauts.push({ face: a.fi, type: 'edge', k, horiz: k % 2 === 0, x: x / r.Wt, y: y / r.Ht, r: 0.05, grave: true, texte: `${FACES[a.fi]} ${COTES[k]} edge: crease or tear running into the card` }); }
     faces.forEach((f, fi) => { for (const l of ((f.surfaceMesure && f.surfaceMesure.lignes) || []).filter(l => l.long >= 0.06).sort((x, y) => y.long - x.long).slice(0, 4)) defauts.push({ face: fi, type: 'surface', x: l.x, y: l.y, r: Math.min(0.1, Math.max(0.04, l.long * 0.4)), grave: l.long >= 0.08, texte: `${FACES[fi]} surface: line-shaped mark (${Math.round(l.long * 100)} % of the card height)` }); });
+    lierFaces(defauts, FACES);
     return { coins, bords, surface, raisons, defauts, rects: A.map(a => ({ face: a.fi, ...a.rect })), details: { pireCoin: +pireCoin.toFixed(3), pireBord: +pireBord.toFixed(3), coinsParFace: A.map(a => a.coins.map(v => v == null ? null : +v.toFixed(3))), blancCoins: A.map(a => a.blancCoins.map(v => +v.toFixed(3))), usure: A.map(a => a.usure.map(v => +v.toFixed(3))), bords: A.map(a => a.bords.map(v => v == null ? null : +v.toFixed(3))), grosPlans: A.map(a => a.zoom), grosPlansBords: A.map(a => a.zoomB), dechirures: dechs } };
+  }
+  /* One knock is often seen on both sides. The card is turned over like a page, so a spot at x on the front is at 1 - x on the back (same height).
+     - marks on the same face right next to a tear are the folds around it: they become part of that defect;
+     - a serious edge or corner defect is looked for at the same place on the other side: found = the two are linked,
+       not found = it is added there (seen from the other side), so the report shows the damage on both faces. */
+  function lierFaces(D, FACES) {
+    const miroir = t => t.replace(/\b(left|right)\b/g, m => m === 'left' ? 'right' : 'left');
+    const pres = (a, b, r) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.4) <= r;
+    for (const a of D) if (a.type === 'surface' && !a.fusion) for (const b of D) if (b !== a && b.type === 'surface' && b.face === a.face && !b.fusion && pres(a, b, 0.04)) b.fusion = true; // the same mark found twice
+    const graves = D.filter(d => (d.type === 'edge' || d.type === 'corner') && d.grave);
+    for (const g of graves) {
+      if (/tear|crease/.test(g.texte)) for (const m of D.filter(d => d.type === 'surface' && d.face === g.face && !d.fusion && pres(d, g, 0.2))) { m.fusion = true; g.plis = (g.plis || 0) + 1; }
+    }
+    for (const g of graves) {
+      if (g.lien) continue;
+      const autre = 1 - g.face, cible = { x: 1 - g.x, y: g.y };
+      const dech = /tear|crease/.test(g.texte), L = D.filter(d => d.face === autre && !d.fusion && !d.lien && pres(d, cible, dech ? 0.24 : 0.12) && (d.type !== 'surface' || dech));
+      if (L.length) {
+        const princ = L.find(d => d.type === g.type) || L[0];
+        g.lien = princ; princ.lien = g; princ.grave = true;
+        for (const m of L) if (m !== princ && m.type === 'surface') { m.fusion = true; princ.plis = (princ.plis || 0) + 1; }
+        if (princ.type === 'surface') { princ.type = g.type; princ.x = cible.x; princ.y = cible.y; princ.k = g.k === 1 ? 3 : g.k === 3 ? 1 : g.k; princ.texte = `${FACES[autre]} ${miroir(g.texte.replace(/^\w+ /, ''))}, seen on both sides`; }
+        else princ.texte += ', seen on both sides';
+        g.texte += ', seen on both sides';
+      } else if (dech) {
+        const n = { ...g, face: autre, x: cible.x, y: cible.y, deduit: true, plis: 0, texte: `${FACES[autre]} ${miroir(g.texte.replace(/^\w+ /, ''))}: same place as on the ${FACES[g.face]}, check this side` };
+        if (g.type === 'edge' && g.k != null) n.k = g.k === 1 ? 3 : g.k === 3 ? 1 : g.k;
+        if (g.type === 'corner' && g.i != null) n.i = [1, 0, 3, 2][g.i];
+        g.lien = n; n.lien = g; D.push(n);
+      }
+    }
+    for (const d of D) if (d.plis) d.texte += ` (with ${d.plis} fold${d.plis > 1 ? 's' : ''} around it)`;
+    for (let i = D.length - 1; i >= 0; i--) if (D[i].fusion) D.splice(i, 1);
+    for (const d of D) if (d.lien) { d.lie = true; delete d.lien; }
   }
   window.Grading = { analyser, estimer, zoomCoin, zoomBord };
 })();

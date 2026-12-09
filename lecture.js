@@ -184,8 +184,12 @@
     }
     if (!res.nom) { // most name-like line (the back first: plain print): two or three capitalised words, no digits, not a scrap
       const titre = x => /[a-z]/.test(x) ? x : x.toLowerCase().replace(/(^|[\s\-'’])\S/g, c => c.toUpperCase());
-      const lignes = ((dos ? dos.haut + '\n' : '') + T).split('\n').map(s => s.trim()).filter(s => /^([A-ZÀ-Ý][A-Za-zÀ-ÿ'’.\-]+)(\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’.\-]+){1,2}$/.test(s) && s.length <= 32
-        && s.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 7 && s.split(/\s+/).every(w => w.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 2) && !/\b(rookie|card|topps|panini|forward|guard|center|record)\b/i.test(s));
+      const brutes = ((dos ? dos.haut + '\n' : '') + T).split('\n').map(s => s.trim().replace(/^[^A-Za-zÀ-ÿ]+/, '').replace(/[^A-Za-zÀ-ÿ.]+$/, ''));
+      // on a sports back the name sits right above the team / position line
+      const iPos = brutes.findIndex(l => /\b(forward|guard|center|pitcher|catcher|outfield|infield|quarterback|wide receiver|running back|linebacker|defen[cs]e|goalie|goaltender|winger|midfielder|striker)\b/i.test(l));
+      if (iPos > 0) { const c = brutes.slice(Math.max(0, iPos - 2), iPos).reverse().find(l => /^[A-Za-zÀ-ÿ'’.\-]+(\s+[A-Za-zÀ-ÿ'’.\-]+){1,3}$/.test(l) && l.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 6); if (c) brutes.unshift(c); }
+      const lignes = brutes.filter(s => /^([A-ZÀ-Ý][A-Za-zÀ-ÿ'’.\-]+)(\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’.\-]+){1,3}$/.test(s) && s.length <= 32
+        && s.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 7 && s.split(/\s+/).filter(w => !/^(jr|sr|ii|iii)\.?$/i.test(w)).every(w => w.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 2) && !/\b(rookie|card|topps|panini|forward|guard|center|record)\b/i.test(s));
       if (lignes[0]) { res.nom = titre(lignes[0]); res.confiance.nom = 'low'; }
     }
     if (res.marque && res.saison && !res.serie) res.serie = res.marque;

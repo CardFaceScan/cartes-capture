@@ -107,7 +107,10 @@ function noter(res, faces, o) {
     notes.finale = notes.notre ? notes.notre.note : notes.bgs;
     const defauts = [...(g?.defauts || []), ...impression];
     for (let i = 0; i < res.length; i++) defauts.filter(x => x.face === i).forEach((x, j) => { x.numero = j + 1; });
-    notes.defauts = defauts.map(d => ({ face: faces[d.face] ? faces[d.face].nom : d.face, numero: d.numero, type: d.type, texte: d.texte, grave: !!d.grave, x: +(d.x ?? 0).toFixed(3), y: +(d.y ?? 0).toFixed(3) }));
+    // the same knock on both sides: each one names the number it has on the other side
+    const nomF = i => faces[i] ? faces[i].nom : i;
+    for (const d of defauts) if (d.lie) { const o = defauts.find(e => e !== d && e.lie && e.face !== d.face && Math.hypot(e.x - (1 - d.x), e.y - d.y) < 0.2); if (o) d.autre = { face: nomF(o.face), numero: o.numero }; }
+    notes.defauts = defauts.map(d => ({ face: faces[d.face] ? faces[d.face].nom : d.face, numero: d.numero, type: d.type, texte: d.texte, grave: !!d.grave, deduit: !!d.deduit, autre: d.autre || null, x: +(d.x ?? 0).toFixed(3), y: +(d.y ?? 0).toFixed(3) }));
     return { centrage, notes, mesures, defauts };
 }
 window.Noter = { noter, confiances, speciale, SPECIALES };

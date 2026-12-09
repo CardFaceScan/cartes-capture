@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.54';
+const APP_VERSION = 'v11.55';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -1153,7 +1153,10 @@ async function lireCarte(canvases) {
   if (vis.length) {
     r.vision = vis; const v = vis[0], sur = v.distance < 0.72 && (v.ecart || 0) >= 0.12, catV = { pokemon: 'Pokémon', magic: 'Magic: The Gathering', yugioh: 'Yu-Gi-Oh!' }[v.source];
     const nn = x => String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
-    if (sur) {
+    // the text already says sports card (team, maker, copyright on the back): a game-card picture match is a false lead
+    const sport = r.categorie && !/pok|magic|yu-gi|lorcana|dragon|seiya|disney/i.test(r.categorie);
+    if (sport) { vis = []; r.vision = []; }
+    else if (sur) {
       if (!S0.categorie) r.categorie = catV;
       const memeNom = r.nom && (nn(r.nom) === nn(v.nom) || nn(v.nom).startsWith(nn(r.nom)));
       // the picture is more reliable than the text read on a damaged or foreign-language card
