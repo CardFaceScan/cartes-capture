@@ -30,7 +30,7 @@
   function majProfondeur() {
     const a = $('#approfondi'), p = $('#scanPro'); if (!a || !p) return;
     let t = false; try { t = localStorage.getItem('modeTest') === '1'; } catch (e) {}
-    const k = t || p.checked ? 'pro' : a.checked ? 'deep' : 'standard'; $('#profondeur').classList.toggle('verrou', t); if ($('#kitPro')) $('#kitPro').hidden = k !== 'pro';
+    const k = t || p.checked ? 'pro' : a.checked ? 'deep' : 'standard'; $('#profondeur').classList.toggle('verrou', t);
     if (t) { document.querySelectorAll('#profondeur [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === 'pro')); $('#profondeurInfo').textContent = 'Test mode is on: every scan takes all the views (Standard, Deep and Pro). Turn it off in Account → Scan settings.'; if ($('#prixNiveau')) $('#prixNiveau').hidden = true; return; }
     document.querySelectorAll('#profondeur [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === k));
     $('#profondeurInfo').textContent = INFO[k];
@@ -112,5 +112,16 @@
   const acc = $('#accueil');
   if (acc) new MutationObserver(() => { if (!acc.hidden) { majChips(); majProfondeur(); } }).observe(acc, { attributes: true, attributeFilter: ['hidden'] });
   majChips(); majProfondeur();
+  /* Pro: a warning window before the scan starts (the kit is needed). Not in test mode, where Pro is always on. */
+  let kitOk = false;
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#btnScan') || kitOk) { kitOk = false; return; }
+    let t = false; try { t = localStorage.getItem('modeTest') === '1'; } catch (e2) {}
+    if (t || !$('#scanPro').checked) return;
+    e.preventDefault(); e.stopImmediatePropagation(); $('#dlgKit').showModal();
+  }, true);
+  $('#dlgKitRetour').onclick = () => $('#dlgKit').close();
+  $('#dlgKitVoir').onclick = () => { $('#dlgKit').close(); if (window.App) App.onglet('kit', true); };
+  $('#dlgKitOk').onclick = () => { $('#dlgKit').close(); kitOk = true; $('#btnScan').click(); };
   window.UI = { majChips, majProfondeur };
 })();
