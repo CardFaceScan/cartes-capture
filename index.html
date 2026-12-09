@@ -250,8 +250,8 @@ fieldset.types input[type=checkbox],.ligneCoche input[type=checkbox]{width:22px;
 .v3dCarte{--ep:5px}.v3dCarte .av{transform:translateZ(calc(var(--ep) / 2))}.v3dCarte .ar{transform:rotateY(180deg) translateZ(calc(var(--ep) / 2))}
 .v3dCarte .reflet{transform:translateZ(calc(var(--ep) / 2 + 1px))}
 .v3dCarte .tr{position:absolute;background:linear-gradient(90deg,#cfcbc0,#f4f1ea 50%,#cfcbc0);pointer-events:none}
-.v3dCarte .tr.g,.v3dCarte .tr.d{top:9px;bottom:9px;width:var(--ep)}.v3dCarte .tr.g{left:calc(var(--ep) / -2);transform:rotateY(-90deg)}.v3dCarte .tr.d{right:calc(var(--ep) / -2);transform:rotateY(90deg)}
-.v3dCarte .tr.h,.v3dCarte .tr.b{left:9px;right:9px;height:var(--ep);background:linear-gradient(180deg,#cfcbc0,#f4f1ea 50%,#cfcbc0)}.v3dCarte .tr.h{top:calc(var(--ep) / -2);transform:rotateX(90deg)}.v3dCarte .tr.b{bottom:calc(var(--ep) / -2);transform:rotateX(-90deg)}
+.v3dCarte .tr.g,.v3dCarte .tr.d{top:9px;bottom:9px;width:var(--ep)}.v3dCarte .tr.g{left:calc(var(--ep) / -2 + 1px);transform:rotateY(-90deg)}.v3dCarte .tr.d{right:calc(var(--ep) / -2 + 1px);transform:rotateY(90deg)}
+.v3dCarte .tr.h,.v3dCarte .tr.b{left:9px;right:9px;height:var(--ep);background:linear-gradient(180deg,#cfcbc0,#f4f1ea 50%,#cfcbc0)}.v3dCarte .tr.h{top:calc(var(--ep) / -2 + 1px);transform:rotateX(90deg)}.v3dCarte .tr.b{bottom:calc(var(--ep) / -2 + 1px);transform:rotateX(-90deg)}
 .sommaire{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}.sommaire a{font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:99px;color:var(--ink);text-decoration:none;background:var(--card)}
 details.juridique{display:block}details.juridique summary{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:40px}details.juridique summary b{flex:1}details.juridique summary .bientot{margin:0}details.juridique ul{padding-left:18px}
 button.danger{border-color:#7A2B2B;color:#FFB4B4}
@@ -267,6 +267,7 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
 .kitItem{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}.kitTete{display:flex;align-items:center;gap:12px}.kitTete svg{color:var(--orange-text);flex:none}.kitTete h2{margin:0;font-size:18px}.kitItem ul{padding-left:18px;margin:6px 0}.astuce{border-left:3px solid var(--orange);padding-left:10px}
 .modeles{display:grid;gap:8px}.modele{display:flex;gap:12px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}.modele img,.modele .img{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#232B40;flex:none}.modele b{display:block}.modele>span>span.small{display:block}.modele .paye{display:inline-block;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-top:4px}
 .qrVideo{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:1}.qrVideo video{width:100%;height:100%;object-fit:cover}.qrCadre{position:absolute;inset:18%;border:3px solid var(--orange);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}.fcQr{display:flex;gap:12px;align-items:center;margin-top:10px}.fcQr svg{width:96px;height:96px;flex:none;background:#fff;border-radius:6px}
+.v3dCarte.dos .av,.v3dCarte.dos .reflet,.v3dCarte:not(.dos) .ar{visibility:hidden}
 </style>
 </head>
 <body>
@@ -319,7 +320,7 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
  </div>
  <div class="chiffres" id="bStats"></div>
  <div class="seg" id="bVue" role="group" aria-label="View"><button type="button" data-v="mine" aria-pressed="true">My cards <span class="nb" id="nbMine"></span></button><button type="button" data-v="watch" aria-pressed="false">Watchlist <span class="nb" id="nbWatch"></span></button><button type="button" data-v="binders" aria-pressed="false">Binders</button></div>
- <div class="recherche"><label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="bRech" type="search" placeholder="Player, set, year" aria-label="Search the library"></label><button type="button" id="bFiltres" class="btnFiltres" aria-label="Filters and sort" aria-expanded="false" aria-controls="bFiltresBloc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button></div>
+ <div class="recherche"><label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="bRech" type="search" placeholder="Player, set, year" aria-label="Search the library" autocomplete="off" autocorrect="off"></label><button type="button" id="bFiltres" class="btnFiltres" aria-label="Filters and sort" aria-expanded="false" aria-controls="bFiltresBloc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button></div>
  <div id="bFiltresBloc" hidden><div class="g3"><div><label for="bCat">Category</label><select id="bCat"><option value="">All</option></select></div><div id="bLigueBloc" hidden><label for="bLigue" class="lLigue">League</label><select id="bLigue"><option value="">All</option></select></div><div><label for="bFab">Maker</label><select id="bFab"><option value="">All</option></select></div><div><label for="bTri">Sort</label><select id="bTri"><option value="recent">Newest</option><option value="annee">Year</option><option value="note">Grade</option><option value="nom">Name</option><option value="valeur" disabled>Value (coming soon)</option></select></div></div>
   <span class="legende">Type</span><div class="chips" id="bType" role="group" aria-label="Card type"></div>
   <div class="g3"><div><label for="bNote">SPG grade</label><select id="bNote"><option value="">Any</option><option value="9.5">9.5 or more</option><option value="9">9 or more</option><option value="8">8 or more</option><option value="7">7 or more</option></select></div><div><label for="bValeur">Value</label><select id="bValeur" disabled><option>Coming soon</option></select></div></div></div>
@@ -339,7 +340,7 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
  <div id="mBuy">
  <div id="mSorties"></div>
  <p class="small" id="catInfo" style="margin:10px 0">Find a card, see who sells it, add it to your watchlist.</p>
- <label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="kRech" type="search" placeholder="Player, card, set, year" aria-label="Search the Market"></label>
+ <label class="champRech"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="kRech" type="search" placeholder="Player, card, set, year" aria-label="Search the Market" autocomplete="off" autocorrect="off"></label>
  <div class="chips filtres" role="group" aria-label="Filters">
   <select id="kCat" aria-label="Category"><option value="">All</option></select>
   <select id="kLigue" aria-label="League" hidden><option value="">League</option></select>
@@ -519,10 +520,10 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
    <optgroup label="Trading card games"><option>Digimon</option><option>Disney Lorcana</option><option>Dragon Ball</option><option>Flesh and Blood</option><option>Gundam</option><option>Magic: The Gathering</option><option>Naruto (Kayou)</option><option>One Piece</option><option>Pokémon</option><option>Riftbound</option><option>Saint Seiya</option><option>Star Wars: Unlimited</option><option>Union Arena</option><option>Weiss Schwarz</option><option>Yu-Gi-Oh!</option><option>Other TCG</option></optgroup>
    <optgroup label="Non-sport"><option>Marvel / comics</option><option>Movies and TV</option><option>Star Wars</option><option>Other non-sport</option></optgroup></select>
  <div id="aLigueBloc" hidden><label for="aLigue" class="lLigue">League / competition</label><select id="aLigue"></select></div>
- <label for="aNom">Player or character</label><input id="aNom" list="dlJoueurs">
- <div class="g2"><div><label for="aAn">Season / year</label><input id="aAn"></div><div><label for="aNum">Number</label><input id="aNum"></div></div>
- <label for="aSerie">Set</label><input id="aSerie" list="dlSeries">
- <label for="aVar">Variant</label><input id="aVar">
+ <label for="aNom">Player or character</label><input id="aNom" list="dlJoueurs" autocomplete="off" autocorrect="off">
+ <div class="g2"><div><label for="aAn">Season / year</label><input id="aAn" autocomplete="off" autocorrect="off"></div><div><label for="aNum">Number</label><input id="aNum" autocomplete="off" autocorrect="off"></div></div>
+ <label for="aSerie">Set</label><input id="aSerie" list="dlSeries" autocomplete="off" autocorrect="off">
+ <label for="aVar">Variant</label><input id="aVar" autocomplete="off" autocorrect="off">
  <div id="aLecture"></div>
  <div id="aCands"></div>
  <label for="aPoss">This card is</label><select id="aPoss"><option value="1">In my cards</option><option value="0">Watchlist (not mine)</option></select>
@@ -568,17 +569,17 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
   </select>
   <div id="fLigueBloc" hidden><label for="fLigue" class="lLigue">League / competition</label><select id="fLigue"></select></div>
   <p class="small wait" id="lectureInfo" aria-live="polite"></p><div id="lectureCands"></div>
-  <label for="fJoueur" id="lJoueur">Player or character</label><input id="fJoueur" list="dlJoueurs" placeholder="Type a name">
+  <label for="fJoueur" id="lJoueur">Player or character</label><input id="fJoueur" list="dlJoueurs" placeholder="Type a name" autocomplete="off" autocorrect="off">
   <div class="small" id="refInfo"></div>
-  <div class="g2"><div><label for="fSaison" id="lSaison">Season / year</label><input id="fSaison" placeholder="2023-24"></div><div><label for="fNumero" id="lNumero">Number</label><input id="fNumero" placeholder="136"></div></div>
-  <label for="fSerie" id="lSerie">Set</label><input id="fSerie" list="dlSeries" placeholder="Panini Prizm">
-  <div class="g2"><div><label for="fVariante" id="lVariante">Variant</label><input id="fVariante" placeholder="Base"></div><div id="bTirage"><label for="fTirage">Print run</label><input id="fTirage" placeholder="15/25"></div></div>
+  <div class="g2"><div><label for="fSaison" id="lSaison">Season / year</label><input id="fSaison" placeholder="2023-24" autocomplete="off" autocorrect="off"></div><div><label for="fNumero" id="lNumero">Number</label><input id="fNumero" placeholder="136" autocomplete="off" autocorrect="off"></div></div>
+  <label for="fSerie" id="lSerie">Set</label><input id="fSerie" list="dlSeries" placeholder="Panini Prizm" autocomplete="off" autocorrect="off">
+  <div class="g2"><div><label for="fVariante" id="lVariante">Variant</label><input id="fVariante" placeholder="Base" autocomplete="off" autocorrect="off"></div><div id="bTirage"><label for="fTirage">Print run</label><input id="fTirage" placeholder="15/25" autocomplete="off" autocorrect="off"></div></div>
   <label for="fStock">Card stock</label><select id="fStock"><option value="">Normal card</option><option value="decoupe">Die-cut (not a rectangle)</option><option value="transparent">Clear (acetate, plastic)</option><option value="metal">Metal</option></select>
-  <div class="g2"><div><label for="fStatut">This card is</label><select id="fStatut"><option>In my cards</option><option>Watchlist (not mine)</option></select></div><div><label for="fPrix">Asking or paid price</label><input id="fPrix" placeholder="120 CHF"></div></div>
-  <label for="fLieu">Place, seller</label><input id="fLieu">
+  <div class="g2"><div><label for="fStatut">This card is</label><select id="fStatut"><option>In my cards</option><option>Watchlist (not mine)</option></select></div><div><label for="fPrix">Asking or paid price</label><input id="fPrix" placeholder="120 CHF" autocomplete="off" autocorrect="off"></div></div>
+  <label for="fLieu">Place, seller</label><input id="fLieu" autocomplete="off" autocorrect="off">
   <fieldset style="border:1px solid var(--line);border-radius:10px;margin:14px 0 0;padding:4px 12px 12px"><legend class="small" style="padding:0 6px">Reference card: official grade, if graded or once returned</legend>
-   <div class="g2"><div><label for="fOrg">Company</label><select id="fOrg"><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option><option>TAG</option><option>Other</option></select></div><div><label for="fNote">Grade</label><input id="fNote" inputmode="decimal" placeholder="9"></div></div>
-   <label for="fCert">Certificate number</label><input id="fCert" inputmode="numeric" placeholder="optional"></fieldset>
+   <div class="g2"><div><label for="fOrg">Company</label><select id="fOrg"><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option><option>TAG</option><option>Other</option></select></div><div><label for="fNote">Grade</label><input id="fNote" inputmode="decimal" placeholder="9" autocomplete="off" autocorrect="off"></div></div>
+   <label for="fCert">Certificate number</label><input id="fCert" inputmode="numeric" placeholder="optional" autocomplete="off" autocorrect="off"></fieldset>
   <label for="fNotes">Notes</label><textarea id="fNotes"></textarea>
   <div class="barre" style="margin-top:16px;display:grid"><button type="submit" class="prim">Save to library</button><button type="button" id="btnJeter">Delete this scan</button></div>
  </form>

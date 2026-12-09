@@ -701,7 +701,7 @@ function initVue3d() {
   const sc = document.getElementById('v3dScene'), C = document.getElementById('v3dCarte'); if (!sc || !C) return;
   const R = C.querySelector('.reflet');
   let rx = -6, ry = 14, z = 1, px = 0, py = 0; const P = new Map(); let pinch = null, dernierTap = 0;
-  const maj = () => { C.style.transform = `translate(${px}px,${py}px) scale(${z}) rotateX(${rx}deg) rotateY(${ry}deg)`; const a = ((ry % 360) + 360) % 360; R.style.backgroundPosition = `${50 + (a > 180 ? a - 360 : a) * 1.2}% 0`; R.style.opacity = Math.cos(a * Math.PI / 180) > 0 ? 1 : 0; };
+  const maj = () => { C.style.transform = `translate(${px}px,${py}px) scale(${z}) rotateX(${rx}deg) rotateY(${ry}deg)`; const a = ((ry % 360) + 360) % 360; C.classList.toggle('dos', Math.cos(ry * Math.PI / 180) * Math.cos(rx * Math.PI / 180) < 0); R.style.backgroundPosition = `${50 + (a > 180 ? a - 360 : a) * 1.2}% 0`; R.style.opacity = Math.cos(a * Math.PI / 180) > 0 ? 1 : 0; };
   const borne = (v, a, b) => Math.max(a, Math.min(b, v));
   const reset = () => { rx = -6; ry = 14; z = 1; px = py = 0; C.classList.remove('glisse'); maj(); };
   sc.onpointerdown = e => { sc.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY }); C.classList.add('glisse');
