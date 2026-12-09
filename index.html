@@ -266,6 +266,7 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
 .dlg{max-width:340px;width:calc(100% - 40px);border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:18px}.dlg::backdrop{background:rgba(0,0,0,.6)}.dlg h2{margin:0 0 8px}.kitPro{margin:0 2px 12px;padding:10px 12px;border:1px solid var(--orange);border-radius:12px;font-size:14px;background:linear-gradient(180deg,#2B1A08,#1A1206)}.kitPro .lien{font-size:14px}
 .kitItem{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}.kitTete{display:flex;align-items:center;gap:12px}.kitTete svg{color:var(--orange-text);flex:none}.kitTete h2{margin:0;font-size:18px}.kitItem ul{padding-left:18px;margin:6px 0}.astuce{border-left:3px solid var(--orange);padding-left:10px}
 .modeles{display:grid;gap:8px}.modele{display:flex;gap:12px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}.modele img,.modele .img{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#232B40;flex:none}.modele b{display:block}.modele>span>span.small{display:block}.modele .paye{display:inline-block;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-top:4px}
+.qrVideo{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:1}.qrVideo video{width:100%;height:100%;object-fit:cover}.qrCadre{position:absolute;inset:18%;border:3px solid var(--orange);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}.fcQr{display:flex;gap:12px;align-items:center;margin-top:10px}.fcQr svg{width:96px;height:96px;flex:none;background:#fff;border-radius:6px}
 </style>
 </head>
 <body>
@@ -301,7 +302,9 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
  <p class="small" id="exportScan" hidden><button type="button" id="btnExportScan" style="min-height:44px;padding:4px 14px">Export scans (.zip)</button> <span id="nbExportScan"></span></p>
  <button type="button" class="lienVerif" id="lienVerif" aria-expanded="false" aria-controls="blocVerif"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Verify a certificate</button>
  <div id="blocVerif" class="panel" style="padding:4px 14px 14px" hidden>
-  <p class="small">Check a grading certificate: ours, or the certificate number of a graded slab.</p>
+  <p class="small">Check a grading certificate: ours, or a graded slab. Scan its QR code, or type the number.</p>
+  <button type="button" class="prim" id="btnQr" style="width:100%;margin-bottom:10px"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="3" height="3"/><rect x="13" y="8" width="3" height="3"/><rect x="8" y="13" width="3" height="3"/><path d="M13 13h3v3"/></svg>Scan the QR code</button>
+  <div id="qrZone" hidden><div class="qrVideo"><video id="qrVideo" playsinline muted></video><span class="qrCadre"></span></div><p class="small" id="qrInfo">Point the camera at the QR code of the certificate or of the slab label.</p><div class="barre"><button type="button" id="qrStop">Cancel</button></div></div>
   <div class="g2"><div><label for="cOrg">Company</label><select id="cOrg"><option value="app">SpiralGrade</option><option>PSA</option><option>BGS</option><option>SGC</option><option>CGC</option></select></div><div><label for="cNum">Certificate number</label><input id="cNum" inputmode="text" autocomplete="off"></div></div>
   <div class="barre"><button type="button" id="btnVerif">Verify</button></div><p class="small" id="verifRes" aria-live="polite"></p>
  </div>
@@ -594,6 +597,7 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
 <script src="zip.js"></script>
 <script src="noter.js"></script>
 <script src="ligues.js"></script>
+<script src="vendor/qrcode.min.js"></script>
 <script src="offre.js"></script>
 <script src="kit.js"></script>
 <script src="app.js"></script>

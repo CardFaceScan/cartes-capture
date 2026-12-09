@@ -161,6 +161,7 @@ let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
 const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche', sorties: '#sortiesFiche', groupe: '#groupeFiche', plans: '#plans', kit: '#kit' };
 let rafraichir = false;
 function onglet(t, empiler) {
+  if (qrFlux && t !== 'scan') qrArret();
   if (t === 'facturation') { onglet('compte', empiler); setTimeout(() => { const f = $('#facturation'); if (f) f.scrollIntoView(); }, 150); return; }
   if (!ONGLETS[t]) t = 'scan';
   if (t === 'catalogue') t = 'market'; // the catalogue is now searched from the Market tab
@@ -655,8 +656,11 @@ $('#aOk').onclick = async () => {
 /* ---------- Certificate of condition: a light sheet inside the dark app; "Save as PDF" prints only the sheet ---------- */
 const LOGO_CLAIR = '<svg viewBox="0 0 120 120" width="30" height="30" aria-hidden="true"><circle cx="60" cy="60" r="46" fill="none" stroke="#C9CED8" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="46" fill="none" stroke="#FFB224" stroke-width="9" pathLength="12" stroke-dasharray="0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 0.3 0.7 4.3" transform="rotate(-90 60 60)"/><circle cx="24.2" cy="89" r="7.5" fill="#FFB224"/><rect x="46" y="40" width="28" height="40" rx="3.5" fill="#0B1020"/><path d="M40 43V34H49M71 34H80V43M80 77V86H71M49 86H40V77" fill="none" stroke="#2B50E8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const libNote = n => { const L = window.LIBS_NOTE || []; const e = L.find(([v]) => n >= v); return e ? e[1] : ''; };
+const numCert = s => 'SG-' + String(s.id).replace(/[^a-z0-9]/gi, '').slice(-8).toUpperCase();
+const lienVerif = num => location.origin + location.pathname + '?verif=' + encodeURIComponent(num);
+function qrSvg(texte) { try { const q = qrcode(0, 'M'); q.addData(texte); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; } }
 function ouvrirCertificat(x, s, r) {
-  const N = (s && s.notes) || {}, g = noteScan(s), num = 'SG-' + String(s.id).replace(/[^a-z0-9]/gi, '').slice(-8).toUpperCase();
+  const N = (s && s.notes) || {}, g = noteScan(s), num = numCert(s);
   const date = new Date(s.cree).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const sous = [x.champs.saison, x.champs.serie, x.champs.numero && '#' + x.champs.numero, x.champs.variante].filter(Boolean).join(' · ') || (r ? libelleRef(r) : '');
   const imgs = s.images ? s.images.slice(0, 2).map((b, i) => `<img alt="${i ? 'Back' : 'Front'}" src="${url(b)}">`).join('') : '';
@@ -672,12 +676,12 @@ function ouvrirCertificat(x, s, r) {
      ${N.psa ? `<dt>PSA style</dt><dd>≈ ${esc(N.psa.note)}</dd>` : ''}${N.bgs != null ? `<dt>BGS style</dt><dd>≈ ${esc(N.bgs)}</dd>` : ''}
      <dt>Scan</dt><dd>360 Scan, ${s.images && s.images.length > 1 ? 'front and back' : 'front'}</dd>
      <dt>Card fingerprint</dt><dd>${s.empreinte ? 'Recorded' : 'Not recorded'}</dd></dl>
-    <p class="fcVerif">Estimate made from photos on our own scale, aligned with PSA and BGS. Not an official grade. Online verification of this number comes with the online library.</p>
+    <div class="fcQr">${qrSvg(lienVerif(num))}<p class="fcVerif">Scan to verify, or enter No. <span style="white-space:nowrap">${esc(num)}</span> in SpiralGrade → Verify a certificate. Estimate made from photos on our own scale, aligned with PSA and BGS. Not an official grade.</p></div>
    </article>
    <div class="barre" style="display:grid"><button type="button" class="prim" id="certPartager">Share the certificate</button><button type="button" id="certPdf">Save as PDF</button></div>`;
   $('#certPdf').onclick = () => window.print();
   $('#certPartager').onclick = async () => {
-    const t = `SpiralGrade certificate ${num}: ${nomEx(x) || 'card'}${sous ? ' (' + sous + ')' : ''}, grade ${g ?? '—'} ${g != null ? libNote(g) : ''} · ${sn.map(([l, v]) => `${l} ${v ?? '—'}`).join(', ')}.`;
+    const t = `SpiralGrade certificate ${num} (verify: ${lienVerif(num)}): ${nomEx(x) || 'card'}${sous ? ' (' + sous + ')' : ''}, grade ${g ?? '—'} ${g != null ? libNote(g) : ''} · ${sn.map(([l, v]) => `${l} ${v ?? '—'}`).join(', ')}.`;
     try { if (navigator.share) await navigator.share({ title: 'SpiralGrade certificate', text: t }); else { await navigator.clipboard.writeText(t); $('#certPartager').textContent = 'Copied'; } } catch (e) {}
   };
   onglet('certif', true);
@@ -854,13 +858,59 @@ $('#btnVerif').onclick = async () => {
   const org = $('#cOrg').value, n = $('#cNum').value.trim(), out = $('#verifRes');
   if (!n) { out.textContent = 'Enter the certificate number.'; return; }
   if (org === 'app') {
-    const s = await DB.get(n); const x = s && (await tous('exemplaires')).find(e => (e.scans || []).includes(n));
-    out.innerHTML = s && noteScan(s) != null ? `Certificate found on this phone: ${esc(x ? nomEx(x) : 'card')}, grade ${esc(noteScan(s))}, scanned ${esc(String(s.cree).slice(0, 10))}.` : 'Not found on this phone. Online verification of our certificates comes with the online library.';
+    const N = n.toUpperCase(), s = (await DB.get(n)) || (await tous('cartes')).find(c => numCert(c) === N); const x = s && (await tous('exemplaires')).find(e => (e.scans || []).includes(s.id));
+    out.innerHTML = s && noteScan(s) != null ? `Certificate found on this phone: ${esc(x ? nomEx(x) : 'card')}, grade ${esc(noteScan(s))}, scanned ${esc(String(s.cree).slice(0, 10))}.` : 'Not found on this phone. Checking certificates made on other phones comes with the online library.';
     return;
   }
   if (org === 'PSA') { out.innerHTML = `Opening the PSA certificate page in your browser.`; window.open('https://www.psacard.com/cert/' + encodeURIComponent(n), '_blank', 'noopener'); return; }
   out.textContent = `For ${org}, check the number on the company's website. Fake-slab checks come with the graded-card scan.`;
 };
+
+/* ---------- Verify: scan a QR code (our certificate, or the label of a PSA, BGS, SGC or CGC slab) ---------- */
+var qrFlux = null, qrBoucle = null;
+function lireQr(t) {
+  t = String(t || '').trim(); let m;
+  if ((m = /[?&]verif=([^&#]+)/.exec(t))) return { org: 'app', num: decodeURIComponent(m[1]) };
+  if ((m = /psacard\.com\/cert\/(\d+)/i.exec(t))) return { org: 'PSA', num: m[1] };
+  if ((m = /beckett\.com.*?(\d{6,})/i.exec(t))) return { org: 'BGS', num: m[1] };
+  if ((m = /gosgc\.com.*?(\d{6,})/i.exec(t))) return { org: 'SGC', num: m[1] };
+  if ((m = /cgccards\.com.*?(\d{6,})/i.exec(t))) return { org: 'CGC', num: m[1] };
+  if ((m = /^SG-[A-Z0-9]+$/i.exec(t))) return { org: 'app', num: t };
+  if ((m = /(\d{6,})/.exec(t))) return { org: null, num: m[1] };
+  return null;
+}
+function qrArret() { clearInterval(qrBoucle); qrBoucle = null; if (qrFlux) qrFlux.getTracks().forEach(t => t.stop()); qrFlux = null; $('#qrZone').hidden = true; $('#btnQr').hidden = false; }
+async function qrDecodeur() {
+  if ('BarcodeDetector' in window) { try { if ((await BarcodeDetector.getSupportedFormats()).includes('qr_code')) { const d = new BarcodeDetector({ formats: ['qr_code'] }); return async v => { const r = await d.detect(v); return r[0] && r[0].rawValue; }; } } catch (e) {} }
+  if (!window.jsQR) await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'vendor/jsQR.min.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+  const c = document.createElement('canvas'), cx = c.getContext('2d', { willReadFrequently: true });
+  return async v => { const w = Math.min(800, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth); if (!w || !h) return null; c.width = w; c.height = h; cx.drawImage(v, 0, 0, w, h); const r = jsQR(cx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' }); return r && r.data; };
+}
+$('#btnQr').onclick = async () => {
+  $('#verifRes').textContent = '';
+  try { qrFlux = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } }); }
+  catch (e) { $('#verifRes').textContent = 'Camera unavailable: type the number instead.'; return; }
+  $('#qrZone').hidden = false; $('#btnQr').hidden = true;
+  const v = $('#qrVideo'); v.srcObject = qrFlux; await v.play().catch(() => {});
+  let lire; try { lire = await qrDecodeur(); } catch (e) { qrArret(); $('#verifRes').textContent = 'QR reading is not available here: type the number instead.'; return; }
+  let occupe = false;
+  qrBoucle = setInterval(async () => {
+    if (occupe || !qrFlux) return; occupe = true;
+    try {
+      const t = await lire(v); if (!t) return;
+      const r = lireQr(t);
+      if (!r) { $('#qrInfo').textContent = 'This QR code is not a certificate. Try again or type the number.'; return; }
+      qrArret(); if (r.org) $('#cOrg').value = r.org; $('#cNum').value = r.num; $('#btnVerif').click();
+    } catch (e) {} finally { occupe = false; }
+  }, 250);
+};
+$('#qrStop').onclick = qrArret;
+/* A certificate QR code opens the app with ?verif=SG-…: show the result straight away. */
+(() => {
+  const m = /[?&]verif=([^&#]+)/.exec(location.search); if (!m) return;
+  history.replaceState(null, '', location.pathname);
+  setTimeout(() => { onglet('scan'); $('#blocVerif').hidden = false; $('#lienVerif').setAttribute('aria-expanded', 'true'); $('#cOrg').value = 'app'; $('#cNum').value = decodeURIComponent(m[1]); $('#btnVerif').click(); $('#blocVerif').scrollIntoView(); }, 600);
+})();
 
 /* ---------- Game catalogues to download (open data, see catalogues/LICENCES.md) ---------- */
 let LISTE_CAT = null;
