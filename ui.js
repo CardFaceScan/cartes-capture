@@ -26,11 +26,11 @@
   /* ---- Scan depth: Standard / Deep / Pro (Pro includes Deep). Source: #approfondi, #scanPro ---- */
   const INFO = { standard: 'Each side: overview, 4 corners, 4 edges, a circle with the light on, low-light views.',
     deep: 'Test: after each side, extra views from low angles to reveal creases and edge damage (about 2 more minutes per side).',
-    pro: 'Test: Deep, then the phone on a stand, an LED lamp moved around and behind the card, then a UV lamp (about 5 more minutes per side).' };
+    pro: 'Deep, then the phone held still above the card, an LED lamp moved around it, then a UV lamp (about 5 more minutes per side).' };
   function majProfondeur() {
     const a = $('#approfondi'), p = $('#scanPro'); if (!a || !p) return;
     let t = false; try { t = localStorage.getItem('modeTest') === '1'; } catch (e) {}
-    const k = t || p.checked ? 'pro' : a.checked ? 'deep' : 'standard'; $('#profondeur').classList.toggle('verrou', t);
+    const k = t || p.checked ? 'pro' : a.checked ? 'deep' : 'standard'; $('#profondeur').classList.toggle('verrou', t); if ($('#kitPro')) $('#kitPro').hidden = k !== 'pro';
     if (t) { document.querySelectorAll('#profondeur [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === 'pro')); $('#profondeurInfo').textContent = 'Test mode is on: every scan takes all the views (Standard, Deep and Pro). Turn it off in Account → Scan settings.'; if ($('#prixNiveau')) $('#prixNiveau').hidden = true; return; }
     document.querySelectorAll('#profondeur [data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === k));
     $('#profondeurInfo').textContent = INFO[k];

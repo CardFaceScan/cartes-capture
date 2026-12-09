@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.47';
+const APP_VERSION = 'v11.48';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -30,6 +30,7 @@ async function demanderOrientation() {
 const diagActif = () => modeTest() || lireOpt('diag', true);
 let type = 'carte', flux = null, piste = null, boucle = null, enCours = false, lampeDispo = false, lampe = false;
 let S = null; // scan in progress
+let camInfo = null; // what the camera can do, measured when it opens (no need to ask the phone model)
 
 /* ---------- Local storage (IndexedDB) ---------- */
 const DB = {
@@ -143,6 +144,14 @@ async function ouvrirCamera() {
   catch (e) { $('#errCam').textContent = e && e.name === 'NotAllowedError' ? 'Camera access denied: allow it in Settings → Safari → Camera, then try again.' : 'Camera unavailable: ' + (e.message || e.name); return false; }
   piste = flux.getVideoTracks()[0];
   try { const cap = piste.getCapabilities ? piste.getCapabilities() : {}; lampeDispo = !!cap.torch; } catch (e) { lampeDispo = false; }
+  try {
+    const cap = piste.getCapabilities ? piste.getCapabilities() : {}, st = piste.getSettings ? piste.getSettings() : {};
+    camInfo = { largeur: st.width || null, hauteur: st.height || null, largeur_max: cap.width && cap.width.max || null, hauteur_max: cap.height && cap.height.max || null,
+      focus: cap.focusMode || null, torche: !!cap.torch, zoom_max: cap.zoom && cap.zoom.max || null, ips: st.frameRate || null, modele: null, plateforme: null };
+    if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']).then(h => { camInfo.modele = h.model || null; camInfo.plateforme = (h.platform || '') + ' ' + (h.platformVersion || ''); }).catch(() => {});
+    else if (/iPhone|iPad/.test(navigator.userAgent)) camInfo.modele = /iPad/.test(navigator.userAgent) ? 'iPad' : 'iPhone (model not given by the browser)';
+    try { localStorage.setItem('camInfo', JSON.stringify(camInfo)); } catch (e) {}
+  } catch (e) { camInfo = null; }
   $('#btnLampe').hidden = !lampeDispo; lampe = false; majLampe();
   const v = $('#video'); v.srcObject = flux; await v.play().catch(() => {});
   return true;
@@ -1024,7 +1033,7 @@ function enregistrement(champs) {
   return { id: S.idFiche, type, cree: new Date(S.debut).toISOString(), faces: R2.faces, images: R2.images, mini: R2.minis, surfaces: R2.surfaces, coins: R2.coins, bords: R2.bords,
     notes: R2.notes, champs, lecture: R2.lecture || null, centrage: R2.centrage, capture: R2.capture, incomplet: R2.incomplet, brut: R2.brut, diag: R2.diag, version_app: APP_VERSION,
     annotes: R2.annotes || {}, mesures: R2.mesures || null, empreinte: R2.empreinte || null,
-    a_noter: S.aNoter || 'carte', test: S.test || null, niveau_scan: niveauScan(), paiement: paiementS(), signature: S.aNoter && S.aNoter !== 'carte' ? { photos: (S.sig || []).map(x => ({ nom: x.nom, blob: x.blob, lampe: x.lampe, angle: x.angle })), note: null, authenticite: null, statut: 'coming soon' } : null };
+    a_noter: S.aNoter || 'carte', test: S.test || null, niveau_scan: niveauScan(), paiement: paiementS(), appareil: camInfo ? { ...camInfo, nettete_recto: S.netRecto ?? null, ecran: [screen.width, screen.height, devicePixelRatio] } : null, signature: S.aNoter && S.aNoter !== 'carte' ? { photos: (S.sig || []).map(x => ({ nom: x.nom, blob: x.blob, lampe: x.lampe, angle: x.angle })), note: null, authenticite: null, statut: 'coming soon' } : null };
 }
 
 /* Confidence of each sub-grade, from what could actually be measured, and the step to redo when it is low. */

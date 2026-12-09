@@ -158,7 +158,7 @@ function trouverRef(ch) {
 
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
-const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche', sorties: '#sortiesFiche', groupe: '#groupeFiche', plans: '#plans' };
+const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche', sorties: '#sortiesFiche', groupe: '#groupeFiche', plans: '#plans', kit: '#kit' };
 let rafraichir = false;
 function onglet(t, empiler) {
   if (t === 'facturation') { onglet('compte', empiler); setTimeout(() => { const f = $('#facturation'); if (f) f.scrollIntoView(); }, 150); return; }
@@ -167,11 +167,11 @@ function onglet(t, empiler) {
   if (empiler) { const cur = document.querySelector('.onglet:not([hidden])'); if (cur && !(cur.dataset.onglet === t && rafraichir)) pile.push(cur.dataset.onglet); } else if (['library', 'market', 'scan', 'learn', 'games'].includes(t)) pile = [];
   document.querySelectorAll('.onglet').forEach(e => e.hidden = e !== $(ONGLETS[t]));
   $('#vue').hidden = true; $('#fiche').hidden = true;
-  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente', 'joueur', 'set', 'sorties', 'groupe', 'plans'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
+  const racine = t === 'guidescan' ? 'scan' : ['copie', 'ref', 'ajout', 'compte', 'certif', 'jeu', 'vente', 'joueur', 'set', 'sorties', 'groupe', 'plans', 'kit'].includes(t) ? (pile.find(x => ['library', 'market', 'scan', 'learn', 'games'].includes(x)) || 'library') : t;
   document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (b.dataset.tab === racine) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   if (libere && ['library', 'market', 'ref', 'copie', 'compte'].includes(t)) { rechargerSiLibere().then(() => onglet(t)); return; }
   if (t === 'learn') renderStats();
-  if (t === 'library') renderBiblio(); if (t === 'market') { renderCatalogue(); renderSortiesBloc(); } if (t === 'compte') renderCompte(); if (t === 'plans' && window.Offre) Offre.renderPlans($('#plans')); if (t === 'scan') { bandeauCertif(); bandeauPaiement(); if (window.Capture) Capture.renderListe(); }
+  if (t === 'library') renderBiblio(); if (t === 'market') { renderCatalogue(); renderSortiesBloc(); } if (t === 'compte') renderCompte(); if (t === 'plans' && window.Offre) Offre.renderPlans($('#plans')); if (t === 'kit' && window.Kit) Kit.renderKit($('#kit')); if (t === 'scan') { bandeauCertif(); bandeauPaiement(); if (window.Capture) Capture.renderListe(); }
   try { localStorage.setItem('onglet', ['library', 'market', 'scan', 'learn', 'games'].includes(t) ? t : racine); } catch (e) {}
   scrollTo(0, 0);
 }
@@ -928,6 +928,7 @@ async function renderCompte() {
   if (window.Vision) { const v = Vision.charges(), k = Object.keys(v); if (k.length) $('#catDonnees').textContent += ' Picture recognition: ' + k.map(x => `${x} ${v[x].toLocaleString('en')} cards`).join(', ') + '.'; }
   renderJeux($('#jeuxCompte'));
   if (window.Offre) Offre.renderFacturation($('#facturationBloc'));
+  try { const c = JSON.parse(localStorage.getItem('camInfo') || 'null'); if (c) $('#camInfo').textContent = [c.modele, c.largeur && `${c.largeur}×${c.hauteur} video` + (c.largeur_max ? ` (up to ${c.largeur_max}×${c.hauteur_max})` : ''), c.focus ? (c.focus.includes('continuous') ? 'autofocus' : 'focus: ' + c.focus.join('/')) : null, c.torche ? 'light' : 'no light control', c.zoom_max > 1 ? `zoom ×${c.zoom_max}` : null].filter(Boolean).join(' · ') + '. Used to check that scans are sharp enough.'; } catch (e) {}
   [['consPhotos', '1'], ['consStats', '0']].forEach(([k, d]) => { const c = $('#' + k); let v = d; try { v = localStorage.getItem(k) ?? d; } catch (e) {} c.checked = v === '1'; c.onchange = () => { try { localStorage.setItem(k, c.checked ? '1' : '0'); } catch (e) {} }; });
   { let v = '0'; try { v = localStorage.getItem('billingPreview') || '0'; } catch (e) {} $('#billingPreview').checked = v === '1'; }
   if (window.Capture) { Capture.renderListe(); $('#versionApp').textContent = 'App version ' + Capture.version; }

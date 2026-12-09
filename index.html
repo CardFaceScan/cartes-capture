@@ -263,6 +263,9 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
 .verrou>*:not(.globale):not(.paywall):not(h2){filter:blur(7px);pointer-events:none;user-select:none}#fiche.verrouFiche #coinsZoom,#fiche.verrouFiche .defauts{filter:blur(7px);pointer-events:none}
 .badge.b-lock{background:#2B1A08;color:var(--orange-text);border:1px solid var(--orange)}
 #bandeauPaiement{border:1px solid var(--orange);border-radius:14px;margin:0 0 12px}
+.kitPro{margin:0 2px 12px;padding:10px 12px;border:1px solid var(--orange);border-radius:12px;font-size:14px;background:linear-gradient(180deg,#2B1A08,#1A1206)}.kitPro .lien{font-size:14px}
+.kitItem{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}.kitTete{display:flex;align-items:center;gap:12px}.kitTete svg{color:var(--orange-text);flex:none}.kitTete h2{margin:0;font-size:18px}.kitItem ul{padding-left:18px;margin:6px 0}.astuce{border-left:3px solid var(--orange);padding-left:10px}
+.modeles{display:grid;gap:8px}.modele{display:flex;gap:12px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}.modele img,.modele .img{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#232B40;flex:none}.modele b{display:block}.modele .paye{display:inline-block;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -289,6 +292,7 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
  <div class="selecteur"><span class="legende" id="lgNiveau">Scan level</span><div class="seg" id="profondeur" role="group" aria-labelledby="lgNiveau"><button type="button" data-p="standard" aria-pressed="true">Standard</button><button type="button" data-p="deep" aria-pressed="false">Deep</button><button type="button" data-p="pro" aria-pressed="false">Pro · lamp + UV</button></div></div>
  <div id="connusBloc" class="selecteur" hidden><label class="legende" for="connus">Known defects (test mode)</label><textarea id="connus" rows="2" placeholder="e.g. top-left corner whitened on the front, light scratch in the middle of the back. Leave empty if none."></textarea></div>
  <p class="small" id="profondeurInfo" style="margin:-4px 2px 4px"></p>
+ <p class="kitPro" id="kitPro" hidden><b>Pro needs a small kit:</b> a phone stand, an LED lamp and a UV lamp. <button type="button" class="lien" data-va="kit">See the kit</button></p>
  <p class="small prixNiveau" id="prixNiveau"><span></span> <button type="button" class="lien" data-va="plans">See plans</button></p>
  <button type="button" class="prim" id="btnScan" style="width:100%"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8.5" y="7.5" width="7" height="9" rx="1"/></svg>Start 360 Scan</button>
  
@@ -454,6 +458,8 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
   <label class="ligne interrupteur" for="guides"><div><b>Step instructions</b><span>Before each step of the scan, a sketch shows how to hold the phone and the card</span></div><input type="checkbox" id="guides" role="switch"></label>
   <label class="ligne interrupteur" for="modeTest"><div><b>Test mode (all views)</b><span>Every scan takes all the views (Standard, Deep and Pro), keeps the raw photos and asks for the defects you already know</span></div><input type="checkbox" id="modeTest" role="switch"></label>
   <label class="ligne interrupteur" for="diag"><div><b>Diagnostic mode</b><span>Also keep all the raw photos of each scan, to improve the grading (heavier)</span></div><input type="checkbox" id="diag" role="switch"></label>
+  <button type="button" class="ligne" data-va="kit"><div><b>Pro kit</b><span>Stand, LED lamp, UV lamp: what to get</span></div><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  <div class="ligne"><div><b>Your camera</b><span id="camInfo">Measured at the first scan.</span></div></div>
   <label class="ligne interrupteur" for="billingPreview"><div><b>Billing preview</b><span>Try the plans and the pay-per-card screens: Deep and Pro results wait for a simulated payment. Nothing is ever charged.</span></div><input type="checkbox" id="billingPreview" role="switch"></label>
  </div>
  <h2 class="titreGroupe">Catalogues</h2>
@@ -494,6 +500,7 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
 </section>
 
 <section id="plans" class="ecran onglet" data-onglet="plans" hidden></section>
+<section id="kit" class="ecran onglet" data-onglet="kit" hidden></section>
 <section id="copie" class="ecran onglet" data-onglet="copie" hidden></section>
 <section id="certificat" class="ecran onglet" data-onglet="certif" hidden></section>
 <section id="vente" class="ecran onglet" data-onglet="vente" hidden></section>
@@ -588,6 +595,7 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
 <script src="noter.js"></script>
 <script src="ligues.js"></script>
 <script src="offre.js"></script>
+<script src="kit.js"></script>
 <script src="app.js"></script>
 <script src="guides.js"></script>
 <script src="capture.js"></script>
