@@ -95,7 +95,7 @@
     const ch = (x && x.champs) || s.champs || {}, N = s.notes || {};
     const note = N.notre ? N.notre.note : (N.finale ?? N.globale ?? (N.provisoire && N.provisoire.note) ?? null);
     const num = 'SG-' + String(s.id).replace(/[^a-z0-9]/gi, '').slice(-8).toUpperCase();
-    return { ch, N, note, num, nom: ch.joueur || 'Card', sous: [ch.saison, ch.serie, ch.numero && '#' + ch.numero, ch.variante, ch.tirage && '/' + String(ch.tirage).replace(/^.*\//, '')].filter(Boolean).join(' · '),
+    return { ch, N, note, num, nom: ch.joueur || 'Card', sous: [ch.saison, [ch.marque && !String(ch.serie || '').toLowerCase().startsWith(String(ch.marque).toLowerCase()) ? ch.marque : '', ch.serie].filter(Boolean).join(' '), ch.insert, ch.numero && '#' + ch.numero, ch.variante, ch.langue, ch.tirage && '/' + String(ch.tirage).replace(/^.*\//, '')].filter(Boolean).join(' · '),
       date: new Date(s.cree).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), niveau: NIV[s.niveau_scan] || '360 scan',
       lien: location.origin + location.pathname + '?verif=' + encodeURIComponent(num) };
   }
@@ -249,11 +249,19 @@
     return D.output('blob');
   }
 
+  /* Show the PDF: a window opened at the tap (before the PDF is made, so the phone does not block it), then filled with
+     the document; the phone's PDF viewer has its own share / save button. Without a window: share sheet or download. */
+  const fenetre = () => { try { const w = window.open('', '_blank'); if (w) { try { w.document.write('<!doctype html><title>SpiralGrade</title><body style="background:#0B1020;color:#fff;font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0">Making the PDF…</body>'); } catch (e) {} } return w; } catch (e) { return null; } };
+  async function montrer(blob, nom, w) {
+    const url = URL.createObjectURL(new File([blob], nom, { type: 'application/pdf' }));
+    if (w && !w.closed) { try { w.location.href = url; return; } catch (e) {} }
+    return partager(blob, nom);
+  }
   /* share (phone) or download (computer) */
   async function partager(blob, nom) {
     try { const f = new File([blob], nom, { type: 'application/pdf' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: nom }); return; } } catch (e) { if (e.name === 'AbortError') return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
   const nomFichier = (s, x, quoi) => { const I = infos(s, x); return `SpiralGrade-${quoi}-${(I.nom || 'card').replace(/[^\w\-]+/g, '-').replace(/-+/g, '-').slice(0, 40)}-${I.num}.pdf`; };
-  window.Rapport = { rapport, certificat, partager, nomFichier };
+  window.Rapport = { rapport, certificat, partager, montrer, fenetre, nomFichier };
 })();

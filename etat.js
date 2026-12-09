@@ -261,6 +261,63 @@
     return out;
   }
 
+  /* Edge refinement: the outline found on a reduced picture can be a few millimetres off (a dark card border on a dark mat,
+     a printed line taken for the edge). The card is straightened with a wide margin, each side is looked for again across
+     that margin at many points (strongest light/colour step), a straight line is fitted through them (median slopes),
+     and the corrected corners are mapped back onto the photo. A side is only moved when most points agree. */
+  function affiner(img, quad, paysage, opts = {}) {
+    const cw = paysage ? 560 : 400, ch = paysage ? 400 : 560, mg = 0.07, mx = Math.round(cw * mg), my = Math.round(ch * mg), W = cw + 2 * mx, H = ch + 2 * my;
+    const srcC = opts.source || Analyse.canvasFrom(img, 2400);
+    const R = redresser(img, quad, paysage, { largeur: cw, hauteur: ch, marge: mg, source: srcC });
+    const d = R.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+    const L = new Float32Array(W * H), U = new Float32Array(W * H), V = new Float32Array(W * H);
+    for (let i = 0, j = 0; j < L.length; i += 4, j++) { const r = d[i], g = d[i + 1], b = d[i + 2]; L[j] = 0.299 * r + 0.587 * g + 0.114 * b; U[j] = r - g; V[j] = b - (r + g) / 2; }
+    const at = (A, x, y) => A[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
+    // side k: 0 top, 1 right, 2 bottom, 3 left. Profile from the photo border inward, across [0, 2*margin].
+    const cotes = [];
+    for (let k = 0; k < 4; k++) {
+      const horiz = k % 2 === 0, Ls = horiz ? cw : ch, m = horiz ? my : mx, N = 28, pts = [];
+      for (let n = 0; n < N; n++) {
+        const s = (horiz ? mx : my) + Ls * (0.12 + 0.76 * n / (N - 1));
+        let best = -1, bp = null; const prof = [];
+        for (let t = 0; t < 2 * m; t++) {
+          // average over a short segment along the side (3 px) to calm the mat texture
+          let l = 0, u = 0, v = 0;
+          for (let e = -2; e <= 2; e++) {
+            const x = horiz ? Math.round(s + e) : (k === 1 ? W - 1 - t : t), y = horiz ? (k === 2 ? H - 1 - t : t) : Math.round(s + e);
+            l += at(L, x, y); u += at(U, x, y); v += at(V, x, y);
+          }
+          prof.push([l / 5, u / 5, v / 5]);
+        }
+        // the card edge is the FIRST strong step met coming from the mat (printed lines further in can be stronger)
+        const G = []; for (let t = 2; t < prof.length - 2; t++) { const a = prof[t - 2], b = prof[t + 2]; G[t] = Math.abs(b[0] - a[0]) + 0.6 * Math.abs(b[1] - a[1]) + 0.6 * Math.abs(b[2] - a[2]); }
+        const gmax = Math.max(...G.filter(v => v != null));
+        for (let t = 3; t < prof.length - 3; t++) if (G[t] >= 0.5 * gmax && G[t] >= G[t - 1] && G[t] >= G[t + 1]) { best = G[t]; bp = t; break; }
+        if (bp != null && best > 12) pts.push([s, bp]);
+      }
+      if (pts.length < N * 0.5) { cotes.push(null); continue; }
+      // robust line t = a*s + b: median of pairwise slopes, then median intercept; keep if most points are close
+      const pentes = []; for (let i = 0; i < pts.length; i++) for (let j = i + 3; j < pts.length; j += 3) pentes.push((pts[j][1] - pts[i][1]) / (pts[j][0] - pts[i][0]));
+      pentes.sort((p, q) => p - q); const a = pentes[pentes.length >> 1] || 0;
+      const bs = pts.map(([s, t]) => t - a * s).sort((p, q) => p - q), b = bs[bs.length >> 1];
+      const proches = pts.filter(([s, t]) => Math.abs(t - (a * s + b)) <= 2.5).length / pts.length;
+      const decal = Math.abs(a * ((horiz ? mx : my) + Ls / 2) + b - m);
+      cotes.push(proches >= 0.6 && Math.abs(a) < 0.08 && decal < m * 0.9 ? { a, b, proches } : null);
+    }
+    // lines in straightened coordinates, missing sides keep the expected place
+    const ligne = k => { const c = cotes[k], horiz = k % 2 === 0; const a = c ? c.a : 0, b = c ? c.b : (horiz ? my : mx);
+      // convert "t from the border" to absolute coordinate as a function of s
+      if (k === 0) return { h: true, f: x => a * x + b }; if (k === 2) return { h: true, f: x => H - 1 - (a * x + b) };
+      if (k === 3) return { h: false, f: y => a * y + b }; return { h: false, f: y => W - 1 - (a * y + b) }; };
+    const inter = (lh, lv) => { let x = lv.f(H / 2), y = lh.f(x); for (let i = 0; i < 6; i++) { x = lv.f(y); y = lh.f(x); } return [x, y]; };
+    const T = ligne(0), Rr = ligne(1), Bo = ligne(2), Le = ligne(3);
+    const coinsR = [inter(T, Le), inter(T, Rr), inter(Bo, Rr), inter(Bo, Le)];
+    const k = srcC.width / (img.naturalWidth || img.width);
+    const hm = homographie([[mx, my], [mx + cw, my], [mx + cw, my + ch], [mx, my + ch]], quad.map(([x, y]) => [x * k, y * k]));
+    const versPhoto = ([x, y]) => { const z = hm[6] * x + hm[7] * y + 1; return [(hm[0] * x + hm[1] * y + hm[2]) / z / k, (hm[3] * x + hm[4] * y + hm[5]) / z / k]; };
+    return { quad: coinsR.map(versPhoto), cotes: cotes.map(c => c ? +c.proches.toFixed(2) : null) };
+  }
+
   /* Proposition de cadre intérieur : première ligne de contraste régulier en partant du bord. */
   function proposerInterieur(card) {
     const w = card.width, h = card.height, d = card.getContext('2d').getImageData(0, 0, w, h).data;
@@ -315,5 +372,5 @@
     return { gd: part(g, d), hb: part(h, b), g, d, h, b, cote_gd: g >= d ? 'gauche' : 'droite', cote_hb: h >= b ? 'haut' : 'bas' };
   }
 
-  window.Etat = { homographie, detecter, coin, formatReel, _bord: bord, _gris: grisFlou, redresser, proposerInterieur, coins, plafondRecto, plafondVerso, ratios };
+  window.Etat = { homographie, detecter, affiner, coin, formatReel, _bord: bord, _gris: grisFlou, redresser, proposerInterieur, coins, plafondRecto, plafondVerso, ratios };
 })();

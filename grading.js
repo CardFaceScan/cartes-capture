@@ -91,7 +91,19 @@
       const a = partBlanc(Math.round(x), Math.round(x + s), Math.round(y), Math.round(y + bande)) + partBlanc(Math.round(x), Math.round(x + bande), Math.round(y), Math.round(y + s));
       return Math.max(0, a / 2 - ref);
     });
-    return { coins, bords, usure, blancCoins, bordureClaire, ref, carteRef, refS, contraste, seuil, rect: { mx, my, W, H, Wt, Ht } };
+    // where the card's own border is about the colour of the mat (a dark foil card on a dark mat), the outline cannot be
+    // told from the photo: such a corner or side is "not measurable" here (close-ups decide), not a defect
+    // share of pixels clearly different from the mat in a patch that is card for sure (just inside the corner / the side)
+    const partCarte = (x0, y0, x1, y1) => { let n = 0, c = 0; for (let y = Math.round(Math.min(y0, y1)); y < Math.max(y0, y1); y += 2) for (let x = Math.round(Math.min(x0, x1)); x < Math.max(x0, x1); x += 2) { n++; if (d2(px(x, y), fondLocal(x, y)) > seuil) c++; } return n ? c / n : 1; };
+    const a1c = unit * 0.03, a2c = unit * 0.08;
+    const cCoins = [[mx, my, 1, 1], [mx + W - 1, my, -1, 1], [mx + W - 1, my + H - 1, -1, -1], [mx, my + H - 1, 1, -1]].map(([x0, y0, sx, sy]) => partCarte(x0 + sx * a1c, y0 + sy * a1c, x0 + sx * a2c, y0 + sy * a2c));
+    const cBords = [0, 1, 2, 3].map(k => { const h = k % 2 === 0, e1 = unit * 0.02, e2 = unit * 0.05;
+      if (k === 0) return partCarte(mx + W * 0.2, my + e1, mx + W * 0.8, my + e2); if (k === 2) return partCarte(mx + W * 0.2, my + H - e2, mx + W * 0.8, my + H - e1);
+      if (k === 3) return partCarte(mx + e1, my + H * 0.2, mx + e2, my + H * 0.8); return partCarte(mx + W - e2, my + H * 0.2, mx + W - e1, my + H * 0.8); });
+    const lisible = v => v >= 0.85;
+    for (let i = 0; i < 4; i++) if (!lisible(cCoins[i])) { coins[i] = null; blancCoins[i] = 0; }
+    for (let k = 0; k < 4; k++) if (!lisible(cBords[k])) { bords[k] = null; usure[k] = 0; }
+    return { coins, bords, usure, blancCoins, bordureClaire, ref, carteRef, refS, contraste, seuil, contrastes: { coins: cCoins.map(v => +v.toFixed(2)), bords: cBords.map(v => +v.toFixed(2)) }, peuContraste: cCoins.filter(v => !lisible(v)).length + cBords.filter(v => !lisible(v)).length, rect: { mx, my, W, H, Wt, Ht } };
   }
 
   /* Gros plan d'un coin : retrouve son échelle en le comparant au même coin sur l'image d'ensemble, puis le redresse.
@@ -249,6 +261,7 @@
     if (coins == null) raisons.coins.push('Not graded: the corners could not be told apart from the background.');
     else if (!raisons.coins.length) raisons.coins.push('All corners look sharp and even.');
     const fondF = A.filter(a => a.fondFaible).map(a => FACES[a.fi]);
+    if (A.some(a => a.peuContraste >= 2)) raisons.coins.push('Some corners or edges have about the colour of the mat and could not be judged from the overview. For a dark card, scan it on a light sheet (white paper) to grade all of them.');
     if (fondF.length) raisons.coins.push(`${fondF.join(' and ')}: background too close to the card colour, only the close-ups were used.`);
     const nonMesures = A.flatMap(a => a.zoom.map((z, i) => z ? null : `${FACES[a.fi]} ${NOMS[i]}`)).filter(Boolean);
     if (nZoom >= 4 && nonMesures.length) raisons.coins.push(`Not measured (close-up unusable, which can mean the corner is too damaged to match the usual shape): ${nonMesures.join(', ')}.`);

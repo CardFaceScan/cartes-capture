@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.56';
+const APP_VERSION = 'v11.57';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -57,12 +57,13 @@ const reseau = () => { document.querySelectorAll('.reseau').forEach(e => { e.inn
 addEventListener('online', reseau); addEventListener('offline', reseau); reseau();
 /* Category chosen on the home screen (remembered): it guides the card reading, the expected size and the form. */
 const PROFILS = {
-  pokemon: { nom: ['Pokémon', 'Hoopa ex'], an: ['Year', '2023'], num: ['Number', '098/182'], serie: ['Set', 'Paradox Rift'], variante: ['Variant', 'Holo, Reverse holo, 1st edition'], tirage: false, format: [63, 88] },
-  magic: { nom: ['Card name', 'Black Lotus'], an: ['Year', '1993'], num: ['Collector number', '232/287'], serie: ['Set', 'Alpha'], variante: ['Variant', 'Foil, Etched, Showcase'], tirage: false, format: [63, 88] },
-  yugioh: { nom: ['Card name', 'Blue-Eyes White Dragon'], an: ['Year', '2002'], num: ['Set code', 'LOB-EN001'], serie: ['Set', 'Legend of Blue Eyes'], variante: ['Rarity / edition', 'Ultra Rare, 1st Edition'], tirage: false, format: [59, 86] },
-  tcg: { nom: ['Card name', 'Monkey D. Luffy'], an: ['Year', '2024'], num: ['Number', 'OP01-024'], serie: ['Set', 'Romance Dawn'], variante: ['Variant / rarity', 'Alternate art, Foil'], tirage: false, format: [63, 88] },
-  sport: { nom: ['Player', 'Victor Wembanyama'], an: ['Season / year', '2023-24'], num: ['Card number', '136'], serie: ['Maker and set', 'Panini Prizm'], variante: ['Parallel / insert', 'Silver, Rookie, Autograph'], tirage: true, format: [63.5, 88.9] },
-  autre: { nom: ['Character or subject', 'Spider-Man'], an: ['Year', '1990'], num: ['Card number', '12'], serie: ['Maker and set', 'Marvel Universe'], variante: ['Variant', 'Hologram'], tirage: true, format: null }
+  // labels and examples per kind of card: [label, example]; null hides the field
+  pokemon: { nom: ['Pokémon', 'Hoopa ex'], an: ['Year', '2023'], num: ['Number', '098/182'], marque: null, serie: ['Set', 'Paradox Rift'], insert: ['Rarity', 'Illustration Rare'], equipe: null, variante: ['Finish / edition', 'Holo, Reverse holo, 1st edition'], tirage: false, langue: true, format: [63, 88] },
+  magic: { nom: ['Card name', 'Black Lotus'], an: ['Year', '1993'], num: ['Collector number', '232/287'], marque: null, serie: ['Set', 'Alpha'], insert: ['Rarity', 'Rare, Mythic'], equipe: null, variante: ['Finish', 'Foil, Etched, Showcase'], tirage: false, langue: true, format: [63, 88] },
+  yugioh: { nom: ['Card name', 'Blue-Eyes White Dragon'], an: ['Year', '2002'], num: ['Set code', 'LOB-EN001'], marque: null, serie: ['Set', 'Legend of Blue Eyes'], insert: ['Rarity', 'Ultra Rare'], equipe: null, variante: ['Edition', '1st Edition, Unlimited'], tirage: false, langue: true, format: [59, 86] },
+  tcg: { nom: ['Card name', 'Monkey D. Luffy'], an: ['Year', '2024'], num: ['Number', 'OP01-024'], marque: null, serie: ['Set', 'Romance Dawn'], insert: ['Rarity', 'Secret Rare'], equipe: null, variante: ['Finish / art', 'Alternate art, Foil'], tirage: false, langue: true, format: [63, 88] },
+  sport: { nom: ['Player', 'Victor Wembanyama'], an: ['Season / year', '2023-24'], num: ['Card number', '13'], marque: ['Maker', 'Panini'], serie: ['Set / product', 'Phoenix'], insert: ['Insert set', 'Instant Phenom (empty = base)'], equipe: ['Team', 'San Antonio Spurs'], variante: ['Parallel', 'Silver, Teal, Gold'], tirage: true, langue: false, format: [63.5, 88.9] },
+  autre: { nom: ['Character or subject', 'Spider-Man'], an: ['Year', '1990'], num: ['Card number', '12'], marque: ['Maker', 'Impel'], serie: ['Set', 'Marvel Universe'], insert: ['Insert set', 'Hologram'], equipe: null, variante: ['Variant', 'Foil'], tirage: true, langue: false, format: null }
 };
 /* Card games other than Pokémon, Magic and Yu-Gi-Oh! ('Disney' kept for cards saved before it became 'Disney Lorcana'). */
 const TCG = ['Digimon', 'Disney', 'Disney Lorcana', 'Dragon Ball', 'Flesh and Blood', 'Gundam', 'Naruto (Kayou)', 'One Piece', 'Riftbound', 'Saint Seiya', 'Star Wars: Unlimited', 'Union Arena', 'Weiss Schwarz', 'Other TCG'];
@@ -71,7 +72,9 @@ const profilDe = c => !c ? null : c === 'Pokémon' ? 'pokemon' : c.startsWith('M
   : ['Marvel / comics', 'Star Wars', 'Movies and TV', 'Other non-sport'].includes(c) ? 'autre' : 'sport';
 function appliquerProfil(c) {
   const P = PROFILS[profilDe(c) || 'sport'];
-  for (const [k, id, lab] of [['nom', '#fJoueur', '#lJoueur'], ['an', '#fSaison', '#lSaison'], ['num', '#fNumero', '#lNumero'], ['serie', '#fSerie', '#lSerie'], ['variante', '#fVariante', '#lVariante']]) { $(lab).textContent = P[k][0]; $(id).placeholder = P[k][1]; }
+  for (const [k, bloc] of [['marque', '#bMarque'], ['equipe', '#bEquipe']]) { const b = $(bloc); if (b) b.hidden = !P[k]; }
+  if ($('#bLangue')) $('#bLangue').hidden = !P.langue;
+  for (const [k, id, lab] of [['nom', '#fJoueur', '#lJoueur'], ['an', '#fSaison', '#lSaison'], ['num', '#fNumero', '#lNumero'], ['marque', '#fMarque', '#lMarque'], ['serie', '#fSerie', '#lSerie'], ['insert', '#fInsert', '#lInsert'], ['equipe', '#fEquipe', '#lEquipe'], ['variante', '#fVariante', '#lVariante']]) { if (!P[k]) continue; $(lab).textContent = P[k][0]; $(id).placeholder = P[k][1]; }
   $('#bTirage').hidden = !P.tirage;
 }
 const categorieAccueil = () => { try { return localStorage.getItem('categorie') || ''; } catch (e) { return ''; } };
@@ -958,6 +961,22 @@ function dessinerBord(x, r, E, P) {
 
 /* ---------- Assembly ---------- */
 function estNoir(cv) { try { const t = document.createElement('canvas'); t.width = t.height = 16; const x = t.getContext('2d'); x.drawImage(cv, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; t.width = t.height = 0; return s / (d.length / 4) < 6; } catch (e) { return false; } }
+/* Unsharp mask, mild: out = p + 0.7 (p - blur), blur = two passes of a 3 px box. Corrects the softness of a phone photo
+   resampled to the card format without inventing detail (no change of colour, no smoothing). */
+function accentuer(src, force = 0.7) {
+  const w = src.width, h = src.height, out = document.createElement('canvas'); out.width = w; out.height = h;
+  const cx = out.getContext('2d'); cx.drawImage(src, 0, 0); const im = cx.getImageData(0, 0, w, h), d = im.data;
+  const n = w * h, a = new Float32Array(n), b = new Float32Array(n);
+  for (let ch = 0; ch < 3; ch++) {
+    for (let i = 0; i < n; i++) a[i] = d[i * 4 + ch];
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < h; y++) { const o = y * w; for (let x = 0; x < w; x++) b[o + x] = (a[o + Math.max(0, x - 1)] + a[o + x] + a[o + Math.min(w - 1, x + 1)]) / 3; }
+      for (let y = 0; y < h; y++) { const o = y * w, up = Math.max(0, y - 1) * w, dn = Math.min(h - 1, y + 1) * w; for (let x = 0; x < w; x++) a[o + x] = (b[up + x] + b[o + x] + b[dn + x]) / 3; }
+    }
+    for (let i = 0; i < n; i++) { const p = d[i * 4 + ch], v = p + force * (p - a[i]); d[i * 4 + ch] = v < 0 ? 0 : v > 255 ? 255 : v; }
+  }
+  cx.putImageData(im, 0, 0); return out;
+}
 const versBlob = (c, q = 0.92) => new Promise(ok => { try { if (!c || !c.width || !c.height) return ok(null); c.toBlob(b => ok(b && b.size > 200 ? b : null), 'image/jpeg', q); } catch (e) { ok(null); } });
 /* thumbnail rebuilt from the full picture when the first one failed */
 async function miniDe(blob) { try { const b = await createImageBitmap(blob), k = 300 / b.height, t = document.createElement('canvas'); t.height = 300; t.width = Math.round(b.width * k); t.getContext('2d').drawImage(b, 0, 0, t.width, t.height); const m = await versBlob(t, 0.8); t.width = t.height = 0; b.close && b.close(); return m || blob; } catch (e) { return blob; } }
@@ -998,7 +1017,9 @@ async function assemblerTout2() {
   }
   /* An iPhone short of memory gives empty (black) images instead of an error: say so plainly. */
   S.noir = res.some(r => estNoir(r.canvas)); if (S.noir) journal('assembled image is black: phone short of memory');
-  const images = await Promise.all(res.map(r => versBlob(r.canvas))), minis = await Promise.all(res.map(r => versBlob(mini(r.canvas), 0.8)));
+  // pictures kept and shown: a light sharpening (unsharp mask) on a copy; the measures use the untouched image
+  const nets = res.map(r => { try { return accentuer(r.canvas); } catch (e) { return r.canvas; } });
+  const images = await Promise.all(nets.map(c => versBlob(c))), minis = await Promise.all(res.map(r => versBlob(mini(r.canvas), 0.8)));
   for (let i = 0; i < minis.length; i++) if (!minis[i] && images[i]) { minis[i] = await miniDe(images[i]); journal(`thumbnail ${i + 1} rebuilt`); }
   const surfaces = {}, coins = {}, bords = {};
   for (const [i, r] of res.entries()) {
@@ -1013,7 +1034,7 @@ async function assemblerTout2() {
     S.analyse = { res, faces, o: nr.o };
     for (const [i, r] of res.entries()) {
       const d = defauts.filter(x => x.face === i);
-      try { annotes[faces[i].nom] = await versBlob(Mesure.annoter(r.canvas, d), 0.88); } catch (e) { console.error(e); }
+      try { annotes[faces[i].nom] = await versBlob(Mesure.annoter(nets[i] || r.canvas, d), 0.88); } catch (e) { console.error(e); }
     }
   }
   const capture = res.map((r, i) => ({ face: faces[i].nom, vues: r.vues, recalees: r.recalees, qualites: r.qualites, segments: faces[i].ticks, reflets_corriges: Math.round(r.corrige * 1000) / 10, taille: `${r.W}x${r.H}`, lampe: !!r.surface,
@@ -1052,13 +1073,13 @@ function enregistrement(champs) {
 /* ---------- Summary screen ---------- */
 const LEGENDE = '<div class="legende"><span><i class="g"></i>Serious</span><span><i class="m"></i>Minor</span><span><i class="d"></i>Same place as on the other side: check</span></div>';
 async function documentPdf(quoi, bouton) {
-  const t = bouton.textContent; bouton.disabled = true; bouton.textContent = 'Making the PDF…';
+  const t = bouton.textContent; bouton.disabled = true; bouton.textContent = 'Making the PDF…'; const w = Rapport.fenetre();
   try {
     const s = await DB.get(S && S.idFiche); if (!s) throw new Error('scan not found');
-    const champs = { joueur: $('#fJoueur').value.trim(), saison: $('#fSaison').value.trim(), numero: $('#fNumero').value.trim(), serie: $('#fSerie').value.trim(), variante: $('#fVariante').value.trim(), tirage: $('#fTirage').value.trim() };
+    const champs = { joueur: $('#fJoueur').value.trim(), saison: $('#fSaison').value.trim(), numero: $('#fNumero').value.trim(), marque: $('#fMarque').value.trim(), insert: $('#fInsert').value.trim(), equipe: $('#fEquipe').value.trim(), serie: $('#fSerie').value.trim(), variante: $('#fVariante').value.trim(), tirage: $('#fTirage').value.trim() };
     const x = { champs: Object.values(champs).some(Boolean) ? champs : s.champs || {} };
-    const b = await Rapport[quoi](s, x); await Rapport.partager(b, Rapport.nomFichier(s, x, quoi === 'rapport' ? 'report' : 'certificate'));
-  } catch (e) { console.error(e); bouton.textContent = 'Could not make the PDF'; setTimeout(() => { bouton.textContent = t; }, 3000); bouton.disabled = false; return; }
+    const b = await Rapport[quoi](s, x); await Rapport.montrer(b, Rapport.nomFichier(s, x, quoi === 'rapport' ? 'report' : 'certificate'), w);
+  } catch (e) { console.error(e); if (w) try { w.close(); } catch (e2) {} bouton.textContent = 'Could not make the PDF'; setTimeout(() => { bouton.textContent = t; }, 3000); bouton.disabled = false; return; }
   bouton.disabled = false; bouton.textContent = t;
 }
 document.addEventListener('click', e => { const b = e.target.closest('#faces [data-doc]'); if (b) documentPdf(b.dataset.doc, b); });
@@ -1187,7 +1208,9 @@ async function lireCarte(canvases) {
   n += mettre('#fJoueur', r.nom) ? 1 : 0;
   n += mettre('#fNumero', r.numero && r.total ? `${r.numero}/${r.total}` : r.numero) ? 1 : 0;
   n += mettre('#fSaison', r.saison || (r.annee ? String(r.annee) : null)) ? 1 : 0;
-  n += mettre('#fSerie', r.serie || r.marque) ? 1 : 0;
+  n += mettre('#fMarque', r.marque && r.serie && r.serie.toLowerCase().startsWith(String(r.marque).toLowerCase()) ? r.marque : r.marque) ? 1 : 0;
+  n += mettre('#fSerie', r.serie && r.marque ? r.serie.replace(new RegExp('^' + String(r.marque).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '') || null : r.serie) ? 1 : 0;
+  if (r.equipe) n += mettre('#fEquipe', r.equipe) ? 1 : 0;
   if (App.suggererLigue) n += App.suggererLigue('#fCat', '#fLigue', '#fLigueBloc', $('#fSerie').value, r.texte) ? 1 : 0;
   info.textContent = n ? 'Suggested from the card (orange): please check before saving.' : 'Nothing could be read with confidence: please fill in.';
   if (vis.length) {
@@ -1214,7 +1237,7 @@ $('#form').addEventListener('submit', async ev => {
   ev.preventDefault();
   const v = id => $(id).value.trim();
   const off = [v('#fOrg'), v('#fNote'), v('#fCert') && 'cert ' + v('#fCert')].filter(Boolean).join(' ');
-  const champs = { ref: $('#form').dataset.ref || '', possede: v('#fStatut') !== 'Watchlist (not mine)', categorie: v('#fCat'), ligue: $('#fLigueBloc').hidden ? '' : v('#fLigue'), joueur: v('#fJoueur'), saison: v('#fSaison'), serie: v('#fSerie'), numero: v('#fNumero'), variante: v('#fVariante'), stock: v('#fStock'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
+  const champs = { ref: $('#form').dataset.ref || '', possede: v('#fStatut') !== 'Watchlist (not mine)', categorie: v('#fCat'), ligue: $('#fLigueBloc').hidden ? '' : v('#fLigue'), joueur: v('#fJoueur'), saison: v('#fSaison'), marque: v('#fMarque'), serie: v('#fSerie'), insert: v('#fInsert'), equipe: v('#fEquipe'), langue: $('#bLangue').hidden ? '' : v('#fLangue'), numero: v('#fNumero'), variante: v('#fVariante'), stock: v('#fStock'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
     suggestions_gardees: [...document.querySelectorAll('#form .suggere')].map(e => e.id), officiel: v('#fNote') ? off : '', officiel_organisme: v('#fNote') ? v('#fOrg') : '', officiel_note: v('#fNote'), officiel_certificat: v('#fCert') };
   let rec = null; try { rec = enregistrement(champs); await DB.put(rec); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
   const ex = S.exemplaire; S = null; $('#fiche').hidden = true; renderListe();

@@ -151,6 +151,8 @@
 
   /* opts: { sortie: [W, H], zoomCoin: function } ; F: { vues: { centre, s0…s7 }, coins } */
   function assemblerFace(F, opts) {
+    // outlines found on reduced live frames can be a few mm off: refine each one on the full photo first (two passes)
+    for (const v of Object.values(F.vues)) if (v.quad && !v.affine && Etat.affiner) { try { const pay = dimensions(v.quad, opts.sortie).paysage; let q = Etat.affiner(v.canvas, v.quad, pay, { source: v.canvas }).quad; q = Etat.affiner(v.canvas, q, pay, { source: v.canvas }).quad; if (q.every(p => isFinite(p[0]) && isFinite(p[1]))) { v.quad0 = v.quad; v.quad = q; } v.affine = true; } catch (e) {} }
     const ids = Object.keys(F.vues), { W, H, paysage } = dimensions(F.vues.centre.quad, opts.sortie);
     const redr = ids.map(id => Etat.redresser(F.vues[id].canvas, F.vues[id].quad, paysage, { largeur: W, hauteur: H, marge: MARGE, source: F.vues[id].canvas }));
     const base = redr[ids.indexOf('centre')], ctx = base.getContext('2d'), Wt = base.width, Ht = base.height, od = ctx.getImageData(0, 0, Wt, Ht), B = od.data;

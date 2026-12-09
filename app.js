@@ -17,6 +17,7 @@ const vign = (b, alt) => b ? `<img class="vign" alt="${esc(alt)}" src="${url(b)}
 /* ---------- Catalogue helpers ---------- */
 /* League or competition of a sports card: chosen by the user, else read from the set name, else the sport's main league */
 const ligueSerie = (cat, se) => { if (!se || !window.Ligues || !Ligues.de(cat).length) return ''; if (se.lg === undefined || se.lgCat !== cat) { se.lg = Ligues.detecter(cat, [se.libelle, se.nom].join(' ')) || Ligues.defaut(cat) || ''; se.lgCat = cat; } return se.lg; };
+const setEx = c => [c.marque && !String(c.serie || '').toLowerCase().startsWith(String(c.marque).toLowerCase()) ? c.marque : '', c.serie, c.insert].filter(Boolean).join(' ');
 const ligueEx = x => { const c = x.champs || {}; if (c.ligue) return c.ligue; if (!window.Ligues || !Ligues.de(c.categorie).length) return ''; const r = x.carte_ref && getRef(x.carte_ref), se = r && serieParId[r.serie_id]; return (se && ligueSerie(c.categorie, se)) || Ligues.detecter(c.categorie, c.serie) || Ligues.defaut(c.categorie) || ''; };
 /* the League field under a Category field: shown for sports that have leagues, kept when still valid */
 function majLigue(selCat, selLigue, bloc) {
@@ -244,7 +245,7 @@ async function creerDepuisScan(s, exId, possede) {
   const ch = s.champs || {};
   let x = exId ? await DB.get(exId, 'exemplaires') : null;
   const ref = (ch.ref && getRef(ch.ref) ? ch.ref : null) || (s.lecture && s.lecture.carteId) || await trouverRefAuto(ch);
-  const champs = { categorie: ch.categorie || '', joueur: ch.joueur || '', saison: ch.saison || '', serie: ch.serie || '', numero: ch.numero || '', variante: ch.variante || '', tirage: ch.tirage || '', notes: ch.notes || '' };
+  const champs = { categorie: ch.categorie || '', joueur: ch.joueur || '', saison: ch.saison || '', marque: ch.marque || '', serie: ch.serie || '', insert: ch.insert || '', equipe: ch.equipe || '', langue: ch.langue || '', numero: ch.numero || '', variante: ch.variante || '', tirage: ch.tirage || '', notes: ch.notes || '' };
   if (!x) x = { id: uid('x'), cree: s.cree || new Date().toISOString(), origine: 'scan', possede, carte_ref: null, champs: {}, scans: [], photos: [], mini: [], officiel: null, prix_paye: '', lieu: '', valeur: null };
   else for (const k of Object.keys(champs)) if (!champs[k]) champs[k] = x.champs[k] || ''; // certifying: keep what the card already had
   Object.assign(x, { modifie: new Date().toISOString(), champs, carte_ref: x.carte_ref || ref || null, dernier_scan: s.id, possede: exId ? x.possede : possede });
@@ -359,7 +360,7 @@ function grouper(L) {
 }
 function ligneEx(x, s, cert, watched, n = 1, cle = null) {
   const att = enAttente(s), r = x.carte_ref && getRef(x.carte_ref), g = cert || att ? noteScan(s) : null;
-  const sous = [String(x.champs.serie || '').startsWith(x.champs.saison) ? '' : x.champs.saison, x.champs.serie, x.champs.numero && '#' + x.champs.numero].filter(Boolean).join(' ') || (r ? libelleRef(r) : x.champs.categorie);
+  const sous = [String(x.champs.serie || '').startsWith(x.champs.saison) ? '' : x.champs.saison, setEx(x.champs), x.champs.numero && '#' + x.champs.numero].filter(Boolean).join(' ') || (r ? libelleRef(r) : x.champs.categorie);
   const badges = (cert ? '<span class="badge b-cert">Certified</span>' : att ? `<span class="badge b-lock">${esc(Offre.NIVEAUX[s.paiement.niveau].nom)} · to unlock</span>` : '<span class="badge b-noncert">Not certified</span>')
     + (x.ident === 'to_identify' ? '<span class="badge b-ident">To identify</span>' : '') + (x.officiel ? `<span class="badge b-graded">${esc(x.officiel.organisme)} ${esc(x.officiel.note)}</span>` : '')
     + (watched ? '<span class="badge b-watch">Watched</span>' : '') + (!x.possede ? '<span class="badge b-noncert">Not mine</span>' : '');
@@ -425,8 +426,9 @@ async function ouvrirEx(id) {
     <div id="xLigueBloc" hidden><label for="xLigue">League / competition</label><select id="xLigue"></select></div>
     <label for="xNom">Player or character</label><input id="xNom" list="dlJoueurs" value="${v('joueur')}">
     <div class="g2"><div><label for="xAn">Season / year</label><input id="xAn" value="${v('saison')}"></div><div><label for="xNum">Number</label><input id="xNum" value="${v('numero')}"></div></div>
-    <label for="xSerie">Set</label><input id="xSerie" list="dlSeries" value="${v('serie')}">
-    <div class="g2"><div><label for="xVar">Variant</label><input id="xVar" value="${v('variante')}"></div><div><label for="xPrix">Paid / asking price</label><input id="xPrix" value="${esc(x.prix_paye || '')}"></div></div>
+    <div class="g2"><div><label for="xMarque">Maker</label><input id="xMarque" value="${v('marque')}" placeholder="e.g. Panini"></div><div><label for="xSerie">Set</label><input id="xSerie" list="dlSeries" value="${v('serie')}" placeholder="e.g. Phoenix"></div></div>
+    <div class="g2"><div><label for="xInsert">Insert set or rarity</label><input id="xInsert" value="${v('insert')}" placeholder="empty = base"></div><div><label for="xEquipe">Team</label><input id="xEquipe" value="${v('equipe')}"></div></div>
+    <div class="g2"><div><label for="xVar">Parallel / finish</label><input id="xVar" value="${v('variante')}"></div><div><label for="xPrix">Paid / asking price</label><input id="xPrix" value="${esc(x.prix_paye || '')}"></div></div>
     <fieldset class="types"><legend>Type</legend>${TYPES_LIB.filter(([k]) => k !== 'trade').map(([k, l]) => `<label><input type="checkbox" data-xt="${k}"${typesEx(x, s)[k] ? ' checked' : ''}> ${l}</label>`).join('')}</fieldset>
     <fieldset class="types"><legend>Binders</legend>${[...new Set([...classeursVides(), ...(await tous('exemplaires')).flatMap(e => e.classeurs || [])])].sort().map(c => `<label><input type="checkbox" data-xc="${esc(c)}"${(x.classeurs || []).includes(c) ? ' checked' : ''}> ${esc(c)}</label>`).join('')}<input id="xNouveauClasseur" maxlength="40" placeholder="New binder" aria-label="New binder" style="flex:1 1 140px;margin:0"></fieldset>
     <label class="ligneCoche"><input type="checkbox" id="xEchange"${x.echange ? ' checked' : ''}> <span><b>Open to trade</b><br><span class="small">Shown to other collectors once public collections are available. You stay in charge of any trade.</span></span></label>
@@ -461,7 +463,7 @@ async function ouvrirEx(id) {
     remplir: r => { $('#xNom').value = r.joueur; $('#xNum').value = r.numero; $('#xAn').value = r.saison; $('#xSerie').value = r.serie; if (r.categorie && $('#xCat') && [...$('#xCat').options].some(o => o.value === r.categorie)) $('#xCat').value = r.categorie; refChoisie = r.id; } });
   $('#xForm').onsubmit = async e => {
     e.preventDefault(); const g = id => $(id).value.trim();
-    Object.assign(x.champs, { ligue: $('#xLigueBloc').hidden ? '' : g('#xLigue'), categorie: g('#xCat'), joueur: g('#xNom'), saison: g('#xAn'), numero: g('#xNum'), serie: g('#xSerie'), variante: g('#xVar'), notes: g('#xNotes') });
+    Object.assign(x.champs, { ligue: $('#xLigueBloc').hidden ? '' : g('#xLigue'), categorie: g('#xCat'), joueur: g('#xNom'), saison: g('#xAn'), numero: g('#xNum'), marque: g('#xMarque'), serie: g('#xSerie'), insert: g('#xInsert'), equipe: g('#xEquipe'), variante: g('#xVar'), notes: g('#xNotes') });
     x.prix_paye = g('#xPrix'); x.possede = $('#xPoss').value === '1'; x.modifie = new Date().toISOString();
     { const dev = typesEx({ ...x, types: {} }, s), t = {}; document.querySelectorAll('#xForm [data-xt]').forEach(c => { if (c.checked !== dev[c.dataset.xt]) t[c.dataset.xt] = c.checked; }); x.types = t; x.echange = $('#xEchange').checked;
       const cl = [...document.querySelectorAll('#xForm [data-xc]')].filter(c => c.checked).map(c => c.dataset.xc), nv = $('#xNouveauClasseur').value.trim(); if (nv) { cl.push(nv); garderClasseurs([...classeursVides(), nv]); } x.classeurs = [...new Set(cl)]; }
@@ -703,15 +705,15 @@ const numCert = s => 'SG-' + String(s.id).replace(/[^a-z0-9]/gi, '').slice(-8).t
 const lienVerif = num => location.origin + location.pathname + '?verif=' + encodeURIComponent(num);
 function qrSvg(texte) { try { const q = qrcode(0, 'M'); q.addData(texte); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; } }
 async function pdf(quoi, bouton, s, x) {
-  const t = bouton.textContent; bouton.disabled = true; bouton.textContent = 'Making the PDF…';
-  try { const b = await Rapport[quoi](s, x); await Rapport.partager(b, Rapport.nomFichier(s, x, quoi === 'rapport' ? 'report' : 'certificate')); bouton.textContent = t; }
-  catch (e) { console.error(e); bouton.textContent = 'Could not make the PDF'; setTimeout(() => { bouton.textContent = t; }, 3000); }
+  const t = bouton.textContent; bouton.disabled = true; bouton.textContent = 'Making the PDF…'; const w = Rapport.fenetre();
+  try { const b = await Rapport[quoi](s, x); await Rapport.montrer(b, Rapport.nomFichier(s, x, quoi === 'rapport' ? 'report' : 'certificate'), w); bouton.textContent = t; }
+  catch (e) { console.error(e); if (w) try { w.close(); } catch (e2) {} bouton.textContent = 'Could not make the PDF'; setTimeout(() => { bouton.textContent = t; }, 3000); }
   bouton.disabled = false;
 }
 function ouvrirCertificat(x, s, r) {
   const N = (s && s.notes) || {}, g = noteScan(s), num = numCert(s);
   const date = new Date(s.cree).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const sous = [x.champs.saison, x.champs.serie, x.champs.numero && '#' + x.champs.numero, x.champs.variante].filter(Boolean).join(' · ') || (r ? libelleRef(r) : '');
+  const sous = [x.champs.saison, setEx(x.champs), x.champs.numero && '#' + x.champs.numero, x.champs.variante].filter(Boolean).join(' · ') || (r ? libelleRef(r) : '');
   const imgs = s.images ? s.images.slice(0, 2).map((b, i) => `<img alt="${i ? 'Back' : 'Front'}" src="${url(b)}">`).join('') : '';
   const sn = [['Centering', N.centrage], ['Corners', N.coins], ['Edges', N.bords], ['Surface', N.surface]];
   $('#certificat').innerHTML = `<div class="tete"><button type="button" class="retour rond" data-retour aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><h1 style="text-align:center">Certificate</h1><span style="width:44px"></span></div>
@@ -886,9 +888,9 @@ document.addEventListener('change', e => {
 /* My data: the collection as a spreadsheet (portability). */
 $('#btnCsv').onclick = async () => {
   const [ex, sc] = await Promise.all([tous('exemplaires'), tous('cartes')]), parId = Object.fromEntries(sc.map(x => [x.id, x]));
-  const cols = ['Player or character', 'Category', 'Season', 'Set', 'Number', 'Variant', 'Mine', 'SpiralGrade grade', 'Scan level', 'Official grade', 'Binders', 'Price', 'Place', 'Notes', 'Added'];
+  const cols = ['Player or character', 'Category', 'Season', 'Maker', 'Set', 'Insert or rarity', 'Team', 'Language', 'Number', 'Parallel / finish', 'Mine', 'SpiralGrade grade', 'Scan level', 'Official grade', 'Binders', 'Price', 'Place', 'Notes', 'Added'];
   const q = v => { const t = String(v ?? ''); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-  const L = ex.map(x => { const s = parId[x.dernier_scan], c = x.champs || {}; return [c.joueur, c.categorie, c.saison, c.serie, c.numero, c.variante, x.possede ? 'yes' : 'no', s ? noteScan(s) : '', s ? s.niveau_scan || '' : '', x.officiel ? x.officiel.organisme + ' ' + x.officiel.note : '', (x.classeurs || []).join(' / '), c.prix, c.lieu, c.notes, String(x.cree || '').slice(0, 10)].map(q).join(','); });
+  const L = ex.map(x => { const s = parId[x.dernier_scan], c = x.champs || {}; return [c.joueur, c.categorie, c.saison, c.marque, c.serie, c.insert, c.equipe, c.langue, c.numero, c.variante, x.possede ? 'yes' : 'no', s ? noteScan(s) : '', s ? s.niveau_scan || '' : '', x.officiel ? x.officiel.organisme + ' ' + x.officiel.note : '', (x.classeurs || []).join(' / '), c.prix, c.lieu, c.notes, String(x.cree || '').slice(0, 10)].map(q).join(','); });
   const blob = new Blob(['\ufeff' + [cols.join(','), ...L].join('\r\n')], { type: 'text/csv' }), nom = `spiralgrade-collection-${new Date().toISOString().slice(0, 10)}.csv`;
   try { const f = new File([blob], nom, { type: 'text/csv' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
