@@ -77,7 +77,7 @@
       croquis: svg(`${table()}${carteP()}${cone(110, 112, 0, 86, 134)}${tel(110, 112)}${txt(110, 96, 'phone flat, very close', { s: 10 })}${hauteur(160, 112, TY, '8 cm')}` +
         encart('fills the screen', `<rect x="14" y="26" width="60" height="104" rx="9" fill="none" stroke="${P}" stroke-width="2.5"/><path d="M20 92q12 -34 22 -6t18 -10t10 4" fill="none" stroke="${W}" stroke-width="3"/>`)) }
   };
-  const ORDRE = ['cadre', 'coins', 'bords', 'cercle', 'rasant', 'balayage', 'lumext', 'pro', 'signature'];
+  const ORDRE = ['cadre', 'coins', 'bords', 'cercle', 'rasant', 'balayage', 'pro', 'signature'];
   function remplirApprendre() {
     const z = document.getElementById('t-prises'); if (!z) return;
     z.innerHTML = '<p>Standard views are used for the grade. Deep and Pro add views that help us improve the grading; each one is explained before it starts. The back of the card is scanned the same way after you flip it.</p>' +

@@ -156,6 +156,44 @@ function trouverRef(ch) {
   return L.length === 1 ? L[0].c.id : null;
 }
 
+/* ---------- Typing a name: cards from the catalogues are suggested; picking one fills the other fields ---------- */
+function brancherSuggestions(inp, o) {
+  if (!inp || inp.dataset.sugg) return; inp.dataset.sugg = '1'; inp.removeAttribute('list');
+  const box = document.createElement('div'); box.className = 'sugg'; box.hidden = true; box.setAttribute('role', 'listbox'); inp.insertAdjacentElement('afterend', box);
+  let tick = 0, L = [];
+  const desc = x => { const c = x.c, se = x.s || {}; return [se.saison, se.nom || se.libelle, c.numero && '#' + c.numero, c.variante || c.section].filter(Boolean).join(' · '); };
+  const nomDe = x => (x.c.joueurs || [])[0] || x.c.nom || '';
+  async function maj() {
+    const q = inp.value.trim(), t = ++tick; if (o.change) o.change();
+    if (q.length < 2) { box.hidden = true; return; }
+    try { const cat = o.categorie && o.categorie(); if (cat) await assurerCategorie(cat); } catch (e) {}
+    if (t !== tick) return; indexer();
+    const cat = o.categorie && o.categorie(), num = o.numero ? numCle(o.numero()).n : '', an = o.saison ? (String(o.saison()).match(/\d{4}/) || [])[0] : '';
+    let R = chercherCatalogue(q, 200, x => !cat || (x.cat || (x.s || {}).categorie || '') === cat || (x.s || {}).categorie === cat);
+    R = R.filter(x => { const n = norm(nomDe(x)); return norm(q).split(' ').every(m => n.includes(m)) || Object.values(x.c.noms || {}).some(v => norm(q).split(' ').every(m => norm(v).includes(m))); });
+    const F1 = R.filter(x => (!num || numCle(x.c.numero).n === num) && (!an || String((x.s || {}).saison || '').startsWith(an)));
+    if (F1.length) R = F1;
+    L = R.slice(0, 8);
+    const noms = [...new Set(R.map(nomDe))].slice(0, 3);
+    if (!L.length) {
+      const nq = norm(q).split(' '); let P = []; try { P = [...new Set((nomsJoueurs() || []).map(p => Array.isArray(p) ? p[0] : p).filter(n => { const k = norm(n); return nq.every(m => k.includes(m)); }))].slice(0, 5); } catch (e) {}
+      box.innerHTML = (P.length ? `<div class="suggNoms">${P.map(n => `<button type="button" data-nom="${esc(n)}" data-seul="1">${esc(n)}</button>`).join('')}</div>` : '') + `<p class="small">${cat ? 'No card with this name in the catalogue on this phone.' : 'Choose the category above to search its catalogue.'} You can save it as it is.</p>`; box.hidden = false; return; }
+    box.innerHTML = (noms.length > 1 ? `<div class="suggNoms">${noms.map(n => `<button type="button" data-nom="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : '') + L.map((x, i) => `<button type="button" class="suggCarte" data-i="${i}" role="option"><b>${esc(nomDe(x))}</b><span>${esc(desc(x))}</span></button>`).join('');
+    box.hidden = false;
+  }
+  inp.addEventListener('input', () => { clearTimeout(inp._t); inp._t = setTimeout(maj, 180); });
+  inp.addEventListener('focus', () => { if (inp.value.trim().length >= 2) maj(); });
+  inp.addEventListener('blur', () => setTimeout(() => { box.hidden = true; }, 250));
+  box.addEventListener('pointerdown', e => e.preventDefault()); // keep the keyboard open while choosing
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.nom) { inp.value = b.dataset.nom; if (b.dataset.seul) { box.hidden = true; if (o.change) o.change(); } else maj(); return; }
+    const x = L[+b.dataset.i]; if (!x) return; const se = x.s || {};
+    o.remplir({ id: x.c.id, joueur: nomDe(x), numero: x.c.numero || '', saison: se.saison || '', serie: se.nom || se.libelle || '', categorie: se.categorie || x.cat || '' });
+    box.hidden = true; inp.blur();
+  });
+}
+
 /* ---------- Navigation ---------- */
 let pile = []; // sub-screens history (copy, catalogue card, quick add, account)
 const ONGLETS = { library: '#biblio', market: '#catalogue', catalogue: '#catalogue', scan: '#accueil', learn: '#learn', compte: '#compte', games: '#games', jeu: '#jeu', certif: '#certificat', vente: '#vente', copie: '#copie', ref: '#refFiche', ajout: '#ajout', guidescan: '#guideScan', joueur: '#joueurFiche', set: '#setFiche', sorties: '#sortiesFiche', groupe: '#groupeFiche', plans: '#plans', kit: '#kit' };
@@ -205,7 +243,7 @@ async function migrer() {
 async function creerDepuisScan(s, exId, possede) {
   const ch = s.champs || {};
   let x = exId ? await DB.get(exId, 'exemplaires') : null;
-  const ref = (s.lecture && s.lecture.carteId) || await trouverRefAuto(ch);
+  const ref = (ch.ref && getRef(ch.ref) ? ch.ref : null) || (s.lecture && s.lecture.carteId) || await trouverRefAuto(ch);
   const champs = { categorie: ch.categorie || '', joueur: ch.joueur || '', saison: ch.saison || '', serie: ch.serie || '', numero: ch.numero || '', variante: ch.variante || '', tirage: ch.tirage || '', notes: ch.notes || '' };
   if (!x) x = { id: uid('x'), cree: s.cree || new Date().toISOString(), origine: 'scan', possede, carte_ref: null, champs: {}, scans: [], photos: [], mini: [], officiel: null, prix_paye: '', lieu: '', valeur: null };
   else for (const k of Object.keys(champs)) if (!champs[k]) champs[k] = x.champs[k] || ''; // certifying: keep what the card already had
@@ -417,12 +455,16 @@ async function ouvrirEx(id) {
   };
   if ($('#xChanger')) $('#xChanger').onclick = () => { $('#xChangerBloc').hidden = false; $('#xChanger').hidden = true; $('#xRech').focus(); };
   const xr = $('#xRech'); if (xr) xr.oninput = () => { $('#xCands').innerHTML = chercherCatalogue(xr.value, 8).map(o => `<button type="button" class="carte" data-action="lier" data-id="${esc(o.c.id)}"><span class="vign">catalogue</span><span><b>${esc((o.c.joueurs || []).join(', '))}</b><span class="sous">${esc(libelleRef(o.c))}</span></span><span>Link</span></button>`).join(''); };
+  let refChoisie = null;
+  brancherSuggestions($('#xNom'), { categorie: () => $('#xCat') ? $('#xCat').value : '', numero: () => $('#xNum').value, saison: () => $('#xAn').value, change: () => { refChoisie = null; },
+    remplir: r => { $('#xNom').value = r.joueur; $('#xNum').value = r.numero; $('#xAn').value = r.saison; $('#xSerie').value = r.serie; if (r.categorie && $('#xCat') && [...$('#xCat').options].some(o => o.value === r.categorie)) $('#xCat').value = r.categorie; refChoisie = r.id; } });
   $('#xForm').onsubmit = async e => {
     e.preventDefault(); const g = id => $(id).value.trim();
     Object.assign(x.champs, { ligue: $('#xLigueBloc').hidden ? '' : g('#xLigue'), categorie: g('#xCat'), joueur: g('#xNom'), saison: g('#xAn'), numero: g('#xNum'), serie: g('#xSerie'), variante: g('#xVar'), notes: g('#xNotes') });
     x.prix_paye = g('#xPrix'); x.possede = $('#xPoss').value === '1'; x.modifie = new Date().toISOString();
     { const dev = typesEx({ ...x, types: {} }, s), t = {}; document.querySelectorAll('#xForm [data-xt]').forEach(c => { if (c.checked !== dev[c.dataset.xt]) t[c.dataset.xt] = c.checked; }); x.types = t; x.echange = $('#xEchange').checked;
       const cl = [...document.querySelectorAll('#xForm [data-xc]')].filter(c => c.checked).map(c => c.dataset.xc), nv = $('#xNouveauClasseur').value.trim(); if (nv) { cl.push(nv); garderClasseurs([...classeursVides(), nv]); } x.classeurs = [...new Set(cl)]; }
+    if (refChoisie) { x.carte_ref = refChoisie; x.ident = 'identified'; }
     if (!x.carte_ref) { const ref = await trouverRefAuto(x.champs); if (ref) { x.carte_ref = ref; x.ident = 'identified'; } }
     await DB.put(x, 'exemplaires'); if (!x.possede) await suivre('exemplaire', x.id, true);
     retour();
@@ -694,7 +736,7 @@ function vue3d(s, x) {
   const ratio = s && s.type === 'boitier' ? 0.617 : 0.714, m = scan && window.Assemblage ? Assemblage.MARGE : 0;
   const face = (b, cls, lib) => b ? `<div class="f ${cls}"><img alt="${lib}" src="${url(b)}" style="width:${(1 + 2 * m) * 100}%;height:${(1 + 2 * m) * 100}%;left:${-m * 100}%;top:${-m * 100}%"></div>`
     : `<div class="f ${cls} sans"><span>No ${lib.toLowerCase()} photo</span></div>`;
-  return `<div class="v3d" id="v3d"><div class="v3dScene" id="v3dScene"><div class="v3dCarte" id="v3dCarte" style="aspect-ratio:${ratio}">${face(imgs[0], 'av', 'Front')}${face(imgs[1], 'ar', 'Back')}<i class="tr g"></i><i class="tr d"></i><i class="tr h"></i><i class="tr b"></i><i class="reflet"></i></div></div>
+  return `<div class="v3d" id="v3d"><div class="v3dScene" id="v3dScene"><div class="v3dCarte" id="v3dCarte" style="aspect-ratio:${ratio}">${face(imgs[0], 'av', 'Front')}${face(imgs[1], 'ar', 'Back')}${[-3, -2, -1, 0, 1, 2, 3].map(k => `<i class="couche" style="transform:translateZ(calc(var(--ep) * ${k / 6.4}))"></i>`).join('')}<i class="reflet"></i></div></div>
    <div class="v3dBarre"><button type="button" data-v3d="flip">Flip</button><button type="button" data-v3d="reset">Reset</button><span class="small">Drag to turn · pinch to zoom</span></div></div>`;
 }
 function initVue3d() {
@@ -1041,7 +1083,7 @@ async function jeuxCatalogue(cats, n) {
   return out;
 }
 
-window.App = { nomsJoueurs, jeuxDonnees, jeuxCatalogue, JEUX_IMAGES,
+window.App = { brancherSuggestions, nomsJoueurs, jeuxDonnees, jeuxCatalogue, JEUX_IMAGES,
   aCertifier: null, onglet,
   async scanEnregistre(rec, exId) {
     await rechargerSiLibere(); indexer();

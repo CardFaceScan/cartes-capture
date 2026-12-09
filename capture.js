@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.53';
+const APP_VERSION = 'v11.54';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -106,7 +106,7 @@ $('#liste').addEventListener('click', async e => {
   if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirm'; return; }
   await DB.suppr(b.dataset.suppr); renderListe();
 });
-/* Which scan level took a raw view. Standard: overview, corners, edges, circle, low-angle light. Deep: side sweep, side lamp. Pro: stand, LED lamp, UV. */
+/* Which scan level took a raw view. Standard: overview, corners, edges, circle, low-angle light. Deep: side sweep (no equipment). Pro: stand, LED lamp, UV (the LED positions replace the former side lamp step). */
 const niveauVue = n => /-pro-/.test(n) ? 'pro' : /-(bal|lampe-cote)/.test(n) ? 'deep' : /-sig/.test(n) ? 'autograph' : 'standard';
 async function exporter(tout) {
   const L = (await DB.tout()).filter(c => tout || !c.exporte); if (!L.length) return;
@@ -191,6 +191,14 @@ $('#btnFermer').onclick = () => { $('#guide').hidden = true; $('#btnPhotoPro').h
   if (S.phase !== 'retourner' && S.vues.centre && !S.faces[S.face]) { stockerFace(); sauverBrouillon(); }
   $('#retourne').hidden = true; clearInterval(boucle); boucle = null; setTimeout(assemblerTout, 30);
 };
+$('#detail').onclick = () => $('#detail').classList.toggle('ouvert');
+/* Player field: suggestions from the catalogues; a chosen card fills season, number, set and category */
+setTimeout(() => { if (!window.App || !App.brancherSuggestions) return; App.brancherSuggestions($('#fJoueur'), {
+  categorie: () => $('#fCat').value, numero: () => $('#fNumero').value, saison: () => $('#fSaison').value,
+  change: () => { delete $('#form').dataset.ref; },
+  remplir: r => { $('#fJoueur').value = r.joueur; $('#fNumero').value = r.numero; $('#fSaison').value = r.saison; $('#fSerie').value = r.serie;
+    if (r.categorie && [...$('#fCat').options].some(o => o.value === r.categorie)) { $('#fCat').value = r.categorie; appliquerProfil(r.categorie); }
+    $('#form').dataset.ref = r.id; $('#refInfo').textContent = 'Card found in the catalogue: fields filled in. Check the parallel and print run.'; } }); }, 0);
 $('#btnTerminer').onclick = () => { if (S.phase === 'signature') return photoSignature(); if (S.phase === 'pro') return passerPro(); if (S.phase === 'balayage') return passerBalayage(); if (S.phase === 'lumext') return photoLumExt(); if (S.phase === 'coins') return passerCoin(); if (S.phase === 'bords') return passerBord(); if (S.phase === 'cercle') return finCercle(); if (S.phase === 'rasant') return passerRasant(); finFace(); };
 
 /* Short step screen between stages: "analysing… / validated", no result shown (results come at the end). */
@@ -623,7 +631,7 @@ function cadrePro(x, r, bas) {
 }
 function dessinerPro(x, r, bas = 0) {
   cadrePro(x, r, bas);
-  x.save(); const sc = 0.5; x.translate(r.width - 300 * sc - 8, 8); x.scale(sc, sc); r = { width: 300, height: 200 / sc }; bas = -10;
+  x.save(); const sc = 0.5; x.translate(r.width - 300 * sc - 8, (() => { const hd = document.querySelector('#vue header'); return Math.round((hd ? hd.getBoundingClientRect().bottom : 50) + 4); })()); x.scale(sc, sc); r = { width: 300, height: 200 / sc }; bas = -10;
   const W = 300, H = 200, X = 0, Y = 0, et = PRO_ETAPES[S.proIdx] || {};
   x.save(); x.fillStyle = 'rgba(0,0,0,.62)'; x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, 14) : x.rect(X, Y, W, H); x.fill();
   const cx = X + W / 2, cy = Y + H / 2 - 6, cw = 52, ch = 74, R = 78;
@@ -654,7 +662,7 @@ function debutBalayage() {
   etape('Deep scan', 'Low angles: 4 sides');
 }
 function passerBalayage() { journal(`sweep side ${S.balCote} skipped at ${S.balIdx}`); suivantCoteBal(); }
-function suivantCoteBal() { S.balCote++; S.balIdx = 0; S.balPause = Date.now() + 6000; if (S.balCote >= 4) { debutLumExt(); } else etape('Turn the card', 'A quarter turn, then lower the phone again'); }
+function suivantCoteBal() { S.balCote++; S.balIdx = 0; S.balPause = Date.now() + 6000; if (S.balCote >= 4) { proActif() ? debutPro() : finFace(); } else etape('Turn the card', 'A quarter turn, then lower the phone again'); }
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 async function prendreExtra(nom, info) {
   const c = copieVideo(2200), blob = await versBlob(c, 0.9); c.width = c.height = 0;
@@ -870,10 +878,10 @@ function dessiner(E) {
 }
 /* Small sketch top left: the card, corners/edges done (green) and the current target (orange), and the steps. */
 function croquis(x, r) {
-  const w = 34, h = 48, x0 = 16, y0 = 20;
-  const etapes = type === 'carte' ? [['cadre', '1 · flat'], ['coins', '2 · 4 corners'], ['bords', '3 · 4 edges'], ['cercle', '4 · circle'], ['rasant', '5 · low light'], ...(approfondi() ? [['balayage', '6 · side sweep'], ['lumext', '7 · side lamp']] : []), ...(proActif() ? [['pro', (approfondi() ? '8' : '6') + ' · pro lights']] : []), ...(S.aNoter && S.aNoter !== 'carte' ? [['signature', 'autograph']] : [])] : [['cadre', '1 · flat'], ['cercle', '2 · circle']];
-  const hP = Math.max(h + 12, etapes.length * 16 + 10);
-  x.save(); x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.roundRect ? x.roundRect(x0 - 8, y0 - 6, w + 16 + 118, hP, 10) : x.rect(x0 - 8, y0 - 6, w + 134, hP); x.fill();
+  const hd = document.querySelector('#vue header'), w = 22, h = 31, x0 = 12, y0 = Math.round((hd ? hd.getBoundingClientRect().bottom : 50) + 4);
+  const etapes = type === 'carte' ? [['cadre', '1 · flat'], ['coins', '2 · 4 corners'], ['bords', '3 · 4 edges'], ['cercle', '4 · circle'], ['rasant', '5 · low light'], ...(approfondi() ? [['balayage', '6 · side sweep']] : []), ...(proActif() ? [['pro', (approfondi() ? '7' : '6') + ' · pro lights']] : []), ...(S.aNoter && S.aNoter !== 'carte' ? [['signature', 'autograph']] : [])] : [['cadre', '1 · flat'], ['cercle', '2 · circle']];
+  const hP = h + 12;
+  x.save(); x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.roundRect ? x.roundRect(x0 - 6, y0 - 6, w + 12 + 128, hP, 8) : x.rect(x0 - 6, y0 - 6, w + 140, hP); x.fill();
   x.strokeStyle = '#f3f4f6'; x.lineWidth = 2; x.strokeRect(x0, y0, w, h);
   const pts = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]];
   if (['coins', 'bords', 'cercle', 'rasant'].includes(S.phase)) pts.forEach((p, i) => {
@@ -886,13 +894,16 @@ function croquis(x, r) {
     seg.forEach((s, j) => { const fait = S.bordVues[j], cour = S.phase === 'bords' && j === S.bordIdx; if (!fait && !cour) return; x.strokeStyle = cour ? '#FFB224' : '#3DDC97'; x.lineWidth = cour ? 5 : 4; x.beginPath(); x.moveTo(...s[0]); x.lineTo(...s[1]); x.stroke(); });
   }
   const idx = Math.max(0, etapes.findIndex(e => e[0] === S.phase));
-  x.font = '600 13px Inter, sans-serif'; x.textBaseline = 'top';
-  etapes.forEach(([, t], i) => { x.fillStyle = i === idx ? '#ffffff' : i < idx ? '#FFB224' : 'rgba(255,255,255,.45)'; x.fillText(t, x0 + w + 12, y0 + i * 16 - 1); });
+  x.font = '600 12px Inter, sans-serif'; x.textBaseline = 'top';
+  const cour = (etapes[idx] || etapes[0])[1].replace(/^\d+ · /, '');
+  x.fillStyle = 'rgba(255,255,255,.6)'; x.fillText(`Step ${idx + 1} of ${etapes.length}`, x0 + w + 10, y0);
+  x.fillStyle = '#ffffff'; x.font = '700 13px Inter, sans-serif'; x.fillText(cour, x0 + w + 10, y0 + 15);
   x.restore(); return y0 - 6 + hP;
 }
 /* Deep scan sweep: a side view (table, card, phone moving down along an arc) and a top view (which edge faces you) */
 function dessinerBalayage(x, r) {
-  const W = Math.min(r.width - 24, 360), H = 190, X = (r.width - W) / 2, Y = r.height - H - 150;
+  const W = 360, H = 190, X = 0, Y = 0, SC = 0.55;
+  x.save(); x.translate(r.width - W * SC - 8, (() => { const hd = document.querySelector('#vue header'); return Math.round((hd ? hd.getBoundingClientRect().bottom : 50) + 4); })()); x.scale(SC, SC);
   x.save(); x.fillStyle = 'rgba(0,0,0,.62)'; x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, 14) : x.rect(X, Y, W, H); x.fill();
   // side view: table line, the card lying flat, the phone along an arc from above to table level
   const tx = X + W * 0.62, ty = Y + H - 34, R = H - 70;
@@ -914,7 +925,7 @@ function dessinerBalayage(x, r) {
   x.fillStyle = '#fff'; x.font = '600 12px Inter, sans-serif'; x.fillText('you', cx0 + 6, cy0 + ch + 6);
   x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(`Side ${S.balCote + 1} / 4`, cx0 + cw + 12, cy0 + 2);
   x.fillStyle = 'rgba(255,255,255,.6)'; x.fillText('photos are taken', cx0 + cw + 12, cy0 + 20); x.fillText('by themselves', cx0 + cw + 12, cy0 + 34);
-  x.restore();
+  x.restore(); x.restore();
 }
 function dessinerCoin(x, r, E, P) {
   const i = S.coinIdx, [cx, cy] = cibleCoin(r, i), L = Math.min(r.width, r.height) * 0.28, sx = SX[i], sy = SY[i];
@@ -1092,7 +1103,7 @@ function afficherFiche() {
     if (S.aNoter === 'auto') $('#sousNotes').innerHTML = `<h2>Autograph scan</h2><p class="small">Autograph only: the card itself was not scanned in 360°, so it has no card grade.</p>` + bloc.replace('<h2>Autograph</h2>', '');
     else $('#sousNotes').insertAdjacentHTML('beforeend', bloc);
   }
-  $('#form').reset(); if (R2.categorie) $('#fCat').value = R2.categorie; appliquerProfil(R2.categorie || $('#fCat').value); $('#refInfo').textContent = ''; $('#lectureInfo').textContent = ''; $('#lectureCands').innerHTML = ''; document.querySelectorAll('.suggere').forEach(e => e.classList.remove('suggere'));
+  $('#form').reset(); delete $('#form').dataset.ref; if (R2.categorie) $('#fCat').value = R2.categorie; appliquerProfil(R2.categorie || $('#fCat').value); $('#refInfo').textContent = ''; $('#lectureInfo').textContent = ''; $('#lectureCands').innerHTML = ''; document.querySelectorAll('.suggere').forEach(e => e.classList.remove('suggere'));
   $('#ficheTitre').textContent = S.aNoter === 'auto' ? 'Autograph scanned' : (type === 'carte' ? 'Card scanned' : 'Slab scanned') + (R2.incomplet ? ' (partial)' : '');
   if (S.noir) { const p = document.createElement('p'); p.className = 'alerte'; p.textContent = 'The phone ran short of memory while putting the images together, so they came out black and the card could not be graded. The raw images are kept: export the scan (button on the Scan tab). Then close other apps and scan again.'; $('#faces').before(p); }
   $('#ficheInfo').textContent = 'Already saved on the phone' + (R2.brut.length ? `, with ${R2.brut.length} raw images (diagnostic mode)` : '') + '. Fill in the details if you wish.';
@@ -1188,7 +1199,7 @@ $('#form').addEventListener('submit', async ev => {
   ev.preventDefault();
   const v = id => $(id).value.trim();
   const off = [v('#fOrg'), v('#fNote'), v('#fCert') && 'cert ' + v('#fCert')].filter(Boolean).join(' ');
-  const champs = { possede: v('#fStatut') !== 'Watchlist (not mine)', categorie: v('#fCat'), ligue: $('#fLigueBloc').hidden ? '' : v('#fLigue'), joueur: v('#fJoueur'), saison: v('#fSaison'), serie: v('#fSerie'), numero: v('#fNumero'), variante: v('#fVariante'), stock: v('#fStock'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
+  const champs = { ref: $('#form').dataset.ref || '', possede: v('#fStatut') !== 'Watchlist (not mine)', categorie: v('#fCat'), ligue: $('#fLigueBloc').hidden ? '' : v('#fLigue'), joueur: v('#fJoueur'), saison: v('#fSaison'), serie: v('#fSerie'), numero: v('#fNumero'), variante: v('#fVariante'), stock: v('#fStock'), tirage: v('#fTirage'), statut: v('#fStatut'), prix: v('#fPrix'), lieu: v('#fLieu'), notes: v('#fNotes'),
     suggestions_gardees: [...document.querySelectorAll('#form .suggere')].map(e => e.id), officiel: v('#fNote') ? off : '', officiel_organisme: v('#fNote') ? v('#fOrg') : '', officiel_note: v('#fNote'), officiel_certificat: v('#fCert') };
   let rec = null; try { rec = enregistrement(champs); await DB.put(rec); } catch (e) { $('#errCam').textContent = 'Could not save on the phone: ' + (e.message || e); }
   const ex = S.exemplaire; S = null; $('#fiche').hidden = true; renderListe();

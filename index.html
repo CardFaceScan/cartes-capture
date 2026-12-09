@@ -247,7 +247,7 @@ body:has(#jeu.enJeu:not([hidden])){padding-bottom:0}body:has(#jeu.enJeu:not([hid
 fieldset.types input[type=checkbox],.ligneCoche input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none;margin:0;padding:0;accent-color:#FF8A1F}fieldset.types label{white-space:nowrap}
 #btnPrec{flex:0 0 88px}
 /* 3D card: a thin edge (card stock) between front and back */
-.v3dCarte{--ep:5px}.v3dCarte .av{transform:translateZ(calc(var(--ep) / 2))}.v3dCarte .ar{transform:rotateY(180deg) translateZ(calc(var(--ep) / 2))}
+.v3dCarte{--ep:3px}.v3dCarte .av{transform:translateZ(calc(var(--ep) / 2))}.v3dCarte .ar{transform:rotateY(180deg) translateZ(calc(var(--ep) / 2))}
 .v3dCarte .reflet{transform:translateZ(calc(var(--ep) / 2 + 1px))}
 .v3dCarte .tr{position:absolute;background:linear-gradient(90deg,#cfcbc0,#f4f1ea 50%,#cfcbc0);pointer-events:none}
 .v3dCarte .tr.g,.v3dCarte .tr.d{top:9px;bottom:9px;width:var(--ep)}.v3dCarte .tr.g{left:calc(var(--ep) / -2 + 1px);transform:rotateY(-90deg)}.v3dCarte .tr.d{right:calc(var(--ep) / -2 + 1px);transform:rotateY(90deg)}
@@ -268,6 +268,20 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
 .modeles{display:grid;gap:8px}.modele{display:flex;gap:12px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none}.modele img,.modele .img{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#232B40;flex:none}.modele b{display:block}.modele>span>span.small{display:block}.modele .paye{display:inline-block;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-top:4px}
 .qrVideo{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:1}.qrVideo video{width:100%;height:100%;object-fit:cover}.qrCadre{position:absolute;inset:18%;border:3px solid var(--orange);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}.fcQr{display:flex;gap:12px;align-items:center;margin-top:10px}.fcQr svg{width:96px;height:96px;flex:none;background:#fff;border-radius:6px}
 .v3dCarte.dos .av,.v3dCarte.dos .reflet,.v3dCarte:not(.dos) .ar{visibility:hidden}
+/* capture screen: as much camera as possible */
+#vue{grid-template-rows:1fr auto}
+#vue header{position:absolute;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 4px) 10px 6px;background:linear-gradient(#05070Dbb,#05070D00)}
+#vue header h3{font-size:13px;letter-spacing:.04em;opacity:.9}
+#vue header .barre{flex-wrap:nowrap}#vue header .barre>button{flex:none;min-height:34px!important;padding:2px 12px!important;font-size:14px}
+#vue footer{padding:8px 14px calc(env(safe-area-inset-bottom) + 8px);background:#05070D}
+#consigne{font-size:19px;min-height:0}
+#detail{font-size:13px;line-height:1.35;min-height:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}#detail.ouvert{-webkit-line-clamp:unset}
+#vue footer .barre{margin-top:8px}#vue footer .barre>button{min-height:44px;flex:1 1 100px}
+.v3dCarte .couche{position:absolute;inset:0;border-radius:10px;background:#d9d5ca;pointer-events:none}.v3dCarte .couche:nth-of-type(odd){background:#cfcbc0}
+.v3dCarte .couche{z-index:1}.v3dCarte .av,.v3dCarte .reflet{z-index:3}.v3dCarte .ar{z-index:0}.v3dCarte.dos .ar{z-index:3}
+.sugg{position:relative;z-index:5;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;max-height:320px;overflow:auto;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.sugg .suggCarte{display:block;width:100%;text-align:left;border:0;border-radius:8px;background:none;padding:8px 10px;min-height:0}.sugg .suggCarte:hover,.sugg .suggCarte:focus{background:#232B40}.sugg .suggCarte b{display:block;font-size:15px}.sugg .suggCarte span{font-size:13px;color:var(--mute)}
+.suggNoms{display:flex;flex-wrap:wrap;gap:6px;padding:4px 4px 8px}.suggNoms button{min-height:32px;padding:2px 10px;font-size:13px;border-radius:99px}.sugg p{margin:6px 8px}
 </style>
 </head>
 <body>
