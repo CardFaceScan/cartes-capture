@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.57';
+const APP_VERSION = 'v11.58';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -111,8 +111,8 @@ $('#liste').addEventListener('click', async e => {
 });
 /* Which scan level took a raw view. Standard: overview, corners, edges, circle, low-angle light. Deep: side sweep (no equipment). Pro: stand, LED lamp, UV (the LED positions replace the former side lamp step). */
 const niveauVue = n => /-pro-/.test(n) ? 'pro' : /-(bal|lampe-cote)/.test(n) ? 'deep' : /-sig/.test(n) ? 'autograph' : 'standard';
-async function exporter(tout) {
-  const L = (await DB.tout()).filter(c => tout || !c.exporte); if (!L.length) return;
+async function exporter(tout, ids) {
+  const L = (await DB.tout()).filter(c => ids ? ids.includes(c.id) : (tout || !c.exporte)); if (!L.length) return false;
   const fichiers = [], cartes = [];
   for (const c of L) {
     const f = {};
@@ -129,13 +129,15 @@ async function exporter(tout) {
     cartes.push({ id: c.id, type: c.type, cree: c.cree, faces: c.faces, fichiers: f, champs: c.champs, lecture: c.lecture ? { ...c.lecture, texte: undefined } : null, texte_lu: c.lecture ? c.lecture.texte : null, centrage: c.centrage, notes: c.notes, mesures: c.mesures || null, a_noter: c.a_noter || 'carte', signature: c.signature ? { ...c.signature, photos: c.signature.photos.map(x => ({ nom: x.nom, lampe: x.lampe, angle: x.angle })) } : null, capture: c.capture, incomplet: !!c.incomplet, diagnostic: c.diag || null, brut, brut_niveaux: niveaux, test: c.test || null, version_app: c.version_app || APP_VERSION });
   }
   fichiers.unshift({ nom: 'manifest.json', donnees: JSON.stringify({ format: 'capture-cartes', version: 4, version_app: APP_VERSION, exporte: new Date().toISOString(), cartes }, null, 1) });
-  const zip = await Zip.creer(fichiers), nom = `lot-cartes-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.zip`;
+  const quand0 = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  const qui = ids && L.length === 1 ? ((L[0].champs && L[0].champs.joueur) || 'card').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) : '';
+  const zip = await Zip.creer(fichiers), nom = qui ? `scan-${qui}-${quand0}.zip` : `lot-cartes-${quand0}.zip`;
   const file = new File([zip], nom, { type: 'application/zip' });
   let partage = false;
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: nom }); partage = true; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: nom }); partage = true; } } catch (e) { if (e && e.name === 'AbortError') return false; }
   if (!partage) { const a = document.createElement('a'); a.href = URL.createObjectURL(zip); a.download = nom; document.body.appendChild(a); a.click(); a.remove(); }
   const quand = new Date().toISOString(); for (const c of L) { c.exporte = quand; await DB.put(c); } // cards stay on the phone
-  renderListe();
+  renderListe(); return true;
 }
 $('#btnExportScan').onclick = () => exporter(false); $('#btnExport').onclick = () => exporter(false); $('#btnExportTout').onclick = () => exporter(true);
 

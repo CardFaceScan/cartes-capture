@@ -418,7 +418,7 @@ async function ouvrirEx(id) {
    ${r ? '<p class="small"><button type="button" class="lien" id="xChanger">Wrong card? Change it</button></p><div id="xChangerBloc" hidden>' + candidatsNumero(x.champs.numero) + '<input id="xRech" type="search" placeholder="Or find it (name, set, number)"><div id="xCands"></div></div>' : ''}
    ${r ? '' : candidatsNumero(x.champs.numero)}
    ${r ? '' : '<input id="xRech" type="search" placeholder="Find this card (player, set, year)"><div id="xCands"></div>'}
-   <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="rapportPdf">Detailed report (PDF)</button><button type="button" data-action="certificat">Certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button>${x.possede ? '<button type="button" data-action="vendre">Sell this card</button>' : ''}</div>
+   <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="rapportPdf">Detailed report (PDF)</button><button type="button" data-action="certificat">Certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button>${x.scans && x.scans.length ? '<button type="button" data-action="exportScan">Export scan files (.zip)</button>' : ''}<button type="button" data-action="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button>${x.possede ? '<button type="button" data-action="vendre">Sell this card</button>' : ''}</div>
    ${w || !x.possede ? blocAnnonces('exAnnonces') : ''}
    <h2>Details</h2>
    <form id="xForm" autocomplete="off">
@@ -445,6 +445,8 @@ async function ouvrirEx(id) {
     if (a.dataset.action === 'watch') { await suivre('exemplaire', x.id, !w); rafraichir = true; await ouvrirEx(x.id); rafraichir = false; return; }
     if (a.dataset.action === 'certificat') return ouvrirCertificat(x, s, r);
     if (a.dataset.action === 'rapportPdf') return pdf('rapport', a, s, x);
+    if (a.dataset.action === 'exportScan') { const t = a.textContent; a.disabled = true; a.textContent = 'Preparing the file…';
+      try { await Capture.exporter(true, x.scans.slice(-1)); } catch (er) { alert('Export failed: ' + (er && er.message || er)); } finally { a.disabled = false; a.textContent = t; } return; }
     if (a.dataset.action === 'vendre') return ouvrirVente(x, s, r, cert);
     if (a.dataset.action === 'certifier') { App.aCertifier = x.id; if (x.champs.categorie) { try { localStorage.setItem('categorie', x.champs.categorie); } catch (er) {} $('#hCat').value = x.champs.categorie; } return onglet('scan'); }
     if (a.dataset.action === 'lier') { x.carte_ref = a.dataset.id; x.ident = 'identified'; const rr = getRef(a.dataset.id), ss = serieParId[rr.serie_id] || {};

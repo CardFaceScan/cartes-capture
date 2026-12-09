@@ -9,17 +9,22 @@
   async function creer(fichiers) {
     const parts = [], central = []; let offset = 0;
     for (const f of fichiers) {
-      const data = typeof f.donnees === 'string' ? enc.encode(f.donnees) : f.donnees instanceof Blob ? new Uint8Array(await f.donnees.arrayBuffer()) : f.donnees;
-      const nom = enc.encode(f.nom), crc = crc32(data);
+      /* photos stay as Blobs in the final archive: each one is read once for its checksum, then released (a whole batch in memory made iPhones close the page) */
+      const blob = f.donnees instanceof Blob ? f.donnees : null;
+      let data = blob ? null : typeof f.donnees === 'string' ? enc.encode(f.donnees) : f.donnees;
+      const taille = blob ? blob.size : data.length;
+      const crc = crc32(blob ? new Uint8Array(await blob.arrayBuffer()) : data);
+      const nom = enc.encode(f.nom);
       const h = new DataView(new ArrayBuffer(30));
       h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
-      h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nom.length, true);
-      parts.push(new Uint8Array(h.buffer), nom, data);
+      h.setUint32(14, crc, true); h.setUint32(18, taille, true); h.setUint32(22, taille, true); h.setUint16(26, nom.length, true);
+      parts.push(new Uint8Array(h.buffer), nom, blob || data);
       const c = new DataView(new ArrayBuffer(46));
       c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
-      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nom.length, true); c.setUint32(42, offset, true);
+      c.setUint32(16, crc, true); c.setUint32(20, taille, true); c.setUint32(24, taille, true); c.setUint16(28, nom.length, true); c.setUint32(42, offset, true);
       central.push(new Uint8Array(c.buffer), nom);
-      offset += 30 + nom.length + data.length;
+      data = null;
+      offset += 30 + nom.length + taille;
     }
     const tailleC = central.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
     e.setUint32(0, 0x06054b50, true); e.setUint16(8, fichiers.length, true); e.setUint16(10, fichiers.length, true);
