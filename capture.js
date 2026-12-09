@@ -2,7 +2,7 @@
    flip, then assembly without glare and a grading summary. Offline batch exported as a .zip.
    No video is recorded or sent anywhere. */
 {
-const APP_VERSION = 'v11.55';
+const APP_VERSION = 'v11.56';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = {
@@ -1050,6 +1050,18 @@ function enregistrement(champs) {
 /* Confidence of each sub-grade, from what could actually be measured, and the step to redo when it is low. */
 
 /* ---------- Summary screen ---------- */
+const LEGENDE = '<div class="legende"><span><i class="g"></i>Serious</span><span><i class="m"></i>Minor</span><span><i class="d"></i>Same place as on the other side: check</span></div>';
+async function documentPdf(quoi, bouton) {
+  const t = bouton.textContent; bouton.disabled = true; bouton.textContent = 'Making the PDF…';
+  try {
+    const s = await DB.get(S && S.idFiche); if (!s) throw new Error('scan not found');
+    const champs = { joueur: $('#fJoueur').value.trim(), saison: $('#fSaison').value.trim(), numero: $('#fNumero').value.trim(), serie: $('#fSerie').value.trim(), variante: $('#fVariante').value.trim(), tirage: $('#fTirage').value.trim() };
+    const x = { champs: Object.values(champs).some(Boolean) ? champs : s.champs || {} };
+    const b = await Rapport[quoi](s, x); await Rapport.partager(b, Rapport.nomFichier(s, x, quoi === 'rapport' ? 'report' : 'certificate'));
+  } catch (e) { console.error(e); bouton.textContent = 'Could not make the PDF'; setTimeout(() => { bouton.textContent = t; }, 3000); bouton.disabled = false; return; }
+  bouton.disabled = false; bouton.textContent = t;
+}
+document.addEventListener('click', e => { const b = e.target.closest('#faces [data-doc]'); if (b) documentPdf(b.dataset.doc, b); });
 const LIB = n => n == null ? '' : n >= 10 ? 'Pristine' : n >= 9.5 ? 'Gem Mint' : n >= 9 ? 'Mint' : n >= 8 ? 'NM-MT' : n >= 7 ? 'Near Mint' : n >= 6 ? 'EX-MT' : n >= 5 ? 'Excellent' : n >= 3 ? 'Very Good' : 'Good or lower';
 const QUALIFS = { OC: 'OC: off-center (centering far below the rest)', 'PD?': 'PD?: possible print defect (print line), check by eye', SIZE: 'SIZE: smaller than the standard size, possible trim (graders refuse altered cards)', CREASE: 'Crease or tear: major defect, the overall grade is capped whatever the centering' };
 function afficherFiche() {
@@ -1057,16 +1069,16 @@ function afficherFiche() {
   const u = b => URL.createObjectURL(b);
   const ann = R2.annotes || {};
   $('#faces').innerHTML = R2.images.map((b, i) => `<figure><img alt="${esc(R2.faces[i])}" src="${u(ann[R2.faces[i]] || b)}"><figcaption>${i ? 'Back' : 'Front'}${ann[R2.faces[i]] ? ' · defects circled' : ''}</figcaption></figure>`).join('')
-    + Object.entries(R2.surfaces).map(([f, b]) => `<figure><img alt="surface ${esc(f)}" src="${u(b)}"><figcaption>Surface ${f === 'recto' ? 'front' : 'back'} under the light (beta): dark marks = possible scratches or creases</figcaption></figure>`).join('')
-    + (N.defauts && N.defauts.length ? `<ol class="defauts">${N.defauts.map(d => `<li class="${d.grave ? 'grave' : ''}"><b>${d.face === 'recto' ? 'F' : 'B'}${d.numero}</b> ${esc(d.texte)}</li>`).join('')}</ol>` : '');
+    + (N.defauts && N.defauts.length ? LEGENDE : '')
+    + `<div class="docs"><button type="button" class="prim" data-doc="rapport">Detailed report (PDF)</button><button type="button" data-doc="certificat">Certificate (PDF)</button><p class="small">The report explains each grade and shows every defect found, with close-ups and all the photos used.</p></div>`;
   const zc = Object.entries(R2.coins), zb = Object.entries(R2.bords);
-  $('#coinsZoom').innerHTML = (zc.length ? `<h3>Corners close up</h3><div class="coinsZoom">${zc.map(([n, b]) => `<figure><img alt="${esc(n)}" src="${u(b)}"><figcaption>${esc(n.replace('coin-recto-', 'front ').replace('coin-verso-', 'back '))}</figcaption></figure>`).join('')}</div>` : '')
+  $('#coinsZoom').innerHTML = ''; if (0) $('#coinsZoom').innerHTML = (zc.length ? `<h3>Corners close up</h3><div class="coinsZoom">${zc.map(([n, b]) => `<figure><img alt="${esc(n)}" src="${u(b)}"><figcaption>${esc(n.replace('coin-recto-', 'front ').replace('coin-verso-', 'back '))}</figcaption></figure>`).join('')}</div>` : '')
     + (zb.length ? `<h3>Edges close up</h3><div class="bordsZoom">${zb.map(([n, b]) => `<figure><img alt="${esc(n)}" src="${u(b)}"><figcaption>${esc(n.replace('bord-recto-', 'front ').replace('bord-verso-', 'back ').replace(/ (\d)$/, (m, d) => ' ' + NOMS_BORDS[d - 1]))}</figcaption></figure>`).join('')}</div>` : '');
   if (c) {
     const t = x => x && !x.incomplet ? `${x.gd}/${100 - x.gd} left/right · ${x.hb}/${100 - x.hb} top/bottom${x.bordureFine ? ' (thin border: less precise)' : ''}` : 'not measured';
     const rs = N.raisons || {}, li = a => (a || []).map(s => `<li>${esc(s)}</li>`).join(''), C = N.confiance || {};
     const badge = k => C[k] ? `<span class="conf conf-${C[k]}">${C[k]} confidence</span>` : '';
-    const ligne = (nom, v, txt, k) => `<div class="crit"><div class="crit-n"><b>${fmt(v)}</b><span>${nom}</span></div><div>${badge(k)}<ul>${txt}</ul></div></div>`;
+    const ligne = (nom, v, txt, k) => `<div class="crit court"><div class="crit-n"><b>${fmt(v)}</b><span>${nom}</span></div><div class="crit-b"><i style="--v:${v == null ? 0 : v * 10}%"></i>${badge(k)}</div></div>`; // the explanations are in the PDF report
     const no = N.notre, ps = N.psa;
     const T = M.taille, tailleTxt = !T ? '' : T.verdict === 'standard' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm: matches the ${esc(T.format)}.`
       : T.verdict === 'non-standard' ? `Size ${T.largeur.toFixed(1)} × ${T.hauteur.toFixed(1)} mm: not a common standard size (vintage or oddball card?).`

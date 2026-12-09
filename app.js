@@ -417,7 +417,7 @@ async function ouvrirEx(id) {
    ${r ? '<p class="small"><button type="button" class="lien" id="xChanger">Wrong card? Change it</button></p><div id="xChangerBloc" hidden>' + candidatsNumero(x.champs.numero) + '<input id="xRech" type="search" placeholder="Or find it (name, set, number)"><div id="xCands"></div></div>' : ''}
    ${r ? '' : candidatsNumero(x.champs.numero)}
    ${r ? '' : '<input id="xRech" type="search" placeholder="Find this card (player, set, year)"><div id="xCands"></div>'}
-   <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="certificat">Get the certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button>${x.possede ? '<button type="button" data-action="vendre">Sell this card</button>' : ''}</div>
+   <div class="barre" style="display:grid">${cert ? '<button type="button" class="prim" data-action="rapportPdf">Detailed report (PDF)</button><button type="button" data-action="certificat">Certificate</button>' : ''}<button type="button" class="${cert ? '' : 'prim'}" data-action="certifier">${cert ? 'Scan again' : 'Certify this card'}</button><button type="button" data-action="watch">${w ? 'Remove from watchlist' : 'Add to watchlist'}</button>${x.possede ? '<button type="button" data-action="vendre">Sell this card</button>' : ''}</div>
    ${w || !x.possede ? blocAnnonces('exAnnonces') : ''}
    <h2>Details</h2>
    <form id="xForm" autocomplete="off">
@@ -442,6 +442,7 @@ async function ouvrirEx(id) {
     const a = e.target.closest('[data-action]'); if (!a) return;
     if (a.dataset.action === 'watch') { await suivre('exemplaire', x.id, !w); rafraichir = true; await ouvrirEx(x.id); rafraichir = false; return; }
     if (a.dataset.action === 'certificat') return ouvrirCertificat(x, s, r);
+    if (a.dataset.action === 'rapportPdf') return pdf('rapport', a, s, x);
     if (a.dataset.action === 'vendre') return ouvrirVente(x, s, r, cert);
     if (a.dataset.action === 'certifier') { App.aCertifier = x.id; if (x.champs.categorie) { try { localStorage.setItem('categorie', x.champs.categorie); } catch (er) {} $('#hCat').value = x.champs.categorie; } return onglet('scan'); }
     if (a.dataset.action === 'lier') { x.carte_ref = a.dataset.id; x.ident = 'identified'; const rr = getRef(a.dataset.id), ss = serieParId[rr.serie_id] || {};
@@ -701,6 +702,12 @@ const libNote = n => { const L = window.LIBS_NOTE || []; const e = L.find(([v]) 
 const numCert = s => 'SG-' + String(s.id).replace(/[^a-z0-9]/gi, '').slice(-8).toUpperCase();
 const lienVerif = num => location.origin + location.pathname + '?verif=' + encodeURIComponent(num);
 function qrSvg(texte) { try { const q = qrcode(0, 'M'); q.addData(texte); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return ''; } }
+async function pdf(quoi, bouton, s, x) {
+  const t = bouton.textContent; bouton.disabled = true; bouton.textContent = 'Making the PDF…';
+  try { const b = await Rapport[quoi](s, x); await Rapport.partager(b, Rapport.nomFichier(s, x, quoi === 'rapport' ? 'report' : 'certificate')); bouton.textContent = t; }
+  catch (e) { console.error(e); bouton.textContent = 'Could not make the PDF'; setTimeout(() => { bouton.textContent = t; }, 3000); }
+  bouton.disabled = false;
+}
 function ouvrirCertificat(x, s, r) {
   const N = (s && s.notes) || {}, g = noteScan(s), num = numCert(s);
   const date = new Date(s.cree).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -721,7 +728,7 @@ function ouvrirCertificat(x, s, r) {
     <div class="fcQr">${qrSvg(lienVerif(num))}<p class="fcVerif">Scan to verify, or enter No. <span style="white-space:nowrap">${esc(num)}</span> in SpiralGrade → Verify a certificate. Estimate made from photos on our own scale, aligned with PSA and BGS. Not an official grade.</p></div>
    </article>
    <div class="barre" style="display:grid"><button type="button" class="prim" id="certPartager">Share the certificate</button><button type="button" id="certPdf">Save as PDF</button></div>`;
-  $('#certPdf').onclick = () => window.print();
+  $('#certPdf').onclick = () => pdf('certificat', $('#certPdf'), s, x);
   $('#certPartager').onclick = async () => {
     const t = `SpiralGrade certificate ${num} (verify: ${lienVerif(num)}): ${nomEx(x) || 'card'}${sous ? ' (' + sous + ')' : ''}, grade ${g ?? '—'} ${g != null ? libNote(g) : ''} · ${sn.map(([l, v]) => `${l} ${v ?? '—'}`).join(', ')}.`;
     try { if (navigator.share) await navigator.share({ title: 'SpiralGrade certificate', text: t }); else { await navigator.clipboard.writeText(t); $('#certPartager').textContent = 'Copied'; } } catch (e) {}

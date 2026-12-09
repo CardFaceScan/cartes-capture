@@ -282,6 +282,9 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
 .sugg{position:relative;z-index:5;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;max-height:320px;overflow:auto;box-shadow:0 12px 30px rgba(0,0,0,.5)}
 .sugg .suggCarte{display:block;width:100%;text-align:left;border:0;border-radius:8px;background:none;padding:8px 10px;min-height:0}.sugg .suggCarte:hover,.sugg .suggCarte:focus{background:#232B40}.sugg .suggCarte b{display:block;font-size:15px}.sugg .suggCarte span{font-size:13px;color:var(--mute)}
 .suggNoms{display:flex;flex-wrap:wrap;gap:6px;padding:4px 4px 8px}.suggNoms button{min-height:32px;padding:2px 10px;font-size:13px;border-radius:99px}.sugg p{margin:6px 8px}
+.crit.court{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;padding:8px 0}.crit-b{display:flex;align-items:center;gap:10px}.crit-b i{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--orange) var(--v),#2A3248 var(--v))}
+.legende{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mute);margin:6px 2px 10px;grid-column:1/-1}.legende i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2.5px solid;margin-right:5px;vertical-align:-2px}.legende .g{border-color:#FF7D6B}.legende .m{border-color:#FFB224}.legende .d{border-color:#FF7D6B;border-style:dashed}
+.docs{grid-column:1/-1;display:grid;gap:8px;margin:4px 0 8px}
 </style>
 </head>
 <body>
@@ -613,6 +616,7 @@ ul.attente{list-style:none;padding:0;margin:10px 0 0}ul.attente li{display:flex;
 <script src="noter.js"></script>
 <script src="ligues.js"></script>
 <script src="vendor/qrcode.min.js"></script>
+<script src="rapport.js"></script>
 <script src="offre.js"></script>
 <script src="kit.js"></script>
 <script src="app.js"></script>

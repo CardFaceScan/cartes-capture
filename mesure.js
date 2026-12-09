@@ -359,11 +359,11 @@
       c.lineWidth = Math.max(3, u * 0.006); c.strokeStyle = '#000a';
       const trace = () => { c.beginPath();
         if (d.type === 'print') { if (d.horiz) { c.moveTo(out.width * 0.03, y); c.lineTo(out.width * 0.97, y); } else { c.moveTo(x, out.height * 0.03); c.lineTo(x, out.height * 0.97); } }
-        else if (d.type === 'edge') c.ellipse(x, y, d.horiz ? u * 0.3 : u * 0.05, d.horiz ? u * 0.05 : u * 0.3, 0, 0, 7);
+        else if (d.type === 'edge') { const L = d.r ? 0.12 : 0.3; c.ellipse(x, y, d.horiz ? u * L : u * 0.05, d.horiz ? u * 0.05 : u * L, 0, 0, 7); } // a tear is one spot, wear runs along the edge
         else c.arc(x, y, Math.max(u * 0.03, (d.r || 0.05) * u), 0, 7);
         c.stroke(); };
-      c.lineWidth = Math.max(5, u * 0.01); c.strokeStyle = '#000b'; if (d.type === 'print') c.setLineDash([u * 0.02, u * 0.015]); trace();
-      c.lineWidth = Math.max(3, u * 0.006); c.strokeStyle = col; trace(); c.setLineDash([]);
+      c.lineWidth = Math.max(5, u * 0.01); c.strokeStyle = '#000b'; if (d.type === 'print' || d.deduit) c.setLineDash([u * 0.02, u * 0.015]); trace();
+      c.lineWidth = Math.max(3, u * 0.006); c.strokeStyle = col; if (d.deduit) c.setLineDash([u * 0.02, u * 0.015]); trace(); c.setLineDash([]);
       if (d.numero) { const lx = Math.min(out.width - u * 0.05, Math.max(u * 0.05, x + (d.type === 'print' ? u * 0.06 : 0))), ly = Math.min(out.height - u * 0.05, Math.max(u * 0.05, y - (d.type === 'edge' || d.type === 'print' ? u * 0.06 : (d.r || 0.05) * u + u * 0.04)));
         c.fillStyle = col; c.beginPath(); c.arc(lx, ly, u * 0.035, 0, 7); c.fill();
         c.fillStyle = '#000'; c.font = `700 ${Math.round(u * 0.045)}px Inter, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(d.numero), lx, ly + 1); }
