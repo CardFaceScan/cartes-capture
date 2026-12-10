@@ -226,8 +226,8 @@ enum SGCaptureError: LocalizedError {
 /// Owns the AVCaptureSession. Everything runs on one serial queue.
 final class SGCameraEngine: NSObject, AVCapturePhotoCaptureDelegate, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
-    private let queue = DispatchQueue(label: "ch.spiralgrade.capture.session")
-    private let frameQueue = DispatchQueue(label: "ch.spiralgrade.capture.frames")
+    private let queue = DispatchQueue(label: "com.spiralgrade.capture.session")
+    private let frameQueue = DispatchQueue(label: "com.spiralgrade.capture.frames")
     private let photoOutput = AVCapturePhotoOutput()
     private let videoOutput = AVCaptureVideoDataOutput()
     private var device: AVCaptureDevice?
