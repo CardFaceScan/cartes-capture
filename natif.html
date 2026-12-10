@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Native capture test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; color: #fff; font: 15px -apple-system, system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  body { display: flex; flex-direction: column; }
+  #haut { padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; background: rgba(5,7,13,.78); }
+  #haut a { color: #9db4ff; text-decoration: none; }
+  #etat { font: 12px ui-monospace, Menlo, monospace; opacity: .9; margin-top: 6px; white-space: pre-wrap; min-height: 30px; }
+  #vide { flex: 1; position: relative; }
+  #mire { position: absolute; inset: 0; margin: auto; width: 46px; height: 46px; border: 1px solid rgba(255,255,255,.7); border-radius: 50%; pointer-events: none; }
+  #msg { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-weight: 600; text-shadow: 0 1px 3px #000; }
+  #bas { padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px); background: rgba(5,7,13,.86); }
+  .rang { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .rang label { width: 64px; opacity: .75; font-size: 13px; }
+  button, select { font: inherit; color: #fff; background: #1b2233; border: 1px solid #36405a; border-radius: 9px; padding: 8px 10px; }
+  button.on { background: #2f6bff; border-color: #2f6bff; }
+  input[type=range] { flex: 1; min-width: 120px; }
+  #prendre { flex: 1; padding: 14px; font-weight: 700; font-size: 17px; background: #fff; color: #05070D; border: 0; }
+  #prendre:disabled { opacity: .5; }
+</style>
+</head>
+<body>
+<div id="haut">
+  <a href="index.html">‹ App</a> &nbsp; <b>Native capture test</b>
+  <div id="etat">Starting…</div>
+</div>
+<div id="vide"><div id="mire"></div><div id="msg"></div></div>
+<div id="bas">
+  <div class="rang"><label>Lens</label><span id="objectifs"></span></div>
+  <div class="rang"><label>Focus</label>
+    <button data-focus="auto" class="on">Auto</button><button data-focus="locked">Lock here</button>
+    <input id="position" type="range" min="0" max="1" step="0.01" value="0.5" disabled>
+  </div>
+  <div class="rang"><label>Light</label><input id="torche" type="range" min="0" max="1" step="0.05" value="0">
+    <button id="expo">Lock exposure</button></div>
+  <div class="rang"><label>Shot</label>
+    <select id="vue">
+      <option value="plat-recto">Flat – front</option><option value="plat-verso">Flat – back</option>
+      <option value="coin-1">Corner 1 (top left)</option><option value="coin-2">Corner 2 (top right)</option>
+      <option value="coin-3">Corner 3 (bottom right)</option><option value="coin-4">Corner 4 (bottom left)</option>
+      <option value="bord-1">Edge 1 (top)</option><option value="bord-2">Edge 2 (right)</option>
+      <option value="bord-3">Edge 3 (bottom)</option><option value="bord-4">Edge 4 (left)</option>
+      <option value="surface">Surface</option><option value="libre">Free</option>
+    </select>
+    <select id="resolution"><option value="max">Full resolution</option><option value="std">12 MP</option></select>
+  </div>
+  <div class="rang"><button id="prendre">Take photo</button></div>
+  <div class="rang"><button id="partager">Export photos (<span id="nb">0</span>)</button><button id="effacer">Delete all</button></div>
+</div>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SGCapture;
+  const msg = (t, ms) => { $('#msg').textContent = t || ''; if (ms) setTimeout(() => { if ($('#msg').textContent === t) $('#msg').textContent = ''; }, ms); };
+  if (!P) { $('#etat').textContent = 'Native capture is only available in the iOS app.'; $('#bas').hidden = true; return; }
+  let objectif = 'wide';
+  const montrer = s => {
+    if (!s || !s.running) { $('#etat').textContent = 'Camera stopped'; return; }
+    $('#etat').textContent = `${s.name} · photo ${s.photoWidth}×${s.photoHeight} · min focus ${s.minFocusDistanceMm} mm\n` +
+      `focus ${s.focusMode} @ ${(+s.lensPosition).toFixed(3)} · ISO ${Math.round(s.iso)} · 1/${Math.round(1 / s.exposureSeconds)} s · expo ${s.exposureMode} · light ${(+s.torchLevel).toFixed(2)}`;
+    $('#position').value = s.lensPosition;
+    $('#torche').disabled = !s.hasTorch;
+    document.querySelectorAll('[data-focus]').forEach(b => b.classList.toggle('on', b.dataset.focus === s.focusMode));
+    $('#position').disabled = s.focusMode !== 'locked';
+    $('#expo').classList.toggle('on', s.exposureMode === 'locked');
+  };
+  const essai = async (f) => { try { montrer(await f()); } catch (e) { msg(e.message || String(e), 4000); } };
+  const compter = async () => { try { $('#nb').textContent = (await P.files()).files.length; } catch (e) {} };
+  const demarrer = async (nom) => { objectif = nom; $('#torche').value = 0; await essai(() => P.start({ lens: nom })); document.querySelectorAll('[data-lens]').forEach(b => b.classList.toggle('on', b.dataset.lens === nom)); };
+
+  P.lenses().then(r => {
+    $('#objectifs').innerHTML = r.lenses.map(l => `<button data-lens="${l.lens}">${l.lens === 'wide' ? '1×' : l.lens === 'ultrawide' ? '0.5× macro' : 'tele'}</button>`).join(' ');
+    document.querySelectorAll('[data-lens]').forEach(b => b.onclick = () => demarrer(b.dataset.lens));
+    return demarrer('wide');
+  }).catch(e => { $('#etat').textContent = 'Camera: ' + (e.message || e); });
+
+  document.querySelectorAll('[data-focus]').forEach(b => b.onclick = () => essai(async () => {
+    if (b.dataset.focus === 'locked') { const s = await P.state(); return P.setFocus({ mode: 'locked', lensPosition: s.lensPosition }); }
+    return P.setFocus({ mode: 'auto' });
+  }));
+  $('#position').oninput = e => essai(() => P.setFocus({ mode: 'locked', lensPosition: +e.target.value }));
+  $('#torche').oninput = e => essai(() => P.setTorch({ level: +e.target.value }));
+  $('#expo').onclick = () => essai(async () => { const s = await P.state(); return P.setExposure({ mode: s.exposureMode === 'locked' ? 'auto' : 'locked' }); });
+  $('#vide').onclick = ev => { const r = $('#vide').getBoundingClientRect(); // tap to focus (sensor axes are rotated in portrait)
+    const x = (ev.clientY - r.top) / r.height, y = 1 - (ev.clientX - r.left) / r.width; essai(() => P.setFocus({ mode: 'once', x, y })); };
+  $('#prendre').onclick = async () => {
+    $('#prendre').disabled = true; msg('Hold still…');
+    try { const r = await P.capture({ name: `${$('#vue').value}-${objectif}`, maxResolution: $('#resolution').value === 'max', priority: 'quality', format: 'jpeg' });
+      msg(`Saved ${r.width}×${r.height} · ${(r.bytes / 1e6).toFixed(1)} MB`, 2500); await compter(); }
+    catch (e) { msg(e.message || String(e), 5000); }
+    $('#prendre').disabled = false; essai(() => P.state());
+  };
+  $('#partager').onclick = async () => { try { await P.share(); } catch (e) { msg(e.message || String(e), 3000); } };
+  $('#effacer').onclick = async () => { if (!confirm('Delete all test photos from this app?')) return; await P.clear(); compter(); };
+  setInterval(() => { if (!document.hidden) P.state().then(montrer).catch(() => {}); }, 1500);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) P.stop().catch(() => {}); else demarrer(objectif); });
+  compter();
+})();
+</script>
+</body>
+</html>

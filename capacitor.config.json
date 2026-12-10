@@ -1,0 +1,7 @@
+{
+  "appId": "ch.spiralgrade.app",
+  "appName": "SpiralGrade",
+  "webDir": "www",
+  "backgroundColor": "#05070D",
+  "ios": { "contentInset": "never" }
+}

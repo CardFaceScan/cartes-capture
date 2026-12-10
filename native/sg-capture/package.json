@@ -1,0 +1,9 @@
+{
+  "name": "sg-capture",
+  "version": "0.1.0",
+  "description": "SpiralGrade native camera capture (iOS)",
+  "main": "index.js",
+  "files": ["ios/", "Package.swift", "index.js"],
+  "capacitor": { "ios": { "src": "ios" } },
+  "peerDependencies": { "@capacitor/core": ">=9.0.0" }
+}
